@@ -107,6 +107,30 @@ west build -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd)
 
 After the reset the board enumerates as USB `2fe3:0004` (manufacturer `Zephyr Project`) and the red LED blinks at 1 Hz. The blue LED is the charge indicator, and it flickers when no battery is connected.
 
+Two things make the double-tap harder than it reads:
+
+- Shorting bare pads bounces, and each bounce is another reset. A third reset leaves the bootloader again. If macOS reports that NICENANO was not ejected properly, the double-tap worked and a later contact undid it. Hold one end of the wire on GND, touch RST twice, and lift away.
+- A reboot into the bootloader from software, such as the `b` command of the prototype apps, gives USB 3 seconds to enumerate and then starts the app again. On a slow host the drive never appears. Send the command again.
+
+### A new board without the RST tap
+
+The three boards tested shipped with a test app that enumerates as `Feather nRF52840 Express` (USB `239a:8029`). That app reboots into the bootloader when its serial port is opened at 1200 baud and closed:
+
+```sh
+~/.ncs/.venv/bin/python -c "import serial,time; s=serial.Serial('/dev/cu.usbmodemXXXX',1200); s.dtr=True; time.sleep(0.5); s.dtr=False; time.sleep(0.2); s.close()"
+```
+
+The board comes back as `nice!nano` (USB `239a:00b3`) in serial DFU mode, which has no NICENANO drive. It took one or two tries. Flash over serial DFU with `adafruit-nrfutil`, installed in a virtual environment of its own so the SDK's stays untouched:
+
+```sh
+python3 -m venv tmp/nrfutil-venv
+tmp/nrfutil-venv/bin/pip install adafruit-nrfutil
+tmp/nrfutil-venv/bin/adafruit-nrfutil dfu genpkg --dev-type 0x0052 --application build/firmware/zephyr/zephyr.hex tmp/firmware-dfu.zip
+tmp/nrfutil-venv/bin/adafruit-nrfutil dfu serial --package tmp/firmware-dfu.zip -p /dev/cu.usbmodemXXXX -b 115200 --singlebank
+```
+
+Serial DFU mode does not show `INFO_UF2.TXT`. To read it without a tap, flash an app that has the `b` command, such as [prototyping/stage6-llpm](../prototyping/stage6-llpm/), and send `b`.
+
 ## 8. Verify serial output (optional)
 
 The firmware logs over USB CDC ACM serial. After flashing and reset:
@@ -142,7 +166,7 @@ Press `Ctrl-A` then `Ctrl-\` to exit screen.
 | Python | 3.14.3 |
 | dtc | 1.7.2 |
 | Host | macOS (Apple Silicon) |
-| Board | micro-nrf ProMicro nRF52840, nice!nano UF2 bootloader 0.6.0, S140 6.1.1 |
+| Board | micro-nrf ProMicro nRF52840 (three boards), nice!nano UF2 bootloader 0.6.0, S140 6.1.1 |
 
 CI (`.github/workflows/build-and-test.yml`) builds both board variants in Nordic's `sdk-nrf-toolchain` container for the same nRF Connect SDK tag and Zephyr SDK, runs the host tests, and checks formatting with clang-format 23.1.5. Bump the workflow's versions, and its pinned Zephyr SDK checksums, when this table changes.
 
@@ -160,4 +184,4 @@ The board is pin-compatible with Nice!Nano v2. Key differences:
 - LED colors are swapped (red = user LED on P0.15, blue = charger)
 - P0.13 controls the VCC LDO (active high)
 - Uses the Adafruit nRF52 Bootloader with UF2 flashing (flash offset 0x26000)
-- Some batches lack the 32.768 kHz crystal. The board selects the crystal as its 32 kHz clock source and waits for it at boot, so for those batches add `-DCONFIG_CLOCK_CONTROL_NRF_K32SRC_RC=y` to the build command.
+- Some batches lack the 32.768 kHz crystal. The board selects the crystal as its 32 kHz clock source and waits for it at boot, so for those batches add `-DCONFIG_CLOCK_CONTROL_NRF_K32SRC_RC=y` to the build command. The three boards tested have the crystal.
