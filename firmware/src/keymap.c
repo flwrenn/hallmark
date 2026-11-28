@@ -45,13 +45,14 @@ static uint16_t resolve(const struct keymap_state *km, enum keymap_pos pos)
 }
 
 /*
- * One keyboard usage held together with mods.  Modifier usages 0xE0 to
- * 0xE7 become their modifier bit.  Usage 0 means no event and usages
- * above KC_RGUI are reserved, so neither holds a key.
+ * One keyboard usage held together with weak_mods, which last only
+ * until the next press.  Modifier usages 0xE0 to 0xE7 become their
+ * modifier bit, held until the release.  Usage 0 means no event and
+ * usages above KC_RGUI are reserved, so neither holds a key.
  */
-static struct keymap_hold usage_hold(uint8_t usage, uint8_t mods)
+static struct keymap_hold usage_hold(uint8_t usage, uint8_t weak_mods)
 {
-    struct keymap_hold hold = {.mods = mods};
+    struct keymap_hold hold = {.weak_mods = weak_mods};
 
     if (usage >= KC_LCTL && usage <= KC_RGUI) {
         hold.mods |= MOD_BIT(usage);
@@ -89,6 +90,14 @@ static struct keymap_hold press_action(struct keymap_state *km, uint16_t action)
     return hold;
 }
 
+/* Ends the Shift of every KM_S key still down, so it never shifts a later press. */
+static void clear_weak_mods(struct keymap_state *km)
+{
+    for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
+        km->holds[pos].weak_mods = 0;
+    }
+}
+
 /* --------------------------------------------------------------------- */
 
 void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
@@ -99,6 +108,7 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
 void keymap_press(struct keymap_state *km, enum keymap_pos pos)
 {
     if ((unsigned int)pos < KEYMAP_KEYS) {
+        clear_weak_mods(km);
         km->holds[pos] = press_action(km, resolve(km, pos));
     }
 }
@@ -118,6 +128,7 @@ struct keymap_held keymap_get_held(const struct keymap_state *km)
         struct keymap_hold hold = km->holds[pos];
 
         held.mods |= hold.mods;
+        held.mods |= hold.weak_mods;
         if (hold.usage != 0) {
             held.keys[hold.usage / 8] |= (uint8_t)(1u << (hold.usage % 8));
         }
