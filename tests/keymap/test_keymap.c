@@ -175,6 +175,74 @@ void test_shifted_key_does_not_shift_the_next_key(void)
     assert_held_keys(0, both);
 }
 
+void test_shift_does_not_come_back_when_the_next_key_releases(void)
+{
+    keymap_press(&km, POS_L02);
+    keymap_press(&km, POS_L03);
+    keymap_release(&km, POS_L03);
+    assert_held(0, KC_1);
+}
+
+void test_shifted_key_shifts_a_key_already_down(void)
+{
+    static const uint8_t both[] = {KC_A, KC_1, NO_KEY};
+
+    keymap_press(&km, POS_L01);
+    keymap_press(&km, POS_L02);
+    assert_held_keys(HID_MOD_LSFT, both);
+}
+
+void test_second_shifted_key_takes_over_the_shift(void)
+{
+    static const uint8_t both[] = {KC_1, KC_2, NO_KEY};
+
+    keymap_press(&km, POS_L02);
+    keymap_press(&km, POS_L14);
+    assert_held_keys(HID_MOD_LSFT, both);
+    keymap_release(&km, POS_L14);
+    assert_held(0, KC_1);
+}
+
+void test_shift_key_stays_held_through_later_presses(void)
+{
+    static const uint8_t both[] = {KC_1, KC_B, NO_KEY};
+
+    keymap_press(&km, POS_L07);
+    keymap_press(&km, POS_L02);
+    keymap_press(&km, POS_L03);
+    assert_held_keys(HID_MOD_LSFT, both);
+    keymap_release(&km, POS_L07);
+    assert_held_keys(0, both);
+}
+
+/* MO(SYM), TG(NAV), LCtl, and a later slice's kind hold no usage.  Each still ends the Shift. */
+void test_any_press_ends_the_shift_of_a_shifted_key(void)
+{
+    static const struct {
+        enum keymap_pos pos;
+        uint8_t mods;
+    } cases[] = {
+            {POS_LT2, 0},
+            {POS_LT1, 0},
+            {POS_L06, HID_MOD_LCTL},
+            {POS_R01, 0},
+    };
+
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        keymap_init(&km, test_layers);
+        keymap_press(&km, POS_L02);
+        keymap_press(&km, cases[i].pos);
+        assert_held(cases[i].mods, KC_1);
+    }
+}
+
+void test_pos_none_press_does_not_end_the_shift_of_a_shifted_key(void)
+{
+    keymap_press(&km, POS_L02);
+    keymap_press(&km, POS_NONE);
+    assert_held(HID_MOD_LSFT, KC_1);
+}
+
 void test_usage_stays_held_until_its_last_holder_releases(void)
 {
     keymap_press(&km, POS_RT1);
@@ -192,7 +260,8 @@ void test_usage_stays_held_until_its_last_holder_releases(void)
     assert_held(HID_MOD_LSFT, NO_KEY);
 }
 
-void test_shift_stays_held_until_its_last_holder_releases(void)
+/* Shift comes from the latest shifted key, then from the Shift key. */
+void test_shift_outlasts_the_release_of_a_key_that_no_longer_holds_it(void)
 {
     static const uint8_t both[] = {KC_1, KC_2, NO_KEY};
 
@@ -369,8 +438,14 @@ int main(void)
     RUN_TEST(test_each_modifier_key_sets_its_report_bit);
     RUN_TEST(test_shifted_key_holds_shift_with_its_key);
     RUN_TEST(test_shifted_key_does_not_shift_the_next_key);
+    RUN_TEST(test_shift_does_not_come_back_when_the_next_key_releases);
+    RUN_TEST(test_shifted_key_shifts_a_key_already_down);
+    RUN_TEST(test_second_shifted_key_takes_over_the_shift);
+    RUN_TEST(test_shift_key_stays_held_through_later_presses);
+    RUN_TEST(test_any_press_ends_the_shift_of_a_shifted_key);
+    RUN_TEST(test_pos_none_press_does_not_end_the_shift_of_a_shifted_key);
     RUN_TEST(test_usage_stays_held_until_its_last_holder_releases);
-    RUN_TEST(test_shift_stays_held_until_its_last_holder_releases);
+    RUN_TEST(test_shift_outlasts_the_release_of_a_key_that_no_longer_holds_it);
     RUN_TEST(test_last_usage_sets_the_last_bitmap_bit);
     RUN_TEST(test_seven_keys_are_held_together);
     RUN_TEST(test_kinds_owned_by_later_slices_hold_nothing);
