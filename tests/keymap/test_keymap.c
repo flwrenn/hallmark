@@ -165,6 +165,16 @@ void test_shifted_key_holds_shift_with_its_key(void)
     assert_press_holds(POS_L02, HID_MOD_LSFT, KC_1);
 }
 
+/* Rolling from a shifted key into a plain one must not shift the plain one. */
+void test_shifted_key_does_not_shift_the_next_key(void)
+{
+    static const uint8_t both[] = {KC_1, KC_B, NO_KEY};
+
+    keymap_press(&km, POS_L02);
+    keymap_press(&km, POS_L03);
+    assert_held_keys(0, both);
+}
+
 void test_usage_stays_held_until_its_last_holder_releases(void)
 {
     keymap_press(&km, POS_RT1);
@@ -358,6 +368,7 @@ int main(void)
     RUN_TEST(test_basic_key_held_only_while_pressed);
     RUN_TEST(test_each_modifier_key_sets_its_report_bit);
     RUN_TEST(test_shifted_key_holds_shift_with_its_key);
+    RUN_TEST(test_shifted_key_does_not_shift_the_next_key);
     RUN_TEST(test_usage_stays_held_until_its_last_holder_releases);
     RUN_TEST(test_shift_stays_held_until_its_last_holder_releases);
     RUN_TEST(test_last_usage_sets_the_last_bitmap_bit);
