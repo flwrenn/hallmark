@@ -11,9 +11,10 @@
  * Momentary layers and HID output are the union of those records, so
  * a layer or usage stays held until its last holder lets go.
  *
- * The Shift of a KM_S key is the exception.  It lasts until the next
- * press of any position, so a key rolled into a shifted key is not
- * shifted too.  It does not come back when that later key goes up.
+ * The Shift of a KM_S key is the exception.  It lasts while the key is
+ * down, and only until the next press of any position, so a key rolled
+ * into a shifted key is not shifted too.  It does not come back when
+ * that later key goes up.
  *
  * Handled: basic and modifier keycodes, KM_S, KM_MO, KM_TG, and
  * KC_TRNS.  Every other action kind holds nothing yet.
