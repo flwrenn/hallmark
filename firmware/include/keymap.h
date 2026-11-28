@@ -11,6 +11,10 @@
  * Momentary layers and HID output are the union of those records, so
  * a layer or usage stays held until its last holder lets go.
  *
+ * The Shift of a KM_S key is the exception.  It lasts until the next
+ * press of any position, so a key rolled into a shifted key is not
+ * shifted too.  It does not come back when that later key goes up.
+ *
  * Handled: basic and modifier keycodes, KM_S, KM_MO, KM_TG, and
  * KC_TRNS.  Every other action kind holds nothing yet.
  */
@@ -44,16 +48,21 @@ struct keymap_held {
 };
 
 /**
- * What one position holds, decided when it went down.  All zero while
- * the position is up.
+ * What one position holds, decided when it went down.  Only weak_mods
+ * changes before the release.  All zero while the position is up.
  *
- * @usage   Non-modifier keyboard usage, 0 for none.
- * @mods    Modifier bits, laid out as keymap_held.mods.
- * @layers  Bit per layer this position keeps active.
+ * @usage      Non-modifier keyboard usage, 0 for none.
+ * @mods       Modifier bits held until the release, laid out as
+ *             keymap_held.mods.  A modifier keycode sets its bit here.
+ * @weak_mods  Modifier bits held only until the next press of any
+ *             position, same layout.  A KM_S key sets its Shift here.
+ *             At most one position has any: the latest one pressed.
+ * @layers     Bit per layer this position keeps active.
  */
 struct keymap_hold {
     uint8_t usage;
     uint8_t mods;
+    uint8_t weak_mods;
     uint16_t layers;
 };
 
@@ -87,8 +96,13 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
 /**
  * A position went down.  Resolves it through the active layers: the
  * highest active layer whose entry is not KC_TRNS wins, and L_BASE is
- * always active.  A KM_TG action flips its layer here.  POS_NONE is
- * ignored.
+ * always active.  A KM_TG action flips its layer here.
+ *
+ * Every press first ends the Shift of any KM_S key still down, whatever
+ * the new position is bound to.  A KM_S key therefore shifts the keys
+ * already down when it is pressed, and nothing pressed after it.
+ *
+ * POS_NONE is ignored, and ends no Shift.
  *
  * Release a position before pressing it again.  A second press with no
  * release resolves the position again, and a KM_TG flips twice.  Rapid
@@ -103,8 +117,10 @@ void keymap_press(struct keymap_state *km, enum keymap_pos pos);
 void keymap_release(struct keymap_state *km, enum keymap_pos pos);
 
 /**
- * Keyboard usages and modifiers held now.  Read it after each press
- * or release to see every change.
+ * Keyboard usages and modifiers held now.  The modifiers are those of
+ * every modifier key down, plus Shift while a KM_S key is the latest
+ * press and still down.  Read it after each press or release to see
+ * every change.
  */
 struct keymap_held keymap_get_held(const struct keymap_state *km);
 
