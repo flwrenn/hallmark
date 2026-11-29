@@ -168,7 +168,9 @@ class Measure(unittest.TestCase):
             with open(glob.glob(os.path.join(out, "lost-*.json"))[0]) as f:
                 saved = json.load(f)
         self.assertEqual(len(saved["measurements"][0]["runs"]), 2)
+        self.assertEqual(saved["runs_requested"], 3)
         self.assertIn("1 of 2 windows ended early", printed.getvalue())
+        self.assertIn("(stopped after 2 of 3 windows)", printed.getvalue())
 
 
 class Flash(unittest.TestCase):
