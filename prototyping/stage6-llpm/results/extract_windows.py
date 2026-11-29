@@ -18,6 +18,10 @@ RUN = re.compile(
     r".*?crc_err (?P<crc_err>\d+), rx_timeout (?P<rx_timeout>\d+), nak (?P<nak>\d+)\), "
     r"max gap (?P<max_gap_us>\d+) us, rssi (?P<rssi>-?\d+|\?) dBm, gaps by ms \[(?P<gaps>[\d, ]+)\]"
     r"(?P<notes>.*)")
+# The printed line of these four windows says "delivered", but the link dropped or the window
+# timed out before its last packet. That note was printed on a line the command's grep
+# removed, and is known from the JSON these runs had before it was deleted.
+ENDED_EARLY = ("5m-obstructed", "5m-obstructed-avoid24-33")
 FIELDS = ["utc", "label", "interval_request_us", "tx_dbm", "avoid", "run", "interval_us", "events",
           "received", "expected", "crc_err", "rx_timeout", "nak", "max_gap_us", "rssi", "gaps",
           "notes"]
@@ -62,7 +66,8 @@ def rows(text):
                        "received": d["received"] or d["partial"], "expected": d["expected"] or "",
                        "crc_err": d["crc_err"], "rx_timeout": d["rx_timeout"], "nak": d["nak"],
                        "max_gap_us": d["max_gap_us"], "rssi": d["rssi"],
-                       "gaps": d["gaps"].replace(",", ""), "notes": d["notes"].strip("; ")}
+                       "gaps": d["gaps"].replace(",", ""),
+                       "notes": "ended early" if label in ENDED_EARLY else d["notes"].strip("; ")}
 
 
 def main():

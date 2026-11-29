@@ -471,6 +471,33 @@ Traceback (most recent call last):
   File "prototyping/stage6-llpm/stage6.py", line 82, in read_line
 TimeoutError: no reply from /dev/cu.usbmodem1101 within 60.0s
 
+The next block is not a measure run. It is the hand-typed check made right after the
+timeout above, on the ten channels that pass had left in use and then on all 37. It is
+kept whole, with the commands that produced it.
+
+===== position 345 updated 2026-11-29T01:53:48.149Z truncated=false
+$ ~/.ncs/.venv/bin/python - <<'EOF'
+import serial, time
+s=serial.Serial('/dev/cu.usbmodem1101',115200,timeout=0.5,write_timeout=1); s.dtr=True
+s.write(b"\n"); time.sleep(0.3); s.reset_input_buffer()
+def cmd(c, wait, tag):
+    t=time.time(); s.write((c+"\n").encode()); out=''
+    while time.time()-t<wait:
+        out+=s.read(4000).decode(errors='replace')
+        if any(l.startswith(tag) or l.startswith('ERR') for l in out.splitlines() if l.endswith('=1') or l.startswith('ERR') or tag in ('CHMAP','INFO')) and out.endswith('\n'): break
+    print(f"[{time.time()-t:5.1f}s] {c}:", [l[:230] for l in out.splitlines() if l.startswith((tag,'ERR'))])
+cmd("run 3000", 70, "RUN")
+cmd("chmap 1fffffffff", 5, "CHMAP")
+time.sleep(1)
+cmd("run 3000", 70, "RUN")
+cmd("info", 3, "INFO")
+s.close()
+EOF
+[  3.5s] run 3000: ['RUN,expected=3000,received=3000,stray=0,src_dropped=0,rx_span_us=2998993,max_gap_us=1008,reports=2999,events=2998,event_span_us=2997985,crc_ok=2999,crc_err=0,nak=0,rx_timeout=0,rssi_err=0,rssi=-69,timed_out=0,connected=1']
+[  0.5s] chmap 1fffffffff: ['CHMAP,mask=1fffffffff']
+[  3.5s] run 3000: ['RUN,expected=3000,received=2941,stray=0,src_dropped=59,rx_span_us=3001983,max_gap_us=3997,reports=3002,events=3001,event_span_us=3001007,crc_ok=2940,crc_err=12,nak=0,rx_timeout=50,rssi_err=0,rssi=-63,timed_out=0,connected=1']
+[  0.5s] info: ['INFO,app=stage6-llpm,role=central,addr=E5:06:86:7E:04:57 (random),lfclk=xtal,tx_dbm=8,bt_err=0,llpm_err=0,role_err=0,connects=3,last_disconnect=0x08,connected=1,reported_interval_us=4161250,tx_phy=2,rx_phy=2,security=2,ready=1,dis']
+
 ===== position 348 updated 2026-11-29T01:55:43.595Z truncated=false
 $ ~/.ncs/.venv/bin/python prototyping/stage6-llpm/stage6.py measure --label p8-3m-los --runs 5 --pings 20 --wait 20 --adapt --out prototyping/stage6-llpm/results 2>&1 | grep -v "events between"; git status --short
 data channel mask 1fffffffff, all 37
