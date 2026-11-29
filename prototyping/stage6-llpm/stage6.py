@@ -222,13 +222,11 @@ def copy_uf2(uf2, before):
 def wait_heartbeat(port, timeout=20):
     """The heartbeat firmware logs a Heartbeat line every 5 s, the first after about 6 s."""
     end = time.time() + timeout
-    lines = []
     with serial.Serial(port, 115200, timeout=0.5) as s:
         s.dtr = True
         while time.time() < end:
             line = s.readline().decode(errors="replace").strip()
             if line:
-                lines.append(line)
                 print(f"  {line}")
             if "Heartbeat" in line:
                 return True
