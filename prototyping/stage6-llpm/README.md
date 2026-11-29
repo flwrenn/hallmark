@@ -47,7 +47,7 @@ Both boards connect on their own within a few seconds of power-up. The red LED b
 ~/.ncs/.venv/bin/python prototyping/stage6-llpm/stage6.py measure --label 1m
 ```
 
-`measure` talks to the central only, so the peripheral can sit on a power bank. It runs 100 latency pings and then three stream windows of 10,000 packets, prints each window, writes everything to a JSON file in `tmp/stage6-llpm/`, and prints the two Stage 6 rows it answers.
+`measure` talks to the central only, so the peripheral can sit on a power bank. It runs 100 latency pings and then three stream windows of 10,000 packets, prints each window, writes everything to a JSON file in `tmp/stage6-llpm/`, and prints the two Stage 6 rows it answers. A measurement that stops part-way, such as on a link that does not come back, still writes and grades the windows it has.
 
 | Option | Effect |
 |---|---|
