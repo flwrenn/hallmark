@@ -2,6 +2,8 @@ Stage 6 LLPM measurement output from 2026-11-28 and 2026-11-29, copied by script
 agent session transcript after the raw JSON files of these runs were deleted with their
 worktree. Each block is one shell command and what stage6.py printed, unedited except that
 lines before the first measurement line are dropped and home directories are shortened.
+The one exception is the hand-typed check after the 3 m timeout, which is kept whole under
+a note added by hand.
 Some commands filtered the output through grep, so not every block has every line.
 Times are UTC. extract_windows.py turns this file into the windows CSV.
 
