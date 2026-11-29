@@ -451,22 +451,28 @@ def report(args, record):
     """Writes the windows measured so far and grades the 1 ms ones.
 
     Also runs when the measurement stopped part-way, such as on a link that
-    did not come back.
+    did not come back. The file then holds fewer windows than runs_requested,
+    and each graded row says how many it had.
     """
     if not record:
         return
     os.makedirs(args.out, exist_ok=True)
     path = os.path.join(args.out, f"{args.label}-{time.strftime('%Y%m%d-%H%M%S')}.json")
     with open(path, "w") as f:
-        json.dump({"label": args.label, "packets": args.packets, "avoid": args.avoid,
-                   "measurements": record}, f, indent=1)
+        json.dump({"label": args.label, "packets": args.packets, "runs_requested": args.runs,
+                   "avoid": args.avoid, "measurements": record}, f, indent=1)
     print(f"\nraw: {path}")
     for measurement in record:
-        if measurement["interval_us"] != LLPM_US or not measurement["runs"]:
+        runs = measurement["runs"]
+        if measurement["interval_us"] != LLPM_US or not runs:
             continue
         if "avoid" in measurement:
             print(f"\nwith the worst channels left out ({measurement['avoid']}):")
-        print_table(grade_runs(measurement["runs"]))
+        rows = grade_runs(runs)
+        if len(runs) < args.runs:
+            for row in rows:
+                row.result += f" (stopped after {len(runs)} of {args.runs} windows)"
+        print_table(rows)
 
 
 def cmd_measure(args):
