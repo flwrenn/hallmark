@@ -171,6 +171,17 @@ class Measure(unittest.TestCase):
         self.assertIn("1 of 2 windows ended early", printed.getvalue())
 
 
+class Flash(unittest.TestCase):
+    def test_a_port_is_refused_while_another_board_is_in_the_bootloader(self):
+        args = argparse.Namespace(image="central", uf2=__file__, port="/dev/cu.usbmodem1")
+        with tempfile.TemporaryDirectory() as no_board, \
+                mock.patch.object(stage6, "volumes", lambda: [no_board]), \
+                mock.patch.object(stage6, "zephyr_ports", lambda: {"/dev/cu.usbmodem1": None}), \
+                self.assertRaises(SystemExit) as refused:
+            stage6.cmd_flash(args)
+        self.assertIn("already in the bootloader", str(refused.exception))
+
+
 class ParseFields(unittest.TestCase):
     def test_reads_key_value_pairs_after_the_tag(self):
         self.assertEqual(stage6.parse_fields("INFO,app=stage6-llpm,role=central"),
