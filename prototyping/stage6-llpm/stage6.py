@@ -240,6 +240,9 @@ def cmd_flash(args):
     if not os.path.isfile(uf2):
         sys.exit(f"{uf2} missing; build first (see README.md)")
     before = set(zephyr_ports())
+    if volumes() and args.port:
+        sys.exit(f"{volumes()[0]} is already in the bootloader and would get the image, not "
+                 f"{args.port}; drop --port to flash it, or reset that board first")
     if not volumes():
         if not args.port and len(before) != 1:
             sys.exit(f"several boards on USB ({sorted(before)}); pass --port for the one to flash")

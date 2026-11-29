@@ -27,7 +27,7 @@ A build without a role file stops with an error that names the two files.
 ~/.ncs/.venv/bin/python prototyping/stage6-llpm/stage6.py flash peripheral --port /dev/cu.usbmodemYYYY
 ```
 
-`boards` lists each board on USB with its USB serial number and, for this app, its `INFO` reply. `flash` sends `b` to the port, which reboots this app or the Stage 1 app into the UF2 bootloader. It then prints `INFO_UF2.TXT`, copies the image, and checks that the board answers in the role it was given. Pass `--port` whenever more than one board is on USB. `--uf2` flashes another image file.
+`boards` lists each board on USB with its USB serial number and, for this app, its `INFO` reply. `flash` sends `b` to the port, which reboots this app or the Stage 1 app into the UF2 bootloader. It then prints `INFO_UF2.TXT`, copies the image, and checks that the board answers in the role it was given. Pass `--port` whenever more than one board is on USB. A board that is already in the bootloader gets the image, so `flash` refuses `--port` while one is. `--uf2` flashes another image file.
 
 The bootloader waits 3 s for USB after a software reboot and then starts the app again, so `flash` sends `b` up to five times. If that fails, or the board runs firmware without the `b` command, double-tap RST as in [docs/setup.md](../../docs/setup.md) while `flash` waits.
 
