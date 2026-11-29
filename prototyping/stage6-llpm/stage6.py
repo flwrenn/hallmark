@@ -29,7 +29,9 @@ IMAGES = {
                                "zephyr.uf2"),
     "heartbeat": os.path.join(REPO, "build", "heartbeat", "firmware", "zephyr", "zephyr.uf2"),
 }
-DEFAULT_OUT = os.path.join(REPO, "tmp", "stage6-llpm")
+# Next to the instrument and not under the ignored tmp/, so that new run output shows in
+# git status until it is committed. Ignored files vanish with a removed worktree.
+DEFAULT_OUT = os.path.join(HERE, "results")
 VOLUME_GLOB = "/Volumes/NICENANO*"
 ZEPHYR_USB_VID = 0x2FE3
 DATA_CHANNELS = 37
