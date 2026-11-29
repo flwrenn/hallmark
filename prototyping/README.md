@@ -302,7 +302,7 @@ Every placement, on all 37 data channels and with the listed channels left out o
 - Two LLPM links at once, which the Phase 3 dongle needs. Nordic documents 1 ms as the lowest interval for one link.
 - The link with SAADC scanning active, a battery instead of USB power, a case, and hands on the keys.
 
-**Run output.** [stage6-llpm/results/](stage6-llpm/results/) holds one row per window for every figure above. The JSON files of every run before the second 3 m set were deleted with the working copy they sat in, and their rows come from the printed output of those runs. That output has the misses per channel for most runs and the spacing of the first misses for 10 windows, and lacks the events per channel and the single ping times.
+**Run output.** [stage6-llpm/results/](stage6-llpm/results/) holds one row per `measure` window for the figures above. The 3000-packet check typed by hand is in its transcript only. The JSON files of every run before the second 3 m set were deleted with the working copy they sat in, and their rows come from the printed output of those runs. That output has the misses per channel for most runs and the spacing of the first misses for 10 windows, and lacks the events per channel and the single ping times.
 
 ## Stage Order
 
