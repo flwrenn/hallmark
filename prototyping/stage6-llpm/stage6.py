@@ -419,8 +419,13 @@ def set_channels(board, avoid):
     time.sleep(1)
 
 
-def measure_at(board, args, interval_us, record):
-    """Latency pings, then the stream windows, at one connection interval."""
+def measure_at(board, args, interval_us, record, avoid=None):
+    """Latency pings, then the stream windows, at one connection interval.
+
+    The windows join record as they arrive, so a measurement that stops
+    part-way keeps the ones it has. avoid names the channels an --adapt pass
+    left out.
+    """
     board.ask(f"interval {interval_us}", "INTERVAL", timeout=10)
     time.sleep(0.5)
     info = wait_ready(board, 10)
@@ -429,14 +434,38 @@ def measure_at(board, args, interval_us, record):
     print(f"  latency (half round trip) over {latency['answered']}/{latency['n']} pings: "
           f"min {latency['min_us']} mean {latency['mean_us']} max {latency['max_us']} us")
     runs = []
+    record.append({"interval_us": interval_us, "info": info, "latency": latency, "runs": runs})
+    if avoid is not None:
+        record[-1]["avoid"] = avoid
     for i in range(args.runs):
         run = board.run(args.packets)
         runs.append(run)
         print(f"  run {i + 1}: {describe(run)}")
         if not run["connected"]:
             wait_ready(board, args.wait)
-    record.append({"interval_us": interval_us, "info": info, "latency": latency, "runs": runs})
     return runs
+
+
+def report(args, record):
+    """Writes the windows measured so far and grades the 1 ms ones.
+
+    Also runs when the measurement stopped part-way, such as on a link that
+    did not come back.
+    """
+    if not record:
+        return
+    os.makedirs(args.out, exist_ok=True)
+    path = os.path.join(args.out, f"{args.label}-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    with open(path, "w") as f:
+        json.dump({"label": args.label, "packets": args.packets, "avoid": args.avoid,
+                   "measurements": record}, f, indent=1)
+    print(f"\nraw: {path}")
+    for measurement in record:
+        if measurement["interval_us"] != LLPM_US or not measurement["runs"]:
+            continue
+        if "avoid" in measurement:
+            print(f"\nwith the worst channels left out ({measurement['avoid']}):")
+        print_table(grade_runs(measurement["runs"]))
 
 
 def cmd_measure(args):
@@ -446,12 +475,10 @@ def cmd_measure(args):
         wait_ready(board, args.wait)
         set_channels(board, args.avoid)
         runs = measure_at(board, args, LLPM_US, record)
-        adapted = None
         if args.adapt:
             avoid = adapted_avoid(runs, args.adapt_threshold)
             set_channels(board, avoid)
-            adapted = measure_at(board, args, LLPM_US, record)
-            record[-1]["avoid"] = adapted_note = avoid or "none"
+            measure_at(board, args, LLPM_US, record, avoid or "none")
             set_channels(board, args.avoid)
         if args.control:
             print("\ncontrol: the same stream at the shortest standard interval")
@@ -459,16 +486,7 @@ def cmd_measure(args):
             board.ask(f"interval {LLPM_US}", "INTERVAL", timeout=10)
     finally:
         board.close()
-    os.makedirs(args.out, exist_ok=True)
-    path = os.path.join(args.out, f"{args.label}-{time.strftime('%Y%m%d-%H%M%S')}.json")
-    with open(path, "w") as f:
-        json.dump({"label": args.label, "packets": args.packets, "avoid": args.avoid,
-                   "measurements": record}, f, indent=1)
-    print(f"\nraw: {path}")
-    print_table(grade_runs(runs))
-    if adapted:
-        print(f"\nwith the worst channels left out ({adapted_note}):")
-        print_table(grade_runs(adapted))
+        report(args, record)
 
 
 def main():

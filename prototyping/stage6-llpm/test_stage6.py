@@ -3,10 +3,17 @@
     python3 -m unittest discover -s prototyping/stage6-llpm
 """
 
+import argparse
+import contextlib
+import glob
+import io
+import json
 import os
 import sys
+import tempfile
 import types
 import unittest
+from unittest import mock
 
 try:
     import serial  # noqa: F401
@@ -122,6 +129,46 @@ class Channels(unittest.TestCase):
 
     def test_adapt_on_a_clean_link_avoids_nothing(self):
         self.assertEqual(stage6.adapted_avoid([run()], 0.01), "")
+
+
+class LostLink:
+    """A central whose link drops in its second window and does not come back."""
+
+    def __init__(self):
+        self.windows = 0
+
+    def info(self):
+        return {"ready": "1" if self.windows < 2 else "0", "reported_interval_us": "4161250",
+                "tx_phy": "2", "rx_phy": "2", "security": "2", "tx_dbm": "8", "lfclk": "xtal",
+                "connects": "1"}
+
+    def ask(self, command, tag, timeout=5):
+        return {"mask": "1fffffffff", "n": "100", "answered": "100", "min_us": "920",
+                "mean_us": "950", "max_us": "970"}
+
+    def run(self, packets):
+        self.windows += 1
+        return run() if self.windows < 2 else run(lost=9950, connected=0)
+
+    def close(self):
+        pass
+
+
+class Measure(unittest.TestCase):
+    def test_a_link_that_does_not_come_back_keeps_its_windows(self):
+        printed = io.StringIO()
+        with tempfile.TemporaryDirectory() as out:
+            args = argparse.Namespace(port="central", wait=0, avoid="", adapt=False,
+                                      control=False, runs=3, packets=10000, pings=100,
+                                      label="lost", out=out)
+            with mock.patch.object(stage6, "Board", lambda port: LostLink()), \
+                    mock.patch.object(stage6.time, "sleep"), \
+                    contextlib.redirect_stdout(printed), self.assertRaises(SystemExit):
+                stage6.cmd_measure(args)
+            with open(glob.glob(os.path.join(out, "lost-*.json"))[0]) as f:
+                saved = json.load(f)
+        self.assertEqual(len(saved["measurements"][0]["runs"]), 2)
+        self.assertIn("1 of 2 windows ended early", printed.getvalue())
 
 
 class ParseFields(unittest.TestCase):
