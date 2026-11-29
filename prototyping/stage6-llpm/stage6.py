@@ -276,8 +276,8 @@ def summarize(run):
     interval_us is the central's own clock time per connection event. A window
     is complete when it ran to its last tick on a link that stayed up; only
     then is delivery, the share of the peripheral's 1 ms ticks that arrived, a
-    rate over the whole window. intact is the share of connection events in
-    which the central heard the peripheral with a good CRC.
+    rate over the whole window. intact is the share of reported connection
+    events with no CRC error and no receive timeout.
     """
     events = run["events"]
     lost = run["expected"] - run["received"]

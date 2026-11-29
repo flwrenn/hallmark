@@ -258,12 +258,12 @@ Measured between two bare micro-nrf ProMicro nRF52840 boards running [stage6-llp
 
 | Metric | Pass | Fail | Measured | Result |
 |--------|------|------|----------|--------|
-| Connection interval | 1ms | Falls back to 7.5ms | 1000.0 us per connection event in every window, at 0 dBm and +8 dBm, from the desk to 2 m | PASS |
+| Connection interval | 1ms | Falls back to 7.5ms | 1000.0 us per connection event, averaged over each window, in every window at 0 dBm and +8 dBm from the desk to 2 m | PASS |
 | Packet delivery, +8 dBm | >99.9% | <99% | At the desk: 99.88 to 99.99% over eleven windows, nine of them above 99.9% | between |
 | Packet delivery, 0 dBm | >99.9% | <99% | At the desk: 98.77 to 99.68% over five windows | FAIL |
 | Range | >2m | <1m | The link held the 1 ms interval at 2 m at both powers and never dropped there. Beyond 2 m only 5 m without line of sight at 0 dBm was tried, and the link dropped | between: held at 2 m, not shown beyond |
 
-Each row is graded on its worst window. The table does not say what delivery the Range row needs, so the next table gives delivery at every placement.
+Each row is graded on its worst window. The eleven +8 dBm desk windows come from three `measure` runs on the night of the result, and windows measured later are not in that figure. The table does not say what delivery the Range row needs, so the next table gives delivery at every placement.
 
 Every placement, on all 37 data channels and with the listed channels left out of the hop set:
 
@@ -277,7 +277,7 @@ Every placement, on all 37 data channels and with the listed channels left out o
 | 2 m, antenna ends in free air | +8 dBm | -67 to -52 dBm | 99.05 to 99.42% (4 windows) | 99.57 to 99.66% (11, 26 to 31) |
 | 5 m, no line of sight | 0 dBm | -87 to -85 dBm | No window ran to its end. 50, 118, and 0 packets arrived, and the link dropped 3 times | Not graded |
 
-- **The interval is real.** By the central's clock the connection events of every window came 1000.0 us apart. The latency service read 0.92 to 0.97 ms per direction, and 1.3 to 1.5 ms on the two weakest 0 dBm links. As a control, the same link switched to the 7.5 ms standard interval read 7498.9 to 7499.7 us per event and 6.15 ms latency. The link never changed interval on its own.
+- **The interval is real.** By the central's clock the connection events of every window averaged 1000.0 us apart. The latency service read 0.92 to 0.97 ms as half a round trip, and 1.3 to 1.5 ms on the two weakest 0 dBm links. As a control, the same link switched to the 7.5 ms standard interval averaged 7498.9 to 7499.7 us per event and read 6.15 ms latency. No window's average moved off 1000.0 us without that switch.
 - **A missed event costs a packet.** LLPM carries one packet per direction per connection event, so a 1 kHz stream leaves no event free for a retransmission. In every 1 ms window that ran to its end, 44 in all, delivery matched the share of connection events the central received intact to within 0.5 points. In each of them the number of missing packets equalled the sender's own count of ticks it skipped, which is what a link layer that loses nothing it accepted would give. The count is read from the packet that closes the window, so it is not a proof for each packet. The sender skips a tick when three packets are unacknowledged or when the stack refuses the notification; the instrument does not tell the two apart.
 - **Interference in WiFi-sized blocks sets the delivery figure.** The misses sit in three blocks of data channels, 0 to 9, 11 to 20, and 23 to 32, which are the spans of WiFi channels 1, 6, and 11. At 2 m and 0 dBm, 94% of 3216 missed events were in those blocks. The Mac was on channel 1 and saw a network on channel 6. Its scan showed none on channel 11, so that source is inferred: at the desk and 0 dBm the misses on data channels 27 to 30 came at multiples of 122.9 ms, a beacon-like rhythm. Leaving channels out moves the loss to the next block. At 1 m it moved to data channels 0 to 8, under the Mac's own WiFi.
 - **Antenna placement is worth 20 dB.** At 1 m, moving both boards off the power bank and the laptop so the antenna end stood in free air raised RSSI from about -75 dBm to -54 dBm and delivery from 58-69% to 96-98%.
@@ -288,7 +288,7 @@ Every placement, on all 37 data channels and with the listed channels left out o
 
 1. Run +8 dBm on both ends.
 2. Keep the antenna end clear of metal. This bears on the PCB layout and on the aluminium case in Phase 4.
-3. Send the current key state in every packet, so that a missed event delays a report by 1 ms and does not lose a key change. The longest gap between packets at +8 dBm was 2 ms at the desk and 4 ms at 2 m.
+3. Send the current key state in every packet, so that a missed event delays a report by 1 ms. A key state that outlasts the gap still arrives; a press and release that both fall inside one gap do not. The longest gap between packets at +8 dBm was 2 ms at the desk and 4 ms at 2 m.
 4. Choose the hop set from the controller's per-event reports. A fixed list does not work, because the busy channels changed between placements.
 
 **Not measured.**

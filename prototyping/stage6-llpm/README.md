@@ -61,7 +61,7 @@ Each window reports:
 
 - **Interval.** The central's clock time between the first and last connection event of the window, divided by the number of events. The event count comes from the link layer's own event counter. A 7.5 ms fallback reads about 7499 us here.
 - **Delivered.** The share of the peripheral's 1 ms ticks whose packet reached the central. This is the Packet delivery row. A window that timed out or lost its link reads `INCOMPLETE` with the number of packets that arrived, which is not a rate.
-- **Events intact.** The share of connection events in which the central heard the peripheral with a good CRC. `rx_timeout` counts events where it heard nothing and `crc_err` packets that failed their CRC. `nak` counts the central's own packets the peripheral rejected.
+- **Events intact.** The share of reported connection events with no CRC error and no receive timeout. `rx_timeout` counts events where it heard nothing and `crc_err` packets that failed their CRC. `nak` counts the central's own packets the peripheral rejected.
 - **Gaps by ms.** A histogram of the time between consecutive packets, rounded to the millisecond. A 1 ms link puts almost every gap in bucket 1.
 - **Missed events by data channel.** WiFi shows as a block of about ten neighbouring channels. A weak signal shows as misses spread over all 37.
 - **RSSI.** The central's reading after the window.
@@ -80,6 +80,7 @@ At 7.5 ms the link sends several packets per event, so the three-packet limit dr
 - Timestamps come from the 32768 Hz system clock, so one reading is good to about 30 us.
 - The link is encrypted without authentication, as in the sample, and nothing is bonded.
 - On a link that is about to drop, a `run` can take up to 50 s to answer while the stack times out.
+- The central reports whether the link is up after it has read the RSSI and unsubscribed. A link that drops in that time, after the window's last tick, makes a finished window read `INCOMPLETE`. The error is on the failing side.
 - The peripheral restarts its stream at 0 only if it saw the stop first. The central waits for the unsubscribe to complete and then 200 ms before it answers, which covers this.
 
 ## Serial protocol
