@@ -19,7 +19,7 @@ west build -b supermini_nrf52840/nrf52840/uf2 -d build/stage6-central prototypin
 west build -b supermini_nrf52840/nrf52840/uf2 -d build/stage6-peripheral prototyping/stage6-llpm -- -DBOARD_ROOT=$(pwd) -DEXTRA_CONF_FILE=peripheral.conf
 ```
 
-A build without a role file stops with an error that names the two files.
+A build without a role file stops while it configures, because Kconfig rejects the Bluetooth options that need a role.
 
 ```sh
 ~/.ncs/.venv/bin/python prototyping/stage6-llpm/stage6.py boards
