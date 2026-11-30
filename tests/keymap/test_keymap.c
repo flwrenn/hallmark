@@ -7,10 +7,17 @@
  * keymap_layers instead.
  * Expected output follows the HID keyboard report layout documented in
  * keymap.h.
+ *
+ * Tap-hold tests drive the keymap the way the scan loop does, through
+ * key_down, key_depth, key_up, and elapse_ms, and check every report
+ * the host received, in order.
  */
 
 #include "keymap.h"
 #include "unity.h"
+
+#include <stdbool.h>
+#include <string.h>
 
 /* HID modifier byte bits (HID Usage Tables, keyboard page 0x07). */
 #define HID_MOD_LCTL 0x01
@@ -27,11 +34,20 @@
 /* The highest non-modifier usage, on the last bit of the last bitmap byte. */
 #define LAST_KEY (KC_LCTL - 1)
 
+/* Depth of a light press, below every tap-hold depth threshold. */
+#define LIGHT 100
+
+/* Depth of a key pushed to the bottom: 3.4mm at ~147 counts/mm. */
+#define BOTTOM 500
+
+#define LEN(a) (sizeof(a) / sizeof((a)[0]))
+
 /*
  *  base:  L01 a   L02 S(1)  L03 b  L04 c  L05 d
  *         L06-L09 LCtl LSft LAlt LGui   R06-R09 RCtl RSft RAlt RGui
  *         L11 e   L12 f   L13 g   L14 S(2)   L15 LAST_KEY
- *         R01-R05 the kinds later slices own
+ *         R01 TH(g, NUM)  R03 HRM(e, LAlt), both unlisted in
+ *         keymap_hrm_table.  R02 R04 R05 the kinds later slices own
  *         LT1 TG(NAV)  LT2 MO(SYM)  LT3 MO(SYM)
  *         RT1 Ent      RT2 Ent      RT3 MO(NAV)
  *  sym:   L01 1  L04 2  L05 3  L11 a kind a later slice owns
@@ -78,9 +94,26 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
 
 static struct keymap_state km;
 
+/* What the scan loop knows: the clock, and each position's depth, 0 while up. */
+static uint32_t now_ms;
+static uint16_t depth[KEYMAP_KEYS];
+
+/* Every report the tap-hold helpers passed on to the host, in order. */
+static struct keymap_held sent[64];
+static size_t sent_count;
+
+/* One report as a test writes it: modifier bits and keys, NO_KEY terminated. */
+struct report_spec {
+    uint8_t mods;
+    uint8_t keys[5];
+};
+
 void setUp(void)
 {
     keymap_init(&km, test_layers);
+    now_ms = 0;
+    memset(depth, 0, sizeof(depth));
+    sent_count = 0;
 }
 
 void tearDown(void)
@@ -131,17 +164,85 @@ static void assert_nothing_held(void)
 
 static void tap(enum keymap_pos pos)
 {
-    keymap_press(&km, pos);
+    keymap_press(&km, pos, LIGHT, now_ms);
     keymap_release(&km, pos);
 }
 
 /* Presses pos alone, checks what it holds, and checks its release. */
 static void assert_press_holds(enum keymap_pos pos, uint8_t mods, uint8_t key)
 {
-    keymap_press(&km, pos);
+    keymap_press(&km, pos, LIGHT, now_ms);
     assert_held(mods, key);
     keymap_release(&km, pos);
     assert_nothing_held();
+}
+
+/* Passes the reports one call returned on to the host. */
+static void send(struct keymap_reports out)
+{
+    TEST_ASSERT_LESS_OR_EQUAL_UINT8(KEYMAP_MAX_REPORTS, out.count);
+    for (uint8_t i = 0; i < out.count; i++) {
+        TEST_ASSERT_TRUE(sent_count < LEN(sent));
+        sent[sent_count++] = out.report[i];
+    }
+}
+
+/* A scan sees pos go down, already at depth d. */
+static void key_down(enum keymap_pos pos, uint16_t d)
+{
+    depth[pos] = d;
+    send(keymap_press(&km, pos, d, now_ms));
+}
+
+/* A scan sees pos, still down, at depth d. */
+static void key_depth(enum keymap_pos pos, uint16_t d)
+{
+    depth[pos] = d;
+    send(keymap_update(&km, pos, d, now_ms));
+}
+
+/* A scan sees pos go up. */
+static void key_up(enum keymap_pos pos)
+{
+    depth[pos] = 0;
+    send(keymap_release(&km, pos));
+}
+
+/* Runs one scan a millisecond for ms milliseconds, sampling every position, up ones too. */
+static void elapse_ms(uint32_t ms)
+{
+    for (uint32_t i = 0; i < ms; i++) {
+        now_ms++;
+        for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
+            send(keymap_update(&km, (enum keymap_pos)pos, depth[pos], now_ms));
+        }
+    }
+}
+
+/* Asserts the host received exactly these reports, in order, since setUp. */
+static void assert_received(const struct report_spec *expected, size_t count)
+{
+    TEST_ASSERT_EQUAL_size_t(count, sent_count);
+    for (size_t i = 0; i < count; i++) {
+        assert_report_keys(sent[i], expected[i].mods, expected[i].keys);
+    }
+}
+
+static void assert_nothing_received(void)
+{
+    TEST_ASSERT_EQUAL_size_t(0, sent_count);
+}
+
+/* The keymap_hrm_table entry for pos. */
+static const struct keymap_hrm *hrm_entry(enum keymap_pos pos)
+{
+    for (size_t i = 0; i < KEYMAP_HRM_COUNT; i++) {
+        if (keymap_hrm_table[i].position == pos) {
+            return &keymap_hrm_table[i];
+        }
+    }
+    TEST_FAIL_MESSAGE("position missing from keymap_hrm_table");
+    return NULL;
 }
 
 /* --------------------------------------------------------------------- */
@@ -151,7 +252,7 @@ static void assert_press_holds(enum keymap_pos pos, uint8_t mods, uint8_t key)
 void test_basic_key_held_only_while_pressed(void)
 {
     assert_nothing_held();
-    keymap_press(&km, POS_L01);
+    keymap_press(&km, POS_L01, LIGHT, now_ms);
     assert_held(0, KC_A);
     keymap_release(&km, POS_L01);
     assert_nothing_held();
@@ -162,30 +263,30 @@ void test_press_yields_one_report_of_everything_held(void)
     static const uint8_t both[] = {KC_A, KC_1, NO_KEY};
     struct keymap_reports out;
 
-    out = keymap_press(&km, POS_L01);
+    out = keymap_press(&km, POS_L01, LIGHT, now_ms);
     TEST_ASSERT_EQUAL_UINT8(1, out.count);
     assert_report(out.report[0], 0, KC_A);
 
-    out = keymap_press(&km, POS_L02);
+    out = keymap_press(&km, POS_L02, LIGHT, now_ms);
     TEST_ASSERT_EQUAL_UINT8(1, out.count);
     assert_report_keys(out.report[0], HID_MOD_LSFT, both);
 
-    out = keymap_press(&km, POS_LT2);
+    out = keymap_press(&km, POS_LT2, LIGHT, now_ms);
     TEST_ASSERT_EQUAL_UINT8(1, out.count);
     assert_report_keys(out.report[0], 0, both);
 }
 
 void test_pos_none_press_yields_no_report(void)
 {
-    TEST_ASSERT_EQUAL_UINT8(0, keymap_press(&km, POS_NONE).count);
+    TEST_ASSERT_EQUAL_UINT8(0, keymap_press(&km, POS_NONE, LIGHT, now_ms).count);
 }
 
 void test_release_yields_one_report_of_everything_still_held(void)
 {
     struct keymap_reports out;
 
-    keymap_press(&km, POS_L07);
-    keymap_press(&km, POS_L01);
+    keymap_press(&km, POS_L07, LIGHT, now_ms);
+    keymap_press(&km, POS_L01, LIGHT, now_ms);
 
     out = keymap_release(&km, POS_L01);
     TEST_ASSERT_EQUAL_UINT8(1, out.count);
@@ -227,15 +328,15 @@ void test_shifted_key_does_not_shift_the_next_key(void)
 {
     static const uint8_t both[] = {KC_1, KC_B, NO_KEY};
 
-    keymap_press(&km, POS_L02);
-    keymap_press(&km, POS_L03);
+    keymap_press(&km, POS_L02, LIGHT, now_ms);
+    keymap_press(&km, POS_L03, LIGHT, now_ms);
     assert_held_keys(0, both);
 }
 
 void test_shift_does_not_come_back_when_the_next_key_releases(void)
 {
-    keymap_press(&km, POS_L02);
-    keymap_press(&km, POS_L03);
+    keymap_press(&km, POS_L02, LIGHT, now_ms);
+    keymap_press(&km, POS_L03, LIGHT, now_ms);
     keymap_release(&km, POS_L03);
     assert_held(0, KC_1);
 }
@@ -244,8 +345,8 @@ void test_shifted_key_shifts_a_key_already_down(void)
 {
     static const uint8_t both[] = {KC_A, KC_1, NO_KEY};
 
-    keymap_press(&km, POS_L01);
-    keymap_press(&km, POS_L02);
+    keymap_press(&km, POS_L01, LIGHT, now_ms);
+    keymap_press(&km, POS_L02, LIGHT, now_ms);
     assert_held_keys(HID_MOD_LSFT, both);
 }
 
@@ -253,8 +354,8 @@ void test_second_shifted_key_takes_over_the_shift(void)
 {
     static const uint8_t both[] = {KC_1, KC_2, NO_KEY};
 
-    keymap_press(&km, POS_L02);
-    keymap_press(&km, POS_L14);
+    keymap_press(&km, POS_L02, LIGHT, now_ms);
+    keymap_press(&km, POS_L14, LIGHT, now_ms);
     assert_held_keys(HID_MOD_LSFT, both);
     keymap_release(&km, POS_L14);
     assert_held(0, KC_1);
@@ -264,9 +365,9 @@ void test_shift_key_stays_held_through_later_presses(void)
 {
     static const uint8_t both[] = {KC_1, KC_B, NO_KEY};
 
-    keymap_press(&km, POS_L07);
-    keymap_press(&km, POS_L02);
-    keymap_press(&km, POS_L03);
+    keymap_press(&km, POS_L07, LIGHT, now_ms);
+    keymap_press(&km, POS_L02, LIGHT, now_ms);
+    keymap_press(&km, POS_L03, LIGHT, now_ms);
     assert_held_keys(HID_MOD_LSFT, both);
     keymap_release(&km, POS_L07);
     assert_held_keys(0, both);
@@ -282,36 +383,36 @@ void test_any_press_ends_the_shift_of_a_shifted_key(void)
             {POS_LT2, 0},
             {POS_LT1, 0},
             {POS_L06, HID_MOD_LCTL},
-            {POS_R01, 0},
+            {POS_R02, 0},
     };
 
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         keymap_init(&km, test_layers);
-        keymap_press(&km, POS_L02);
-        keymap_press(&km, cases[i].pos);
+        keymap_press(&km, POS_L02, LIGHT, now_ms);
+        keymap_press(&km, cases[i].pos, LIGHT, now_ms);
         assert_held(cases[i].mods, KC_1);
     }
 }
 
 void test_pos_none_press_does_not_end_the_shift_of_a_shifted_key(void)
 {
-    keymap_press(&km, POS_L02);
-    keymap_press(&km, POS_NONE);
+    keymap_press(&km, POS_L02, LIGHT, now_ms);
+    keymap_press(&km, POS_NONE, LIGHT, now_ms);
     assert_held(HID_MOD_LSFT, KC_1);
 }
 
 void test_usage_stays_held_until_its_last_holder_releases(void)
 {
-    keymap_press(&km, POS_RT1);
-    keymap_press(&km, POS_RT2);
+    keymap_press(&km, POS_RT1, LIGHT, now_ms);
+    keymap_press(&km, POS_RT2, LIGHT, now_ms);
     assert_held(0, KC_ENT);
     keymap_release(&km, POS_RT1);
     assert_held(0, KC_ENT);
     keymap_release(&km, POS_RT2);
     assert_nothing_held();
 
-    keymap_press(&km, POS_L07);
-    keymap_press(&km, POS_L02);
+    keymap_press(&km, POS_L07, LIGHT, now_ms);
+    keymap_press(&km, POS_L02, LIGHT, now_ms);
     assert_held(HID_MOD_LSFT, KC_1);
     keymap_release(&km, POS_L02);
     assert_held(HID_MOD_LSFT, NO_KEY);
@@ -322,13 +423,13 @@ void test_shift_outlasts_the_release_of_a_key_that_no_longer_holds_it(void)
 {
     static const uint8_t both[] = {KC_1, KC_2, NO_KEY};
 
-    keymap_press(&km, POS_L02);
-    keymap_press(&km, POS_L14);
+    keymap_press(&km, POS_L02, LIGHT, now_ms);
+    keymap_press(&km, POS_L14, LIGHT, now_ms);
     assert_held_keys(HID_MOD_LSFT, both);
     keymap_release(&km, POS_L02);
     assert_held(HID_MOD_LSFT, KC_2);
 
-    keymap_press(&km, POS_L07);
+    keymap_press(&km, POS_L07, LIGHT, now_ms);
     keymap_release(&km, POS_L14);
     assert_held(HID_MOD_LSFT, NO_KEY);
     keymap_release(&km, POS_L07);
@@ -340,7 +441,7 @@ void test_last_usage_sets_the_last_bitmap_bit(void)
     struct keymap_held held;
 
     TEST_ASSERT_EQUAL_UINT(28, sizeof(held.keys));
-    keymap_press(&km, POS_L15);
+    keymap_press(&km, POS_L15, LIGHT, now_ms);
     held = keymap_get_held(&km);
     TEST_ASSERT_EQUAL_HEX8(0x80, held.keys[27]);
     TEST_ASSERT_EQUAL_HEX8(0, held.mods);
@@ -356,7 +457,7 @@ void test_seven_keys_are_held_together(void)
     static const uint8_t without_c[] = {KC_A, KC_B, KC_D, KC_E, KC_F, KC_G, NO_KEY};
 
     for (size_t i = 0; i < sizeof(chord) / sizeof(chord[0]); i++) {
-        keymap_press(&km, chord[i]);
+        keymap_press(&km, chord[i], LIGHT, now_ms);
     }
     assert_held_keys(0, all);
     keymap_release(&km, POS_L04);
@@ -365,10 +466,10 @@ void test_seven_keys_are_held_together(void)
 
 void test_kinds_owned_by_later_slices_hold_nothing(void)
 {
-    static const enum keymap_pos later[] = {POS_R01, POS_R02, POS_R03, POS_R04, POS_R05};
+    static const enum keymap_pos later[] = {POS_R02, POS_R04, POS_R05};
 
     for (size_t i = 0; i < sizeof(later) / sizeof(later[0]); i++) {
-        keymap_press(&km, later[i]);
+        keymap_press(&km, later[i], LIGHT, now_ms);
         assert_nothing_held();
         assert_press_holds(POS_L01, 0, KC_A);
     }
@@ -377,7 +478,7 @@ void test_kinds_owned_by_later_slices_hold_nothing(void)
 /* SYM's L11 is a later slice's kind.  It hides base's e instead of falling through. */
 void test_kind_owned_by_a_later_slice_is_not_transparent(void)
 {
-    keymap_press(&km, POS_LT2);
+    keymap_press(&km, POS_LT2, LIGHT, now_ms);
     assert_press_holds(POS_L11, 0, NO_KEY);
     keymap_release(&km, POS_LT2);
     assert_press_holds(POS_L11, 0, KC_E);
@@ -387,9 +488,9 @@ void test_kind_owned_by_a_later_slice_is_not_transparent(void)
 void test_pos_none_is_ignored(void)
 {
     tap(POS_LT1);
-    keymap_press(&km, POS_NONE);
+    keymap_press(&km, POS_NONE, LIGHT, now_ms);
     assert_nothing_held();
-    keymap_press(&km, POS_L01);
+    keymap_press(&km, POS_L01, LIGHT, now_ms);
     keymap_release(&km, POS_NONE);
     assert_held(0, KC_LEFT);
     keymap_release(&km, POS_L01);
@@ -405,8 +506,8 @@ void test_second_key_of_a_held_usage_releases_it_then_presses_it(void)
 {
     struct keymap_reports out;
 
-    keymap_press(&km, POS_RT1);
-    out = keymap_press(&km, POS_RT2);
+    keymap_press(&km, POS_RT1, LIGHT, now_ms);
+    out = keymap_press(&km, POS_RT2, LIGHT, now_ms);
     TEST_ASSERT_EQUAL_UINT8(2, out.count);
     assert_report(out.report[0], 0, NO_KEY);
     assert_report(out.report[1], 0, KC_ENT);
@@ -418,9 +519,9 @@ void test_bracket_rolled_into_brace_presses_the_bracket_usage_again(void)
     struct keymap_reports out;
 
     keymap_init(&km, keymap_layers);
-    keymap_press(&km, POS_RT2);
-    keymap_press(&km, POS_L02);
-    out = keymap_press(&km, POS_L03);
+    keymap_press(&km, POS_RT2, LIGHT, now_ms);
+    keymap_press(&km, POS_L02, LIGHT, now_ms);
+    out = keymap_press(&km, POS_L03, LIGHT, now_ms);
     TEST_ASSERT_EQUAL_UINT8(2, out.count);
     assert_report(out.report[0], HID_MOD_LSFT, NO_KEY);
     assert_report(out.report[1], HID_MOD_LSFT, KC_LBRC);
@@ -431,9 +532,9 @@ void test_brace_rolled_into_bracket_presses_the_bracket_usage_again(void)
     struct keymap_reports out;
 
     keymap_init(&km, keymap_layers);
-    keymap_press(&km, POS_RT2);
-    keymap_press(&km, POS_L03);
-    out = keymap_press(&km, POS_L02);
+    keymap_press(&km, POS_RT2, LIGHT, now_ms);
+    keymap_press(&km, POS_L03, LIGHT, now_ms);
+    out = keymap_press(&km, POS_L02, LIGHT, now_ms);
     TEST_ASSERT_EQUAL_UINT8(2, out.count);
     assert_report(out.report[0], 0, NO_KEY);
     assert_report(out.report[1], 0, KC_LBRC);
@@ -445,7 +546,7 @@ void test_brace_rolled_into_bracket_presses_the_bracket_usage_again(void)
 
 void test_momentary_layer_active_only_while_held(void)
 {
-    keymap_press(&km, POS_LT2);
+    keymap_press(&km, POS_LT2, LIGHT, now_ms);
     assert_nothing_held();
     assert_press_holds(POS_L01, 0, KC_1);
     keymap_release(&km, POS_LT2);
@@ -454,13 +555,13 @@ void test_momentary_layer_active_only_while_held(void)
 
 void test_toggle_flips_layer_on_each_press(void)
 {
-    keymap_press(&km, POS_LT1);
+    keymap_press(&km, POS_LT1, LIGHT, now_ms);
     assert_nothing_held();
     assert_press_holds(POS_L01, 0, KC_LEFT);
     keymap_release(&km, POS_LT1);
     assert_press_holds(POS_L01, 0, KC_LEFT);
 
-    keymap_press(&km, POS_LT1);
+    keymap_press(&km, POS_LT1, LIGHT, now_ms);
     assert_press_holds(POS_L01, 0, KC_A);
     keymap_release(&km, POS_LT1);
     assert_press_holds(POS_L01, 0, KC_A);
@@ -468,7 +569,7 @@ void test_toggle_flips_layer_on_each_press(void)
 
 void test_transparent_falls_through_active_layers_to_base(void)
 {
-    keymap_press(&km, POS_LT2);
+    keymap_press(&km, POS_LT2, LIGHT, now_ms);
     tap(POS_LT1);
 
     assert_press_holds(POS_L05, 0, KC_UP);
@@ -482,8 +583,8 @@ void test_transparent_falls_through_active_layers_to_base(void)
 
 void test_layer_stays_active_while_any_source_holds_it(void)
 {
-    keymap_press(&km, POS_LT2);
-    keymap_press(&km, POS_LT3);
+    keymap_press(&km, POS_LT2, LIGHT, now_ms);
+    keymap_press(&km, POS_LT3, LIGHT, now_ms);
     assert_press_holds(POS_L01, 0, KC_1);
     keymap_release(&km, POS_LT2);
     assert_press_holds(POS_L01, 0, KC_1);
@@ -491,7 +592,7 @@ void test_layer_stays_active_while_any_source_holds_it(void)
     assert_press_holds(POS_L01, 0, KC_A);
 
     tap(POS_LT1);
-    keymap_press(&km, POS_RT3);
+    keymap_press(&km, POS_RT3, LIGHT, now_ms);
     assert_press_holds(POS_L01, 0, KC_LEFT);
     keymap_release(&km, POS_RT3);
     assert_press_holds(POS_L01, 0, KC_LEFT);
@@ -503,8 +604,8 @@ void test_layer_stays_active_while_any_source_holds_it(void)
 
 void test_key_keeps_its_layer_output_after_layer_released(void)
 {
-    keymap_press(&km, POS_LT2);
-    keymap_press(&km, POS_L01);
+    keymap_press(&km, POS_LT2, LIGHT, now_ms);
+    keymap_press(&km, POS_L01, LIGHT, now_ms);
     keymap_release(&km, POS_LT2);
     assert_held(0, KC_1);
     keymap_release(&km, POS_L01);
@@ -513,8 +614,8 @@ void test_key_keeps_its_layer_output_after_layer_released(void)
 
 void test_key_pressed_before_layer_releases_its_base_output(void)
 {
-    keymap_press(&km, POS_L01);
-    keymap_press(&km, POS_LT2);
+    keymap_press(&km, POS_L01, LIGHT, now_ms);
+    keymap_press(&km, POS_LT2, LIGHT, now_ms);
     assert_held(0, KC_A);
     keymap_release(&km, POS_L01);
     assert_nothing_held();
@@ -523,11 +624,377 @@ void test_key_pressed_before_layer_releases_its_base_output(void)
 /* On NAV, the MO(SYM) position is Spc.  Its release still ends SYM. */
 void test_layer_key_releases_its_layer_after_layers_change(void)
 {
-    keymap_press(&km, POS_LT2);
+    keymap_press(&km, POS_LT2, LIGHT, now_ms);
     tap(POS_LT1);
     keymap_release(&km, POS_LT2);
     assert_nothing_held();
     assert_press_holds(POS_L04, 0, KC_C);
+}
+
+/* --------------------------------------------------------------------- */
+/* Tests: home row mods                                                  */
+/* --------------------------------------------------------------------- */
+
+void test_home_row_mod_released_before_its_thresholds_taps_its_key(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_E}}, {0, {NO_KEY}}};
+
+    key_down(POS_R03, LIGHT);
+    elapse_ms(50);
+    assert_nothing_received();
+    key_up(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
+/* Easing back above the depth afterwards keeps the modifier until the release. */
+void test_home_row_mod_pushed_to_its_depth_holds_its_modifier_at_once(void)
+{
+    static const struct report_spec expected[] = {{HID_MOD_LALT, {NO_KEY}}, {0, {NO_KEY}}};
+
+    key_down(POS_R03, LIGHT);
+    key_depth(POS_R03, KEYMAP_TAP_HOLD_DEPTH_ADC - 1);
+    assert_nothing_received();
+    key_depth(POS_R03, KEYMAP_TAP_HOLD_DEPTH_ADC);
+    TEST_ASSERT_EQUAL_size_t(1, sent_count);
+    key_depth(POS_R03, LIGHT);
+    key_up(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
+/* A scan that first sees the key already past its depth: the press alone holds. */
+void test_home_row_mod_pressed_past_its_depth_holds_its_modifier_at_the_press(void)
+{
+    static const struct report_spec expected[] = {{HID_MOD_LALT, {NO_KEY}}};
+
+    key_down(POS_R03, BOTTOM);
+    assert_received(expected, LEN(expected));
+}
+
+void test_home_row_mod_down_for_its_time_holds_its_modifier(void)
+{
+    static const struct report_spec expected[] = {{HID_MOD_LALT, {NO_KEY}}, {0, {NO_KEY}}};
+
+    key_down(POS_R03, LIGHT);
+    elapse_ms(KEYMAP_TAP_HOLD_TIME_MS - 1);
+    assert_nothing_received();
+    elapse_ms(1);
+    TEST_ASSERT_EQUAL_size_t(1, sent_count);
+    key_up(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
+/* On the real layout, t holds at its own depth and o after its own time, not the defaults. */
+void test_home_row_mod_holds_at_its_own_thresholds(void)
+{
+    const struct keymap_hrm *t = hrm_entry(POS_L09);
+    const struct keymap_hrm *o = hrm_entry(POS_R10);
+    static const struct report_spec expected[] = {
+            {HID_MOD_LGUI, {NO_KEY}},
+            {0, {NO_KEY}},
+            {HID_MOD_RSFT, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
+
+    keymap_init(&km, keymap_layers);
+    key_down(POS_L09, (uint16_t)(t->depth_threshold_adc - 1));
+    assert_nothing_received();
+    key_depth(POS_L09, t->depth_threshold_adc);
+    key_up(POS_L09);
+
+    key_down(POS_R10, LIGHT);
+    elapse_ms(o->time_threshold_ms - 1);
+    TEST_ASSERT_EQUAL_size_t(2, sent_count);
+    elapse_ms(1);
+    key_up(POS_R10);
+    assert_received(expected, LEN(expected));
+}
+
+/*
+ * "rest" rolled fast and light across both hands: each key goes down
+ * before the one ahead of it comes up.  The host gets the letters in
+ * order, overlapping as they did, and no modifier.
+ */
+void test_fast_roll_over_home_row_mods_types_letters(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_R}}, {0, {KC_R, KC_E}}, {0, {KC_E}}, {0, {KC_E, KC_S}},
+            {0, {KC_S}}, {0, {KC_S, KC_T}}, {0, {KC_T}}, {0, {NO_KEY}},
+    };
+
+    keymap_init(&km, keymap_layers);
+    key_down(POS_L07, LIGHT);
+    elapse_ms(25);
+    key_down(POS_R08, LIGHT);
+    elapse_ms(25);
+    key_up(POS_L07);
+    key_down(POS_L08, LIGHT);
+    elapse_ms(25);
+    key_up(POS_R08);
+    key_down(POS_L09, LIGHT);
+    elapse_ms(25);
+    key_up(POS_L08);
+    elapse_ms(25);
+    key_up(POS_L09);
+    assert_received(expected, LEN(expected));
+}
+
+/* Ctrl+Shift+M on the real layout: r and a pushed down, then m. */
+void test_home_row_mods_pushed_down_together_modify_a_key(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LCTL, {NO_KEY}},
+            {HID_MOD_LCTL | HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LCTL | HID_MOD_LSFT, {KC_M}},
+            {HID_MOD_LCTL | HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LCTL, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
+
+    keymap_init(&km, keymap_layers);
+    key_down(POS_L07, LIGHT);
+    key_depth(POS_L07, BOTTOM);
+    key_down(POS_L06, LIGHT);
+    key_depth(POS_L06, BOTTOM);
+    key_down(POS_R06, LIGHT);
+    key_up(POS_R06);
+    key_up(POS_L06);
+    key_up(POS_L07);
+    assert_received(expected, LEN(expected));
+}
+
+/* --------------------------------------------------------------------- */
+/* Tests: keys going down or up while a tap-hold key is undecided        */
+/* --------------------------------------------------------------------- */
+
+/* A scan sees pos change: down, lightly, if it was up, else up. */
+static void flip(enum keymap_pos pos)
+{
+    if (depth[pos] == 0) {
+        key_down(pos, LIGHT);
+    } else {
+        key_up(pos);
+    }
+}
+
+/* m goes down before r reaches its depth.  It waits, then gets the Ctrl. */
+void test_key_down_before_home_row_mod_reaches_its_depth_gets_the_modifier(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LCTL, {NO_KEY}},
+            {HID_MOD_LCTL, {KC_M}},
+            {HID_MOD_LCTL, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
+
+    keymap_init(&km, keymap_layers);
+    key_down(POS_L07, LIGHT);
+    elapse_ms(10);
+    key_down(POS_R06, LIGHT);
+    elapse_ms(10);
+    assert_nothing_received();
+    key_depth(POS_L07, BOTTOM);
+    key_up(POS_R06);
+    key_up(POS_L07);
+    assert_received(expected, LEN(expected));
+}
+
+void test_key_down_during_undecided_home_row_mod_gets_its_time_hold(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LALT, {NO_KEY}},
+            {HID_MOD_LALT, {KC_A}},
+            {HID_MOD_LALT, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
+
+    key_down(POS_R03, LIGHT);
+    elapse_ms(50);
+    key_down(POS_L01, LIGHT);
+    elapse_ms(KEYMAP_TAP_HOLD_TIME_MS - 51);
+    assert_nothing_received();
+    elapse_ms(1);
+    TEST_ASSERT_EQUAL_size_t(2, sent_count);
+    key_up(POS_L01);
+    key_up(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
+/* a goes down and up while e is undecided.  Another key never decides e, so both are letters. */
+void test_key_tapped_inside_undecided_home_row_mod_types_both_letters(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_E}},
+            {0, {KC_E, KC_A}},
+            {0, {KC_E}},
+            {0, {NO_KEY}},
+    };
+
+    key_down(POS_R03, LIGHT);
+    elapse_ms(20);
+    key_down(POS_L01, LIGHT);
+    elapse_ms(20);
+    key_up(POS_L01);
+    elapse_ms(20);
+    assert_nothing_received();
+    key_up(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
+/* Shift goes up while e is undecided.  Its release waits too, so e's tap is still shifted. */
+void test_release_waits_behind_undecided_home_row_mod(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT, {KC_E}},
+            {0, {KC_E}},
+            {0, {NO_KEY}},
+    };
+
+    key_down(POS_L07, LIGHT);
+    key_down(POS_R03, LIGHT);
+    key_up(POS_L07);
+    TEST_ASSERT_EQUAL_size_t(1, sent_count);
+    key_up(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
+/*
+ * e is tapped, then pushed down, while the layer tap g is undecided.
+ * Each press of e keeps its own decision: a tap, then Alt.
+ */
+void test_each_waiting_press_keeps_its_own_decision(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_G}},
+            {0, {KC_G, KC_E}},
+            {0, {KC_G}},
+            {HID_MOD_LALT, {KC_G}},
+            {HID_MOD_LALT, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
+
+    key_down(POS_R01, LIGHT);
+    key_down(POS_R03, LIGHT);
+    key_up(POS_R03);
+    key_down(POS_R03, LIGHT);
+    key_depth(POS_R03, BOTTOM);
+    assert_nothing_received();
+    key_up(POS_R01);
+    key_up(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
+void test_full_queue_makes_the_undecided_key_a_tap(void)
+{
+    static const uint8_t e_and_a[] = {KC_E, KC_A, NO_KEY};
+
+    key_down(POS_R03, LIGHT);
+    for (int i = 1; i < KEYMAP_QUEUE_LEN; i++) {
+        flip(POS_L01);
+    }
+    assert_nothing_received();
+    flip(POS_L01);
+    TEST_ASSERT_EQUAL_size_t(KEYMAP_QUEUE_LEN + 1, sent_count);
+    for (size_t i = 0; i < sent_count; i++) {
+        if (i % 2 == 0) {
+            assert_report(sent[i], 0, KC_E);
+        } else {
+            assert_report_keys(sent[i], 0, e_and_a);
+        }
+    }
+}
+
+/* --------------------------------------------------------------------- */
+/* Tests: layer taps                                                     */
+/* --------------------------------------------------------------------- */
+
+void test_layer_tap_released_before_its_thresholds_taps_its_key(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_G}}, {0, {NO_KEY}}};
+
+    key_down(POS_R01, LIGHT);
+    elapse_ms(50);
+    key_up(POS_R01);
+    assert_received(expected, LEN(expected));
+}
+
+/* While it holds NUM, a types 4.  Its release ends NUM. */
+void test_layer_tap_pushed_to_its_depth_holds_its_layer(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {NO_KEY}}, {0, {KC_4}}, {0, {NO_KEY}}, {0, {NO_KEY}}, {0, {KC_A}}, {0, {NO_KEY}},
+    };
+
+    key_down(POS_R01, KEYMAP_TAP_HOLD_DEPTH_ADC);
+    key_down(POS_L01, LIGHT);
+    key_up(POS_L01);
+    key_up(POS_R01);
+    key_down(POS_L01, LIGHT);
+    key_up(POS_L01);
+    assert_received(expected, LEN(expected));
+}
+
+void test_layer_tap_down_for_its_time_holds_its_layer(void)
+{
+    static const struct report_spec expected[] = {{0, {NO_KEY}}, {0, {KC_4}}, {0, {NO_KEY}}};
+
+    key_down(POS_R01, LIGHT);
+    elapse_ms(KEYMAP_TAP_HOLD_TIME_MS - 1);
+    assert_nothing_received();
+    elapse_ms(1);
+    key_down(POS_L01, LIGHT);
+    key_up(POS_L01);
+    assert_received(expected, LEN(expected));
+}
+
+void test_key_waiting_on_layer_tap_that_holds_resolves_through_its_layer(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {NO_KEY}},
+            {0, {KC_4}},
+            {0, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
+
+    key_down(POS_R01, LIGHT);
+    key_down(POS_L01, LIGHT);
+    assert_nothing_received();
+    key_depth(POS_R01, KEYMAP_TAP_HOLD_DEPTH_ADC);
+    key_up(POS_L01);
+    key_up(POS_R01);
+    assert_received(expected, LEN(expected));
+}
+
+void test_key_waiting_on_layer_tap_that_taps_resolves_through_base(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_G}},
+            {0, {KC_G, KC_A}},
+            {0, {KC_A}},
+            {0, {NO_KEY}},
+    };
+
+    key_down(POS_R01, LIGHT);
+    key_down(POS_L01, LIGHT);
+    key_up(POS_R01);
+    key_up(POS_L01);
+    assert_received(expected, LEN(expected));
+}
+
+void test_key_keeps_its_layer_tap_output_after_the_layer_releases(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {NO_KEY}},
+            {0, {KC_4}},
+            {0, {KC_4}},
+            {0, {NO_KEY}},
+    };
+
+    key_down(POS_R01, KEYMAP_TAP_HOLD_DEPTH_ADC);
+    key_down(POS_L01, LIGHT);
+    key_up(POS_R01);
+    key_up(POS_L01);
+    assert_received(expected, LEN(expected));
 }
 
 int main(void)
@@ -568,6 +1035,28 @@ int main(void)
     RUN_TEST(test_key_keeps_its_layer_output_after_layer_released);
     RUN_TEST(test_key_pressed_before_layer_releases_its_base_output);
     RUN_TEST(test_layer_key_releases_its_layer_after_layers_change);
+
+    RUN_TEST(test_home_row_mod_released_before_its_thresholds_taps_its_key);
+    RUN_TEST(test_home_row_mod_pushed_to_its_depth_holds_its_modifier_at_once);
+    RUN_TEST(test_home_row_mod_pressed_past_its_depth_holds_its_modifier_at_the_press);
+    RUN_TEST(test_home_row_mod_down_for_its_time_holds_its_modifier);
+    RUN_TEST(test_home_row_mod_holds_at_its_own_thresholds);
+    RUN_TEST(test_fast_roll_over_home_row_mods_types_letters);
+    RUN_TEST(test_home_row_mods_pushed_down_together_modify_a_key);
+
+    RUN_TEST(test_key_down_before_home_row_mod_reaches_its_depth_gets_the_modifier);
+    RUN_TEST(test_key_down_during_undecided_home_row_mod_gets_its_time_hold);
+    RUN_TEST(test_key_tapped_inside_undecided_home_row_mod_types_both_letters);
+    RUN_TEST(test_release_waits_behind_undecided_home_row_mod);
+    RUN_TEST(test_each_waiting_press_keeps_its_own_decision);
+    RUN_TEST(test_full_queue_makes_the_undecided_key_a_tap);
+
+    RUN_TEST(test_layer_tap_released_before_its_thresholds_taps_its_key);
+    RUN_TEST(test_layer_tap_pushed_to_its_depth_holds_its_layer);
+    RUN_TEST(test_layer_tap_down_for_its_time_holds_its_layer);
+    RUN_TEST(test_key_waiting_on_layer_tap_that_holds_resolves_through_its_layer);
+    RUN_TEST(test_key_waiting_on_layer_tap_that_taps_resolves_through_base);
+    RUN_TEST(test_key_keeps_its_layer_tap_output_after_the_layer_releases);
 
     return UNITY_END();
 }
