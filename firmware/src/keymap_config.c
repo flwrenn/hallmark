@@ -163,7 +163,8 @@ _Static_assert(KEYMAP_LEN(keymap_hrm_table) == KEYMAP_HRM_COUNT, "KEYMAP_HRM_COU
 /* -------------------------------------------------------------------
  * Bilateral key sets
  *
- * A modifier only fires when the opposite hand presses a key.
+ * Which half each position is on.  Tap-hold keys do not use them:
+ * depth and time alone decide (keymap.h).
  * ---------------------------------------------------------------- */
 
 const enum keymap_pos keymap_left_hand[] = {
