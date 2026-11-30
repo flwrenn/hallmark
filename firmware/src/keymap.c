@@ -105,12 +105,16 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
     *km = (struct keymap_state){.layers = layers};
 }
 
-void keymap_press(struct keymap_state *km, enum keymap_pos pos)
+struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos)
 {
+    struct keymap_reports out = {0};
+
     if ((unsigned int)pos < KEYMAP_KEYS) {
         clear_weak_mods(km);
         km->holds[pos] = press_action(km, resolve(km, pos));
+        out.report[out.count++] = keymap_get_held(km);
     }
+    return out;
 }
 
 void keymap_release(struct keymap_state *km, enum keymap_pos pos)

@@ -89,11 +89,10 @@ void tearDown(void)
 /* Helpers                                                               */
 /* --------------------------------------------------------------------- */
 
-/* Asserts exactly these modifier bits and these keys, NO_KEY terminated, are held. */
-static void assert_held_keys(uint8_t mods, const uint8_t *keys)
+/* Asserts actual holds exactly these modifier bits and these keys, NO_KEY terminated. */
+static void assert_report_keys(struct keymap_held actual, uint8_t mods, const uint8_t *keys)
 {
     struct keymap_held expected = {0};
-    struct keymap_held actual = keymap_get_held(&km);
 
     expected.mods = mods;
     for (; *keys != NO_KEY; keys++) {
@@ -103,12 +102,24 @@ static void assert_held_keys(uint8_t mods, const uint8_t *keys)
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected.keys, actual.keys, KEYMAP_USAGE_BYTES);
 }
 
-/* Asserts exactly these modifier bits and at most one key are held. */
-static void assert_held(uint8_t mods, uint8_t key)
+/* Asserts actual holds exactly these modifier bits and at most one key. */
+static void assert_report(struct keymap_held actual, uint8_t mods, uint8_t key)
 {
     const uint8_t keys[] = {key, NO_KEY};
 
-    assert_held_keys(mods, keys);
+    assert_report_keys(actual, mods, keys);
+}
+
+/* Asserts exactly these modifier bits and these keys, NO_KEY terminated, are held. */
+static void assert_held_keys(uint8_t mods, const uint8_t *keys)
+{
+    assert_report_keys(keymap_get_held(&km), mods, keys);
+}
+
+/* Asserts exactly these modifier bits and at most one key are held. */
+static void assert_held(uint8_t mods, uint8_t key)
+{
+    assert_report(keymap_get_held(&km), mods, key);
 }
 
 static void assert_nothing_held(void)
@@ -142,6 +153,29 @@ void test_basic_key_held_only_while_pressed(void)
     assert_held(0, KC_A);
     keymap_release(&km, POS_L01);
     assert_nothing_held();
+}
+
+void test_press_yields_one_report_of_everything_held(void)
+{
+    static const uint8_t both[] = {KC_A, KC_1, NO_KEY};
+    struct keymap_reports out;
+
+    out = keymap_press(&km, POS_L01);
+    TEST_ASSERT_EQUAL_UINT8(1, out.count);
+    assert_report(out.report[0], 0, KC_A);
+
+    out = keymap_press(&km, POS_L02);
+    TEST_ASSERT_EQUAL_UINT8(1, out.count);
+    assert_report_keys(out.report[0], HID_MOD_LSFT, both);
+
+    out = keymap_press(&km, POS_LT2);
+    TEST_ASSERT_EQUAL_UINT8(1, out.count);
+    assert_report_keys(out.report[0], 0, both);
+}
+
+void test_pos_none_press_yields_no_report(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(0, keymap_press(&km, POS_NONE).count);
 }
 
 void test_each_modifier_key_sets_its_report_bit(void)
@@ -435,6 +469,8 @@ int main(void)
     UNITY_BEGIN();
 
     RUN_TEST(test_basic_key_held_only_while_pressed);
+    RUN_TEST(test_press_yields_one_report_of_everything_held);
+    RUN_TEST(test_pos_none_press_yields_no_report);
     RUN_TEST(test_each_modifier_key_sets_its_report_bit);
     RUN_TEST(test_shifted_key_holds_shift_with_its_key);
     RUN_TEST(test_shifted_key_does_not_shift_the_next_key);
