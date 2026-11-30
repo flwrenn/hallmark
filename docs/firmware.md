@@ -26,10 +26,15 @@
 | Packet | All | Inter-half packet: 15 bytes (sync, half id, 6x16-bit positions, CRC-8/SMBUS). Pack, unpack, and a byte-stream parser that resyncs after garbage or a lost sync byte. The Transport module moves the bytes. | `packet.c` |
 | Calibration | Each half | Per-key rest baseline: averaged at boot, then tracked while the key is at rest and held while it is pressed. Turns a reading into depth above rest in ADC counts, so every key shares one set of rapid trigger thresholds. | `calibration.c` |
 
+### Implemented (Zephyr drivers, not host-tested)
+
+| Module | Runs On | Purpose | Source |
+|--------|---------|---------|--------|
+| Transport | All | Phase 1 UART link between halves. Owns one UART through the async API: sends a packed frame by DMA, and receives by DMA into rotating one-packet buffers whose bytes go to the Packet parser, which calls back with each valid packet from the UART interrupt. Restarts reception after a line error and counts frames, rejected candidates, line errors, and refused sends. Built into the firmware but not wired into `main.c` yet; the Stage 3 instrument (`prototyping/stage3-uart/`) is its first user. Planned: BLE (Phase 2). | `transport.c` |
+
 ### Planned
 
 | Module | Runs On | Purpose |
 |--------|---------|---------|
 | HE Scan | Each half | SAADC + MUX scanning, calibration offsets |
-| Transport | All | UART (Phase 1) or BLE (Phase 2) between halves |
 | Power Manager | Each half | Adaptive scan rate, deep sleep, battery monitoring |
