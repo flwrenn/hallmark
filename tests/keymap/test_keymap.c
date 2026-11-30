@@ -904,6 +904,48 @@ void test_full_queue_makes_the_undecided_key_a_tap(void)
     }
 }
 
+/*
+ * With the queue full, one scan sees e reach its depth and a go up.
+ * Depth comes first in a scan, so e is a hold before a's edge needs
+ * the room.
+ */
+void test_full_queue_takes_a_depth_sample_of_the_same_scan_first(void)
+{
+    key_down(POS_R03, LIGHT);
+    for (int i = 1; i < KEYMAP_QUEUE_LEN; i++) {
+        flip(POS_L01);
+    }
+    assert_nothing_received();
+    key_depth(POS_R03, BOTTOM);
+    flip(POS_L01);
+    TEST_ASSERT_EQUAL_size_t(KEYMAP_QUEUE_LEN + 1, sent_count);
+    for (size_t i = 0; i < sent_count; i++) {
+        assert_report(sent[i], HID_MOD_LALT, i % 2 == 0 ? NO_KEY : KC_A);
+    }
+}
+
+/*
+ * e and Enter are held when the home row mod e and a second Enter go
+ * down.  e's release yields one batch: e's tap and the waiting Enter
+ * each press a held usage again, up then down, before e goes up.
+ * L11 still holds e after that.
+ */
+void test_tap_and_waiting_press_each_press_a_held_usage_again(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_E}}, {0, {KC_E, KC_ENT}}, {0, {KC_ENT}},       {0, {KC_E, KC_ENT}},
+            {0, {KC_E}}, {0, {KC_E, KC_ENT}}, {0, {KC_E, KC_ENT}},
+    };
+
+    key_down(POS_L11, LIGHT);
+    key_down(POS_RT1, LIGHT);
+    key_down(POS_R03, LIGHT);
+    key_down(POS_RT2, LIGHT);
+    TEST_ASSERT_EQUAL_size_t(2, sent_count);
+    key_up(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
 /* --------------------------------------------------------------------- */
 /* Tests: layer taps                                                     */
 /* --------------------------------------------------------------------- */
@@ -1050,6 +1092,8 @@ int main(void)
     RUN_TEST(test_release_waits_behind_undecided_home_row_mod);
     RUN_TEST(test_each_waiting_press_keeps_its_own_decision);
     RUN_TEST(test_full_queue_makes_the_undecided_key_a_tap);
+    RUN_TEST(test_full_queue_takes_a_depth_sample_of_the_same_scan_first);
+    RUN_TEST(test_tap_and_waiting_press_each_press_a_held_usage_again);
 
     RUN_TEST(test_layer_tap_released_before_its_thresholds_taps_its_key);
     RUN_TEST(test_layer_tap_pushed_to_its_depth_holds_its_layer);
