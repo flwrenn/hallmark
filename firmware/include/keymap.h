@@ -48,6 +48,20 @@ struct keymap_held {
     uint8_t keys[KEYMAP_USAGE_BYTES];
 };
 
+/* Room for reports in struct keymap_reports. */
+#define KEYMAP_MAX_REPORTS 2
+
+/**
+ * The reports one press yields, to send to the host in order.
+ *
+ * @count   Reports in report[].  0 for an ignored press, else 1.
+ * @report  The last one is what keymap_get_held returns after the press.
+ */
+struct keymap_reports {
+    uint8_t count;
+    struct keymap_held report[KEYMAP_MAX_REPORTS];
+};
+
 /**
  * What one position holds, decided when it went down.  Only weak_mods
  * changes before the release.  All zero while the position is up.
@@ -103,13 +117,15 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
  * the new position is bound to.  A KM_S key therefore shifts the keys
  * already down when it is pressed, and nothing pressed after it.
  *
- * POS_NONE is ignored, and ends no Shift.
+ * POS_NONE is ignored, ends no Shift, and yields no report.
  *
  * Release a position before pressing it again.  A second press with no
  * release resolves the position again, and a KM_TG flips twice.  Rapid
  * trigger alternates the two.
+ *
+ * Returns the reports to send for this press.
  */
-void keymap_press(struct keymap_state *km, enum keymap_pos pos);
+struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos);
 
 /**
  * A position went up.  Releases whatever its press held.  POS_NONE is
@@ -120,8 +136,8 @@ void keymap_release(struct keymap_state *km, enum keymap_pos pos);
 /**
  * Keyboard usages and modifiers held now.  The modifiers are those of
  * every modifier key down, plus Shift while a KM_S key is the latest
- * press and still down.  Read it after each press or release to see
- * every change.
+ * press and still down.  Read it after each release.  After a press,
+ * send the reports keymap_press returned instead.
  */
 struct keymap_held keymap_get_held(const struct keymap_state *km);
 
