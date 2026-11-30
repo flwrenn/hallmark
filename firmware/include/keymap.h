@@ -11,6 +11,10 @@
  * Momentary layers and HID output are the union of those records, so
  * a layer or usage stays held until its last holder lets go.
  *
+ * A press of a usage already held, such as [ rolled into { (Shift and
+ * [), yields two reports: the usage up, then down again.  The host sees
+ * a key-down only when the usage was up in the report before.
+ *
  * The Shift of a KM_S key is the exception.  It lasts while the key is
  * down, and only until the next press of any position, so a key rolled
  * into a shifted key is not shifted too.  It does not come back when
@@ -48,14 +52,16 @@ struct keymap_held {
     uint8_t keys[KEYMAP_USAGE_BYTES];
 };
 
-/* Room for reports in struct keymap_reports. */
+/* Most reports one press yields. */
 #define KEYMAP_MAX_REPORTS 2
 
 /**
  * The reports one press yields, to send to the host in order.
  *
- * @count   Reports in report[].  0 for an ignored press, else 1.
+ * @count   Reports in report[].  0 for an ignored press, 2 for a press
+ *          of a usage already held, else 1.
  * @report  The last one is what keymap_get_held returns after the press.
+ *          With two, the first is the same with the pressed usage up.
  */
 struct keymap_reports {
     uint8_t count;
@@ -123,7 +129,9 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
  * release resolves the position again, and a KM_TG flips twice.  Rapid
  * trigger alternates the two.
  *
- * Returns the reports to send for this press.
+ * Returns the reports to send for this press.  If another position
+ * already holds the usage the press resolves to, the first report
+ * releases it so the second presses it again.
  */
 struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos);
 
