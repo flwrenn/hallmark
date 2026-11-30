@@ -51,6 +51,24 @@ void test_hrm_table_targets_home_row_keys(void)
     }
 }
 
+/* A home row mod missing from the table would decide at the thumb defaults. */
+void test_every_home_row_mod_has_table_thresholds(void)
+{
+    for (int layer = 0; layer < KEYMAP_LAYERS; layer++) {
+        for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
+            size_t listed = 0;
+
+            if (KM_KIND(keymap_layers[layer][pos]) != KM_KIND_HRM) {
+                continue;
+            }
+            for (size_t i = 0; i < KEYMAP_HRM_COUNT; i++) {
+                listed += keymap_hrm_table[i].position == (enum keymap_pos)pos;
+            }
+            TEST_ASSERT_EQUAL_size_t(1, listed);
+        }
+    }
+}
+
 void test_hrm_table_splits_evenly_across_hands(void)
 {
     size_t left = 0;
@@ -248,6 +266,7 @@ int main(void)
 
     RUN_TEST(test_positions_index_layers_row_major);
     RUN_TEST(test_hrm_table_targets_home_row_keys);
+    RUN_TEST(test_every_home_row_mod_has_table_thresholds);
     RUN_TEST(test_hrm_table_splits_evenly_across_hands);
     RUN_TEST(test_hand_sets_partition_all_keys);
     RUN_TEST(test_combos_chord_their_named_keys);
