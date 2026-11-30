@@ -13,4 +13,5 @@ target_sources(app PRIVATE
   src/keymap.c
   src/packet.c
   src/calibration.c
+  src/transport.c
 )
