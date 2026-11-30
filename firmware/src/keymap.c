@@ -137,11 +137,15 @@ struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos)
     return out;
 }
 
-void keymap_release(struct keymap_state *km, enum keymap_pos pos)
+struct keymap_reports keymap_release(struct keymap_state *km, enum keymap_pos pos)
 {
+    struct keymap_reports out = {0};
+
     if ((unsigned int)pos < KEYMAP_KEYS) {
         km->holds[pos] = (struct keymap_hold){0};
+        out.report[out.count++] = keymap_get_held(km);
     }
+    return out;
 }
 
 struct keymap_held keymap_get_held(const struct keymap_state *km)
