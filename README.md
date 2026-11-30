@@ -42,6 +42,7 @@ hallmark/
 │   └── case/            # Case design files
 ├── prototyping/         # 6-stage breadboard validation plan
 │   ├── stage1-adc/      # Stage 1 SAADC measurement app and host script
+│   ├── stage3-uart/     # Stage 3 UART link measurement app and host script
 │   └── stage6-llpm/     # Stage 6 LLPM link measurement app and host script
 └── images/              # Photos, renders, diagrams
 ```

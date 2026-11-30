@@ -1,0 +1,7 @@
+config STAGE3_CENTRAL
+	bool "Stage 3 central: receives the stream and counts what arrived"
+
+config STAGE3_PERIPHERAL
+	bool "Stage 3 peripheral: sends one packet per millisecond"
+
+source "Kconfig.zephyr"
