@@ -1,0 +1,16 @@
+/*
+ * Stage 2 wiring from prototyping/README.md: the CD74HC4051 output on AIN0
+ * (P0.02, D19), and its shared address lines S0, S1, S2 on P0.17, P0.20, P0.22
+ * (D2, D3, D4), in that order. The MUX's E pin ties to GND.
+ *
+ * The app drives the SAADC registers itself, so the Zephyr ADC driver stays
+ * off and no channel is configured here.
+ */
+
+/ {
+	zephyr,user {
+		mux-gpios = <&gpio0 17 GPIO_ACTIVE_HIGH>,
+			    <&gpio0 20 GPIO_ACTIVE_HIGH>,
+			    <&gpio0 22 GPIO_ACTIVE_HIGH>;
+	};
+};
