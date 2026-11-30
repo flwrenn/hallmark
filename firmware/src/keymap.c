@@ -10,6 +10,12 @@ _Static_assert(KEYMAP_LAYERS <= 16, "layer masks are 16 bits wide");
 
 /* --------------------------------------------------------------------- */
 
+/* The bit of a usage in its byte of keymap_held.keys, keys[usage / 8]. */
+static uint8_t usage_bit(uint8_t usage)
+{
+    return (uint8_t)(1u << (usage % 8));
+}
+
 /* The layer a KM_MO or KM_TG action names, as a bit.  0 past the last layer. */
 static uint16_t layer_bit(uint16_t action)
 {
@@ -105,14 +111,28 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
     *km = (struct keymap_state){.layers = layers};
 }
 
+/*
+ * A usage held before the press goes up in a first report, so the host
+ * sees the press as a new key-down.  Usage 0 is never held.
+ */
 struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos)
 {
     struct keymap_reports out = {0};
 
     if ((unsigned int)pos < KEYMAP_KEYS) {
+        struct keymap_held before = keymap_get_held(km);
+        struct keymap_held after;
+        uint8_t usage;
+
         clear_weak_mods(km);
         km->holds[pos] = press_action(km, resolve(km, pos));
-        out.report[out.count++] = keymap_get_held(km);
+        usage = km->holds[pos].usage;
+        after = keymap_get_held(km);
+        if (before.keys[usage / 8] & usage_bit(usage)) {
+            out.report[out.count] = after;
+            out.report[out.count++].keys[usage / 8] &= (uint8_t)~usage_bit(usage);
+        }
+        out.report[out.count++] = after;
     }
     return out;
 }
@@ -134,7 +154,7 @@ struct keymap_held keymap_get_held(const struct keymap_state *km)
         held.mods |= hold.mods;
         held.mods |= hold.weak_mods;
         if (hold.usage != 0) {
-            held.keys[hold.usage / 8] |= (uint8_t)(1u << (hold.usage % 8));
+            held.keys[hold.usage / 8] |= usage_bit(hold.usage);
         }
     }
     return held;
