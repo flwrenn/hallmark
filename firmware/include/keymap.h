@@ -52,15 +52,16 @@ struct keymap_held {
     uint8_t keys[KEYMAP_USAGE_BYTES];
 };
 
-/* Most reports one press yields. */
+/* Most reports one press or release yields. */
 #define KEYMAP_MAX_REPORTS 2
 
 /**
- * The reports one press yields, to send to the host in order.
+ * The reports one press or release yields, to send to the host in
+ * order.
  *
- * @count   Reports in report[].  0 for an ignored press, 2 for a press
+ * @count   Reports in report[].  0 for an ignored event, 2 for a press
  *          of a usage already held, else 1.
- * @report  The last one is what keymap_get_held returns after the press.
+ * @report  The last one is what keymap_get_held returns after the event.
  *          With two, the first is the same with the pressed usage up.
  */
 struct keymap_reports {
@@ -137,15 +138,17 @@ struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos)
 
 /**
  * A position went up.  Releases whatever its press held.  POS_NONE is
- * ignored.
+ * ignored and yields no report.
+ *
+ * Returns the report to send for this release.
  */
-void keymap_release(struct keymap_state *km, enum keymap_pos pos);
+struct keymap_reports keymap_release(struct keymap_state *km, enum keymap_pos pos);
 
 /**
  * Keyboard usages and modifiers held now.  The modifiers are those of
  * every modifier key down, plus Shift while a KM_S key is the latest
- * press and still down.  Read it after each release.  After a press,
- * send the reports keymap_press returned instead.
+ * press and still down.  The last report keymap_press or
+ * keymap_release returned is the same.
  */
 struct keymap_held keymap_get_held(const struct keymap_state *km);
 

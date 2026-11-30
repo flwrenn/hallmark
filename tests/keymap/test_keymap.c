@@ -180,6 +180,27 @@ void test_pos_none_press_yields_no_report(void)
     TEST_ASSERT_EQUAL_UINT8(0, keymap_press(&km, POS_NONE).count);
 }
 
+void test_release_yields_one_report_of_everything_still_held(void)
+{
+    struct keymap_reports out;
+
+    keymap_press(&km, POS_L07);
+    keymap_press(&km, POS_L01);
+
+    out = keymap_release(&km, POS_L01);
+    TEST_ASSERT_EQUAL_UINT8(1, out.count);
+    assert_report(out.report[0], HID_MOD_LSFT, NO_KEY);
+
+    out = keymap_release(&km, POS_L07);
+    TEST_ASSERT_EQUAL_UINT8(1, out.count);
+    assert_report(out.report[0], 0, NO_KEY);
+}
+
+void test_pos_none_release_yields_no_report(void)
+{
+    TEST_ASSERT_EQUAL_UINT8(0, keymap_release(&km, POS_NONE).count);
+}
+
 void test_each_modifier_key_sets_its_report_bit(void)
 {
     static const struct {
@@ -516,6 +537,8 @@ int main(void)
     RUN_TEST(test_basic_key_held_only_while_pressed);
     RUN_TEST(test_press_yields_one_report_of_everything_held);
     RUN_TEST(test_pos_none_press_yields_no_report);
+    RUN_TEST(test_release_yields_one_report_of_everything_still_held);
+    RUN_TEST(test_pos_none_release_yields_no_report);
     RUN_TEST(test_each_modifier_key_sets_its_report_bit);
     RUN_TEST(test_shifted_key_holds_shift_with_its_key);
     RUN_TEST(test_shifted_key_does_not_shift_the_next_key);
