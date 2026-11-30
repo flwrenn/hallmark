@@ -3,6 +3,8 @@
  *
  * The tests drive a small layer table built for them, so they do not
  * break when the real layout changes.  Unlisted entries are KC_TRNS.
+ * Tests that reproduce a report from the real layout drive
+ * keymap_layers instead.
  * Expected output follows the HID keyboard report layout documented in
  * keymap.h.
  */
@@ -374,6 +376,49 @@ void test_pos_none_is_ignored(void)
 }
 
 /* --------------------------------------------------------------------- */
+/* Tests: a press of a usage already held                                */
+/* --------------------------------------------------------------------- */
+
+/* The host sees a new key-down only if the usage goes up in between. */
+void test_second_key_of_a_held_usage_releases_it_then_presses_it(void)
+{
+    struct keymap_reports out;
+
+    keymap_press(&km, POS_RT1);
+    out = keymap_press(&km, POS_RT2);
+    TEST_ASSERT_EQUAL_UINT8(2, out.count);
+    assert_report(out.report[0], 0, NO_KEY);
+    assert_report(out.report[1], 0, KC_ENT);
+}
+
+/* On the real SYM layer, [ is KC_LBRC and { is KM_S(KC_LBRC). */
+void test_bracket_rolled_into_brace_presses_the_bracket_usage_again(void)
+{
+    struct keymap_reports out;
+
+    keymap_init(&km, keymap_layers);
+    keymap_press(&km, POS_RT2);
+    keymap_press(&km, POS_L02);
+    out = keymap_press(&km, POS_L03);
+    TEST_ASSERT_EQUAL_UINT8(2, out.count);
+    assert_report(out.report[0], HID_MOD_LSFT, NO_KEY);
+    assert_report(out.report[1], HID_MOD_LSFT, KC_LBRC);
+}
+
+void test_brace_rolled_into_bracket_presses_the_bracket_usage_again(void)
+{
+    struct keymap_reports out;
+
+    keymap_init(&km, keymap_layers);
+    keymap_press(&km, POS_RT2);
+    keymap_press(&km, POS_L03);
+    out = keymap_press(&km, POS_L02);
+    TEST_ASSERT_EQUAL_UINT8(2, out.count);
+    assert_report(out.report[0], 0, NO_KEY);
+    assert_report(out.report[1], 0, KC_LBRC);
+}
+
+/* --------------------------------------------------------------------- */
 /* Tests: layers                                                         */
 /* --------------------------------------------------------------------- */
 
@@ -487,6 +532,10 @@ int main(void)
     RUN_TEST(test_kinds_owned_by_later_slices_hold_nothing);
     RUN_TEST(test_kind_owned_by_a_later_slice_is_not_transparent);
     RUN_TEST(test_pos_none_is_ignored);
+
+    RUN_TEST(test_second_key_of_a_held_usage_releases_it_then_presses_it);
+    RUN_TEST(test_bracket_rolled_into_brace_presses_the_bracket_usage_again);
+    RUN_TEST(test_brace_rolled_into_bracket_presses_the_bracket_usage_again);
 
     RUN_TEST(test_momentary_layer_active_only_while_held);
     RUN_TEST(test_toggle_flips_layer_on_each_press);
