@@ -93,6 +93,8 @@ Keep P0.13 and P0.15 off the MUX: P0.13 switches the VCC LDO and P0.15 drives th
 
 Space 2-3 switches at 19.05mm center-to-center for crosstalk test.
 
+**Firmware:** [stage2-mux/](stage2-mux/) scans MUX channels 0-5 at 1 kHz with a settable settle delay after each address change, reading AIN0 with the Stage 1 SAADC settings. Its `stage2.py` checks that each channel reads its own key, sweeps the settle delay, times the scan, and measures crosstalk, then prints the rows below. The 18-key scan time is arithmetic from the 6-key scan.
+
 | Metric | Pass | Fail |
 |--------|------|------|
 | 18-key scan time | <500us | >1000us |
