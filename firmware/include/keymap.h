@@ -1,9 +1,20 @@
 /*
- * Keymap -- turns key positions going down and up into the HID
- * keyboard usages and modifiers held now.
+ * Keymap -- turns key positions going down and up, and how deep each
+ * is pressed, into the HID keyboard reports the host receives.
  *
  * Pure C module, no RTOS dependencies.  Runs on the central device
- * after rapid trigger, one call per press or release event.
+ * after rapid trigger.  Each scan feeds it in this order:
+ *
+ *   1. keymap_update for each position still down from an earlier scan
+ *   2. keymap_release for each position that went up
+ *   3. keymap_press for each position that went down, with its first
+ *      depth sample
+ *
+ * Depth first, so a tap-hold key that reaches its depth this scan is a
+ * hold before any edge of the same scan can force it to a tap (see
+ * KEYMAP_QUEUE_LEN below).  Releases before presses, so a key let go
+ * this scan holds nothing, no usage, Shift, or layer, when the new
+ * press applies.
  *
  * Each press resolves its position through the active layers once and
  * records what that action holds.  The release clears the record, so a
@@ -20,15 +31,40 @@
  * into a shifted key is not shifted too.  It does not come back when
  * that later key goes up.
  *
- * Handled: basic and modifier keycodes, KM_S, KM_MO, KM_TG, and
- * KC_TRNS.  Every other action kind holds nothing yet.
+ * Tap-hold keys.  A KM_HRM key holds its modifier, and a KM_TH key its
+ * layer, once decided as a hold.  Decided as a tap, either presses its
+ * tap key.  home_row_mod.h decides each press with the position's
+ * keymap_hrm_table thresholds, or KEYMAP_TAP_HOLD_DEPTH_ADC and
+ * KEYMAP_TAP_HOLD_TIME_MS where the table has none:
+ *
+ *   pushed to the depth threshold        hold, at once
+ *   down for the time threshold          hold
+ *   released before either               tap: a press, then a release
+ *
+ * Other keys never decide a tap-hold key.  Every press and release
+ * after an undecided tap-hold press waits, in order, until it is
+ * decided, then applies as if the decision had been known when it went
+ * down.  The host sees each key in the order it went down and up, with
+ * the modifiers and layers held at that moment.  Depth already tells a
+ * modifier from a letter, so letting a later key decide would only add
+ * a guess from key order, which misfires in fast rolls.  Releases wait
+ * too: a Shift key let go while a home row key is undecided still
+ * shifts that key's tap.
+ *
+ * When KEYMAP_QUEUE_LEN events wait, the undecided press becomes a tap
+ * so the next event fits.
+ *
+ * Handled: basic and modifier keycodes, KM_S, KM_MO, KM_TG, KM_TH,
+ * KM_HRM, and KC_TRNS.  Every other action kind holds nothing yet.
  */
 
 #ifndef KEYMAP_H
 #define KEYMAP_H
 
+#include "home_row_mod.h"
 #include "keymap_config.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* ---------------------------------------------------------------------
@@ -37,6 +73,15 @@
 
 /* Bytes in the bitmap of non-modifier keyboard usages, 0x00 to 0xDF. */
 #define KEYMAP_USAGE_BYTES (KC_LCTL / 8)
+
+/* Most key events, the undecided tap-hold press included, that wait. */
+#define KEYMAP_QUEUE_LEN 8
+
+/*
+ * Most reports one call yields: every waiting event and the new one,
+ * two reports each.
+ */
+#define KEYMAP_MAX_REPORTS (2 * (KEYMAP_QUEUE_LEN + 1))
 
 /**
  * Keyboard usages (HID usage page 0x07) held now.  Shaped so the HID
@@ -52,17 +97,15 @@ struct keymap_held {
     uint8_t keys[KEYMAP_USAGE_BYTES];
 };
 
-/* Most reports one press or release yields. */
-#define KEYMAP_MAX_REPORTS 2
-
 /**
- * The reports one press or release yields, to send to the host in
- * order.
+ * The reports one call yields, to send to the host in order.
  *
- * @count   Reports in report[].  0 for an ignored event, 2 for a press
- *          of a usage already held, else 1.
- * @report  The last one is what keymap_get_held returns after the event.
- *          With two, the first is the same with the pressed usage up.
+ * @count   Reports in report[].  0 when no event applied: the event was
+ *          ignored, or it waits.
+ * @report  One per event applied, oldest first, and two for a press of
+ *          a usage already held: the first is the second with that
+ *          usage up.  The last one is what keymap_get_held returns
+ *          after the call.
  */
 struct keymap_reports {
     uint8_t count;
@@ -70,8 +113,9 @@ struct keymap_reports {
 };
 
 /**
- * What one position holds, decided when it went down.  Only weak_mods
- * changes before the release.  All zero while the position is up.
+ * What one position holds, decided when its press applied.  Only
+ * weak_mods changes before the release.  All zero while the position
+ * is up.
  *
  * @usage      Non-modifier keyboard usage, 0 for none.
  * @mods       Modifier bits held until the release, laid out as
@@ -89,16 +133,36 @@ struct keymap_hold {
 };
 
 /**
+ * A press or release not applied yet.
+ *
+ * @pos   Position that went down or up.
+ * @down  true for a press.
+ * @hrm   A press's tap-hold decision so far, from its own depth and
+ *        time.  Kept for every press, because its action is resolved
+ *        only when it applies.  Unused for a release.
+ */
+struct keymap_event {
+    enum keymap_pos pos;
+    bool down;
+    struct hrm_key_state hrm;
+};
+
+/**
  * Keymap runtime state.  Initialise with keymap_init() before first
  * use.  Fields are private to keymap.c.
  *
  * @layers   Layer arrays, indexed [layer][position].
  * @holds    What each position holds.
+ * @queue    Events not applied yet, oldest first.  The oldest is an
+ *           undecided tap-hold press whenever any wait.
+ * @queued   Events in queue.
  * @toggled  Bit per layer, flipped by each KM_TG press.
  */
 struct keymap_state {
     const uint16_t (*layers)[KEYMAP_KEYS];
     struct keymap_hold holds[KEYMAP_KEYS];
+    struct keymap_event queue[KEYMAP_QUEUE_LEN];
+    uint8_t queued;
     uint16_t toggled;
 };
 
@@ -108,7 +172,7 @@ struct keymap_state {
 
 /**
  * Initialise (or reset) the keymap: every position up, no layer
- * toggled, so only L_BASE is active.
+ * toggled, so only L_BASE is active, and no event waiting.
  *
  * @layers  KEYMAP_LAYERS layer arrays of KEYMAP_KEYS actions each.
  *          The firmware passes keymap_layers.  Must outlive the state.
@@ -116,9 +180,16 @@ struct keymap_state {
 void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS]);
 
 /**
- * A position went down.  Resolves it through the active layers: the
- * highest active layer whose entry is not KC_TRNS wins, and L_BASE is
- * always active.  A KM_TG action flips its layer here.
+ * A position went down at timestamp_ms, already depth ADC counts above
+ * rest (calibration.h): the first depth sample of the press.  A
+ * tap-hold press that depth already decides is a hold at once.  Later
+ * samples come through keymap_update.
+ *
+ * Once no undecided tap-hold press is ahead of it, the press resolves
+ * through the layers active then: the highest active layer whose entry
+ * is not KC_TRNS wins, and L_BASE is always active.  A KM_TG action
+ * flips its layer then.  A KM_TH or KM_HRM action waits for its own
+ * decision.
  *
  * Every press first ends the Shift of any KM_S key still down, whatever
  * the new position is bound to.  A KM_S key therefore shifts the keys
@@ -130,25 +201,42 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
  * release resolves the position again, and a KM_TG flips twice.  Rapid
  * trigger alternates the two.
  *
- * Returns the reports to send for this press.  If another position
- * already holds the usage the press resolves to, the first report
- * releases it so the second presses it again.
+ * Returns the reports to send now.  If another position already holds
+ * the usage the press resolves to, the press yields two: the first
+ * releases the usage so the second presses it again.
  */
-struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos);
+struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos, uint16_t depth,
+                                   uint32_t timestamp_ms);
 
 /**
- * A position went up.  Releases whatever its press held.  POS_NONE is
- * ignored and yields no report.
+ * A position went up.  Releases whatever its press held, once no
+ * undecided tap-hold press is ahead of it.  A tap-hold press still
+ * undecided at its release is a tap.  POS_NONE is ignored and yields no
+ * report.
  *
- * Returns the report to send for this release.
+ * Returns the reports to send now.
  */
 struct keymap_reports keymap_release(struct keymap_state *km, enum keymap_pos pos);
 
 /**
- * Keyboard usages and modifiers held now.  The modifiers are those of
- * every modifier key down, plus Shift while a KM_S key is the latest
- * press and still down.  The last report keymap_press or
- * keymap_release returned is the same.
+ * A depth sample for a position, in ADC counts above rest
+ * (calibration.h), taken at timestamp_ms.  Call it once per scan for
+ * each position still down from an earlier scan, before that scan's
+ * releases and presses: it decides tap-hold keys by depth and by time.
+ * Samples of a position that is up are ignored.
+ *
+ * Returns the reports to send now: those of a tap-hold press this
+ * sample decided as a hold, then those of the events that waited
+ * behind it.
+ */
+struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos, uint16_t depth,
+                                    uint32_t timestamp_ms);
+
+/**
+ * Keyboard usages and modifiers held now, as the host last saw them:
+ * the last report any call returned.  The modifiers are those of every
+ * modifier key down, plus Shift while a KM_S key is the latest press
+ * and still down.  Events still waiting are not in it.
  */
 struct keymap_held keymap_get_held(const struct keymap_state *km);
 

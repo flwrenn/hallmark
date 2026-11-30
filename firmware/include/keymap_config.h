@@ -8,8 +8,8 @@
  * action encoding, and the table types.  The tables themselves are
  * defined in firmware/src/keymap_config.c and checked by
  * tests/keymap_config.  The Keymap module (keymap.h) resolves keys
- * through the layer arrays; the other tables wait for its later
- * slices.
+ * through the layer arrays and decides tap-hold keys with
+ * keymap_hrm_table; the other tables wait for its later slices.
  */
 
 #ifndef KEYMAP_CONFIG_H
@@ -335,6 +335,14 @@ struct keymap_hrm {
     uint16_t depth_threshold_adc;
     uint32_t time_threshold_ms;
 };
+
+/*
+ * Thresholds for a KM_TH or KM_HRM key at a position keymap_hrm_table
+ * does not list, such as the G/NUM thumb on the Gaming layer.  2.0mm at
+ * the ~147 counts/mm keymap_config.c assumes; tuned during Stage 4.
+ */
+#define KEYMAP_TAP_HOLD_DEPTH_ADC 294
+#define KEYMAP_TAP_HOLD_TIME_MS   200
 
 /*
  * Chord of up to KEYMAP_COMBO_MAX_KEYS positions, POS_NONE terminated.

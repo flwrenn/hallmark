@@ -1,12 +1,16 @@
 /*
- * Keymap implementation -- layer resolution and held usages.
+ * Keymap implementation -- layer resolution, tap-hold decisions, and
+ * the reports the host receives.
  */
 
 #include "keymap.h"
 
+#include <stddef.h>
+
 #define MOD_BIT(usage) ((uint8_t)(1u << ((usage) - KC_LCTL)))
 
 _Static_assert(KEYMAP_LAYERS <= 16, "layer masks are 16 bits wide");
+_Static_assert(KEYMAP_MAX_REPORTS <= UINT8_MAX, "report counts are 8 bits wide");
 
 /* --------------------------------------------------------------------- */
 
@@ -16,11 +20,9 @@ static uint8_t usage_bit(uint8_t usage)
     return (uint8_t)(1u << (usage % 8));
 }
 
-/* The layer a KM_MO or KM_TG action names, as a bit.  0 past the last layer. */
-static uint16_t layer_bit(uint16_t action)
+/* The bit of a layer.  0 past the last layer. */
+static uint16_t layer_bit(unsigned int layer)
 {
-    unsigned int layer = (unsigned int)(action & ~KM_KIND(action));
-
     return layer < KEYMAP_LAYERS ? (uint16_t)(1u << layer) : 0;
 }
 
@@ -50,6 +52,32 @@ static uint16_t resolve(const struct keymap_state *km, enum keymap_pos pos)
     return km->layers[L_BASE][pos];
 }
 
+static bool is_tap_hold(uint16_t action)
+{
+    return KM_KIND(action) == KM_KIND_TH || KM_KIND(action) == KM_KIND_HRM;
+}
+
+/*
+ * A position's tap-hold thresholds: its keymap_hrm_table entry, else
+ * the KEYMAP_TAP_HOLD_ defaults.  Depth arrives above rest, so
+ * rest_adc is 0.
+ */
+static struct hrm_config tap_hold_config(enum keymap_pos pos)
+{
+    struct hrm_config cfg = {
+            .depth_threshold_adc = KEYMAP_TAP_HOLD_DEPTH_ADC,
+            .time_threshold_ms = KEYMAP_TAP_HOLD_TIME_MS,
+    };
+
+    for (int i = 0; i < KEYMAP_HRM_COUNT; i++) {
+        if (keymap_hrm_table[i].position == pos) {
+            cfg.depth_threshold_adc = keymap_hrm_table[i].depth_threshold_adc;
+            cfg.time_threshold_ms = keymap_hrm_table[i].time_threshold_ms;
+        }
+    }
+    return cfg;
+}
+
 /*
  * One keyboard usage held together with weak_mods, which last only
  * until the next press.  Modifier usages 0xE0 to 0xE7 become their
@@ -69,13 +97,15 @@ static struct keymap_hold usage_hold(uint8_t usage, uint8_t weak_mods)
 }
 
 /*
- * What an action holds from the moment its position goes down.  The
- * one place action kinds are told apart.  KM_TG holds nothing: it
- * flips its layer here instead.  The kinds later slices own (KM_TH,
- * KM_OS, KM_HRM, KM_MACRO, KM_UC) hold nothing until those slices
- * handle them.
+ * What an action holds from the moment its press applies.  The one
+ * place action kinds are told apart.  KM_TG holds nothing: it flips its
+ * layer here instead.  KM_TH and KM_HRM hold their tap key, or once
+ * decision is HRM_HOLD, the layer in bits 8-11 or the modifier in bits
+ * 8-10.  The kinds later slices own (KM_OS, KM_MACRO, KM_UC) hold
+ * nothing until those slices handle them.
  */
-static struct keymap_hold press_action(struct keymap_state *km, uint16_t action)
+static struct keymap_hold press_action(struct keymap_state *km, uint16_t action,
+                                       enum hrm_action decision)
 {
     struct keymap_hold hold = {0};
 
@@ -85,10 +115,22 @@ static struct keymap_hold press_action(struct keymap_state *km, uint16_t action)
     case KM_KIND_S:
         return usage_hold((uint8_t)action, MOD_BIT(KC_LSFT));
     case KM_KIND_MO:
-        hold.layers = layer_bit(action);
+        hold.layers = layer_bit(action & ~KM_KIND_MO);
         break;
     case KM_KIND_TG:
-        km->toggled ^= layer_bit(action);
+        km->toggled ^= layer_bit(action & ~KM_KIND_TG);
+        break;
+    case KM_KIND_TH:
+        if (decision != HRM_HOLD) {
+            return usage_hold((uint8_t)action, 0);
+        }
+        hold.layers = layer_bit((action >> 8) & 0x0F);
+        break;
+    case KM_KIND_HRM:
+        if (decision != HRM_HOLD) {
+            return usage_hold((uint8_t)action, 0);
+        }
+        hold.mods = MOD_BIT(KC_LCTL + ((action >> 8) & 0x07));
         break;
     default:
         break;
@@ -104,6 +146,94 @@ static void clear_weak_mods(struct keymap_state *km)
     }
 }
 
+/*
+ * A press reaches the host.  A usage held before the press goes up in a
+ * first report, so the host sees the press as a new key-down.  Usage 0
+ * is never held.
+ */
+static void apply_press(struct keymap_state *km, enum keymap_pos pos, enum hrm_action decision,
+                        struct keymap_reports *out)
+{
+    struct keymap_held before = keymap_get_held(km);
+    struct keymap_held after;
+    uint8_t usage;
+
+    clear_weak_mods(km);
+    km->holds[pos] = press_action(km, resolve(km, pos), decision);
+    usage = km->holds[pos].usage;
+    after = keymap_get_held(km);
+    if (before.keys[usage / 8] & usage_bit(usage)) {
+        out->report[out->count] = after;
+        out->report[out->count++].keys[usage / 8] &= (uint8_t)~usage_bit(usage);
+    }
+    out->report[out->count++] = after;
+}
+
+static void apply_release(struct keymap_state *km, enum keymap_pos pos, struct keymap_reports *out)
+{
+    km->holds[pos] = (struct keymap_hold){0};
+    out->report[out->count++] = keymap_get_held(km);
+}
+
+static bool oldest_is_undecided(const struct keymap_state *km)
+{
+    const struct keymap_event *oldest = &km->queue[0];
+
+    return oldest->down && is_tap_hold(resolve(km, oldest->pos)) &&
+           oldest->hrm.action == HRM_PENDING;
+}
+
+static void drop_oldest(struct keymap_state *km)
+{
+    km->queued--;
+    for (int i = 0; i < km->queued; i++) {
+        km->queue[i] = km->queue[i + 1];
+    }
+}
+
+/* Applies waiting events, oldest first, up to the first undecided tap-hold press. */
+static void drain(struct keymap_state *km, struct keymap_reports *out)
+{
+    while (km->queued > 0 && !oldest_is_undecided(km)) {
+        const struct keymap_event *oldest = &km->queue[0];
+
+        if (oldest->down) {
+            apply_press(km, oldest->pos, oldest->hrm.action, out);
+        } else {
+            apply_release(km, oldest->pos, out);
+        }
+        drop_oldest(km);
+    }
+}
+
+/*
+ * Queues an event behind those waiting and applies what it can.  A
+ * queue still full after draining starts with an undecided tap-hold
+ * press, which becomes a tap to make room.
+ */
+static void push(struct keymap_state *km, struct keymap_event event, struct keymap_reports *out)
+{
+    drain(km, out);
+    if (km->queued == KEYMAP_QUEUE_LEN) {
+        apply_press(km, km->queue[0].pos, HRM_TAP, out);
+        drop_oldest(km);
+        drain(km, out);
+    }
+    km->queue[km->queued++] = event;
+    drain(km, out);
+}
+
+/* The waiting press of a position still down, else NULL. */
+static struct keymap_event *waiting_press(struct keymap_state *km, enum keymap_pos pos)
+{
+    for (int i = km->queued - 1; i >= 0; i--) {
+        if (km->queue[i].pos == pos) {
+            return km->queue[i].down ? &km->queue[i] : NULL;
+        }
+    }
+    return NULL;
+}
+
 /* --------------------------------------------------------------------- */
 
 void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
@@ -111,28 +241,18 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
     *km = (struct keymap_state){.layers = layers};
 }
 
-/*
- * A usage held before the press goes up in a first report, so the host
- * sees the press as a new key-down.  Usage 0 is never held.
- */
-struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos)
+struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos, uint16_t depth,
+                                   uint32_t timestamp_ms)
 {
     struct keymap_reports out = {0};
 
     if ((unsigned int)pos < KEYMAP_KEYS) {
-        struct keymap_held before = keymap_get_held(km);
-        struct keymap_held after;
-        uint8_t usage;
+        struct keymap_event press = {.pos = pos, .down = true};
+        struct hrm_config cfg = tap_hold_config(pos);
 
-        clear_weak_mods(km);
-        km->holds[pos] = press_action(km, resolve(km, pos));
-        usage = km->holds[pos].usage;
-        after = keymap_get_held(km);
-        if (before.keys[usage / 8] & usage_bit(usage)) {
-            out.report[out.count] = after;
-            out.report[out.count++].keys[usage / 8] &= (uint8_t)~usage_bit(usage);
-        }
-        out.report[out.count++] = after;
+        hrm_press(&press.hrm, timestamp_ms);
+        hrm_update(&press.hrm, depth, timestamp_ms, &cfg);
+        push(km, press, &out);
     }
     return out;
 }
@@ -142,8 +262,27 @@ struct keymap_reports keymap_release(struct keymap_state *km, enum keymap_pos po
     struct keymap_reports out = {0};
 
     if ((unsigned int)pos < KEYMAP_KEYS) {
-        km->holds[pos] = (struct keymap_hold){0};
-        out.report[out.count++] = keymap_get_held(km);
+        struct keymap_event *press = waiting_press(km, pos);
+
+        if (press != NULL) {
+            hrm_release(&press->hrm);
+        }
+        push(km, (struct keymap_event){.pos = pos}, &out);
+    }
+    return out;
+}
+
+struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos, uint16_t depth,
+                                    uint32_t timestamp_ms)
+{
+    struct keymap_reports out = {0};
+    struct keymap_event *press = waiting_press(km, pos);
+
+    if (press != NULL) {
+        struct hrm_config cfg = tap_hold_config(pos);
+
+        hrm_update(&press->hrm, depth, timestamp_ms, &cfg);
+        drain(km, &out);
     }
     return out;
 }
