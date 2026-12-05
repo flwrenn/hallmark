@@ -42,14 +42,17 @@ class FakeBoard(stage2.Board):
         self.drop = drop
         self.late = late
         self.settle = 0
+        self.os = int(INFO["oversampling"])
+        self.step_os = set()
         self.lines = []
 
     def send(self, line):
         cmd, *args = line.split()
         if cmd == "set":
-            self.settle = int(args[1])
-            self.lines.append(f"OK,settle_us={self.settle},acq_us=3,oversampling=4")
+            setattr(self, args[0], int(args[1]))
+            self.lines.append(f"OK,settle_us={self.settle},acq_us=3,oversampling={self.os}")
         elif cmd == "step":
+            self.step_os.add(self.os)
             src, dst, n = map(int, args)
             to_mean, from_mean = self.step_model(src, dst, self.settle)
             self.lines.append(f"STEP,from={src},to={dst},settle_us={self.settle},n={n},"
@@ -125,13 +128,19 @@ class Settle(unittest.TestCase):
     def test_fast_settling_passes(self):
         row = settle_row(first_order(self.levels, 0.5))
         self.assertEqual(row.result, "PASS")
-        self.assertTrue(row.measured.startswith("1 us delay"))
+        self.assertTrue(row.measured.startswith("4 us from switch to sample: 1 us programmed"))
 
     def test_settling_between_the_lines_reads_between(self):
         # 800 counts * exp(-(s + 3) / 2) <= 1 needs s >= 10.4, so 12 us is the first swept value.
         row = settle_row(first_order(self.levels, 2.0))
         self.assertEqual(row.result, "between")
-        self.assertTrue(row.measured.startswith("12 us delay"))
+        self.assertTrue(row.measured.startswith("15 us from switch to sample: 12 us programmed"))
+
+    def test_the_acquisition_time_counts_toward_settling(self):
+        # 800 counts * exp(-(s + 3) / 1) <= 1 needs s >= 3.7: a 4 us delay, 7 us to the sample.
+        row = settle_row(first_order(self.levels, 1.0))
+        self.assertEqual(row.result, "between")
+        self.assertTrue(row.measured.startswith("7 us from switch to sample: 4 us programmed"))
 
     def test_slow_settling_fails(self):
         self.assertEqual(settle_row(first_order(self.levels, 5.0)).result, "FAIL")
@@ -155,17 +164,19 @@ class Settle(unittest.TestCase):
 
         row = settle_row(model)
         self.assertEqual(row.result, "FAIL")
-        self.assertTrue(row.measured.startswith("70 us delay"))
+        self.assertTrue(row.measured.startswith("73 us from switch to sample: 70 us programmed"))
 
     def test_a_key_not_held_far_off_is_not_graded(self):
         row = settle_row(first_order({0: 2100, 1: 2000}, 0.5))
         self.assertEqual(row.result, "inconclusive")
         self.assertIn("100 counts apart", row.measured)
 
-    def test_the_sweep_restores_the_settle_delay(self):
+    def test_the_sweep_runs_at_1x_and_restores_the_settings(self):
         board = FakeBoard(step=first_order(self.levels, 0.5))
         run(stage2.measure_settle, board, src=0, dst=1)
+        self.assertEqual(board.step_os, {1})
         self.assertEqual(board.settle, int(INFO["settle_us"]))
+        self.assertEqual(board.os, int(INFO["oversampling"]))
 
 
 def key_presses(count, rest=2000, depth=800, hold=1000):

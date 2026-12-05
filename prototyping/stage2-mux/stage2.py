@@ -382,7 +382,8 @@ def settled_after(points, reading, reference):
 def grade_settle(points, src, dst, info):
     """Each delay runs step src->dst (forward) and dst->src (back). Each reading after a switch
     is compared with the same channel's settled reading from the other step at that delay: the
-    reading of the channel it was primed on for STEP_PRIME_US."""
+    reading of the channel it was primed on for STEP_PRIME_US. The SAADC holds its sample at the
+    end of acquisition, so the graded time is the delay plus acq_us."""
     step = min(abs(float(p.forward["from_mean"]) - float(p.back["from_mean"])) for p in points)
     if step < MIN_STEP_COUNTS:
         return Row("MUX settling", f"channels {src} and {dst} are only {step:.0f} counts apart, "
@@ -398,11 +399,12 @@ def grade_settle(points, src, dst, info):
                                    f"{back if back is not None else 'unsettled'})",
                    "<5us", ">20us", "FAIL")
     worst = max(fwd, back)
-    measured = (f"{worst} us delay before the {info['acq_us']} us acquisition "
-                f"(ch{src}->ch{dst} {fwd} us, ch{dst}->ch{src} {back} us), {step:.0f}-count step, "
-                f"{info['oversampling']}x oversampling")
+    acq = int(info["acq_us"])
+    measured = (f"{worst + acq} us from switch to sample: {worst} us programmed delay + {acq} us "
+                f"acquisition (ch{src}->ch{dst} {fwd} us, ch{dst}->ch{src} {back} us delay), "
+                f"{step:.0f}-count step, 1x oversampling")
     return Row("MUX settling", measured, "<5us", ">20us",
-               grade(worst, lambda v: v < 5, lambda v: v > 20))
+               grade(worst + acq, lambda v: v < 5, lambda v: v > 20))
 
 
 def measure_settle(board, info, args):
@@ -412,6 +414,7 @@ def measure_settle(board, info, args):
                  "hand.")
     points = []
     try:
+        board.set("os", 1)
         for s in SWEEP_US:
             board.set("settle", s)
             p = SettlePoint(s, board.step(src, dst, args.step_n), board.step(dst, src, args.step_n))
@@ -421,6 +424,7 @@ def measure_settle(board, info, args):
                   f"{float(p.back['to_mean']):8.2f} (settled {float(p.forward['from_mean']):8.2f})")
     finally:
         board.set("settle", info["settle_us"])
+        board.set("os", info["oversampling"])
     keys = ["from_mean", "to_mean", "to_sigma", "to_min", "to_max"]
     write_csv(args, "settle", info,
               ["settle_us", *(f"fwd_{k}" for k in keys), *(f"back_{k}" for k in keys)],
