@@ -45,7 +45,7 @@ Each command prints what to do, waits for Enter, captures, writes a CSV to `tmp/
 | `stage2.py scan --settle S` | Hands off (2 s) | 18-key scan time |
 | `stage2.py crosstalk --key K --near J --settle S` | Hands off for 1 s, then press K to bottom-out and hold it about 1 s, 5 times. Touch no other key (20 s) | Electrical crosstalk, Magnetic crosstalk at 19mm |
 
-`--seconds` changes a stream's length, `--yes` skips the Enter prompt, and `--port` picks the board. `--settle`, `--acq`, and `--os` set the app before the measurement and stay set until the board resets. The CSV's `#` line records the app's settings. Stream CSVs have one row per scan, `t_ms,scan_ns,conv_ns,ch0,...,ch5`, where `t_ms` is the app's scan index. A dropped scan leaves a gap in `t_ms`, and a dropped or late scan marks that capture's graded rows `inconclusive`. `scan` is the exception: each frame times itself, so gaps do not change it.
+`--seconds` changes a stream's length, `--yes` skips the Enter prompt, and `--port` picks the board. `--settle`, `--acq`, and `--os` set the app before the measurement and stay set until the board resets. The CSV's `#` line records the app's settings. Stream CSVs have one row per scan, `t_ms,scan_ns,conv_ns,ch0,...,ch5`, where `t_ms` is the app's scan index. A dropped scan, or a frame line that arrives malformed, leaves a gap in `t_ms`, and a dropped or late scan marks that capture's graded rows `inconclusive`. `scan` is the exception: each frame times itself, so gaps do not change it.
 
 ### Channels
 

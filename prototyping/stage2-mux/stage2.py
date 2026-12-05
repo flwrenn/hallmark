@@ -183,20 +183,22 @@ class Board:
         self.send(f"step {src} {dst} {n}")
         return self.expect("STEP")
 
-    def stream(self, ms, on_frame=None):
+    def stream(self, ms, keys, on_frame=None):
+        """A malformed frame is skipped, so it counts as dropped."""
         self.send(f"stream {ms}")
         self.expect("STREAM_START")
         frames, next_idx, dropped = [], 0, 0
         while True:
             line = self.read_line(5)
             if line.startswith("F,"):
-                _, idx, scan_ns, conv_ns, *raw = line.split(",")
-                idx = int(idx)
-                dropped += idx - next_idx
-                next_idx = idx + 1
-                frames.append(Frame(idx, int(scan_ns), int(conv_ns), [int(v) for v in raw]))
+                frame = parse_frame(line, keys)
+                if frame is None:
+                    continue
+                dropped += frame.idx - next_idx
+                next_idx = frame.idx + 1
+                frames.append(frame)
                 if on_frame:
-                    on_frame(idx)
+                    on_frame(frame.idx)
             elif line.startswith("STREAM_END,"):
                 end = parse_fields(line)
                 end["dropped"] = str(dropped + int(end["n"]) - next_idx)
@@ -207,6 +209,19 @@ class Board:
 
 def parse_fields(line):
     return dict(part.split("=", 1) for part in line.split(",")[1:] if "=" in part)
+
+
+def parse_frame(line, keys):
+    """The F line's Frame, or None when a field is not an integer or there are not keys
+    readings."""
+    fields = line.split(",")[1:]
+    if len(fields) != 3 + keys:
+        return None
+    try:
+        idx, scan_ns, conv_ns, *raw = (int(v) for v in fields)
+    except ValueError:
+        return None
+    return Frame(idx, scan_ns, conv_ns, raw)
 
 
 def scan_channels(info):
@@ -304,12 +319,12 @@ def capture_stream(board, info, args, name, seconds, text):
         if idx % 1000 == 0:
             print(f"  {seconds - idx // 1000} s left", end="\r", flush=True)
 
-    frames, end = board.stream(seconds * 1000, progress)
+    channels = scan_channels(info)
+    frames, end = board.stream(seconds * 1000, len(channels), progress)
     gaps = int(end["late"]) + int(end["dropped"])
     print(f"  {len(frames)} scans, late {end['late']}, dropped {end['dropped']}")
     if gaps:
         print("  WARNING: the 1 kHz timeline has gaps; its graded rows are inconclusive")
-    channels = scan_channels(info)
     write_csv(args, name, info, ["t_ms", "scan_ns", "conv_ns", *(f"ch{c}" for c in channels)],
               [[f.idx, f.scan_ns, f.conv_ns, *f.raw] for f in frames])
     if len(frames) <= REST_MS:
