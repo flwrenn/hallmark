@@ -71,7 +71,7 @@ The graded value is the time from the switch to the sample: the delay plus the a
 
 ### Crosstalk
 
-Each other channel's shift is the median of its readings while K is held, at least 90% of its deepest, minus its median while K rests, within 10% of rest. Name the channels whose sensors sit 19.05 mm from K's in `--near`. Every other channel counts as far.
+Each other channel's shift is the median of its readings while K is held, at least 90% of its deepest, minus its median while K rests, within 10% of rest. Name the channels whose sensors sit 19.05 mm from K's in `--near`. Every other channel counts as far. The command refuses a `--near` that includes the channel scanned right after K, because that channel's electrical carry-over from K would land in the magnetic row; pick another K or rewire.
 
 - **Electrical crosstalk:** the largest shift on a far channel. It includes any magnetic coupling from farther away, so it is an upper bound.
 - **Magnetic crosstalk at 19mm:** the largest shift on a near channel. It includes any electrical crosstalk on that channel, so it is an upper bound as well. If it fails, compare it with a run at a longer `--settle`: crosstalk that shrinks with the delay is electrical.

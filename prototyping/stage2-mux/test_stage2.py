@@ -208,10 +208,10 @@ def crosstalk_frames(presses=5, near_shift=0.0, far_shift=0.0, key_sign=1):
     key = [2000 + key_sign * 800 * d for d in depth]
     near = [2000 + near_shift * d for d in depth]
     far = [2000 + far_shift * d for d in depth]
-    return frames_from([key, near, far, far, far, far])
+    return frames_from([key, far, near, far, far, far])
 
 
-def crosstalk_rows(frames, near=(1,), **board):
+def crosstalk_rows(frames, near=(2,), **board):
     rows, _ = run(stage2.measure_crosstalk, FakeBoard(frames, **board), key=0, near=list(near))
     return rows
 
@@ -245,6 +245,12 @@ class Crosstalk(unittest.TestCase):
         rows = crosstalk_rows(crosstalk_frames(), near=())
         self.assertEqual(rows["Magnetic crosstalk at 19mm"].result, "inconclusive")
         self.assertEqual(rows["Electrical crosstalk"].result, "PASS")
+
+    def test_a_near_channel_scanned_right_after_the_key_is_refused(self):
+        for key, near in ((0, [1]), (5, [0])):
+            with self.subTest(key=key), self.assertRaises(SystemExit) as refused:
+                run(stage2.measure_crosstalk, FakeBoard(crosstalk_frames()), key=key, near=near)
+            self.assertIn(f"ch{near[0]}", str(refused.exception.code))
 
     def test_a_dropped_scan_makes_the_rows_inconclusive(self):
         rows = crosstalk_rows(crosstalk_frames(), drop={3000})

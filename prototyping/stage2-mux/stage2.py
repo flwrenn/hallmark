@@ -494,6 +494,12 @@ def grade_crosstalk(cap, key, near):
 def measure_crosstalk(board, info, args):
     key = require(args.key, "--key")
     near = args.near or []
+    scan = scan_channels(info)
+    after = scan[(scan.index(key) + 1) % len(scan)]
+    if after in near:
+        sys.exit(f"--near includes ch{after}, which the scan reads right after ch{key}, so its "
+                 "electrical carry-over would land in the magnetic row; pick another --key or "
+                 f"rewire so a far channel follows ch{key}")
     cap = capture_stream(board, info, args, "crosstalk", args.seconds or 20,
                          f"hands off for the first second, then press the key on channel {key} "
                          "to bottom-out and hold it about 1 s, 5 times, releasing fully "
