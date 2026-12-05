@@ -35,7 +35,7 @@
 #define OVERSAMPLING_MAX        16
 #define STEP_DEFAULT_N          200
 #define STEP_MAX_N              1000
-#define STEP_PRIME_US           100
+#define STEP_PRIME_US           200
 #define RESOLUTION_BITS         12
 #define FULLSCALE_MV            3600
 #define CMD_LINE_MAX            32

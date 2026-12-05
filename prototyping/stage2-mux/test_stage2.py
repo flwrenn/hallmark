@@ -10,6 +10,7 @@ import io
 import math
 import os
 import random
+import re
 import sys
 import tempfile
 import types
@@ -24,11 +25,14 @@ except ImportError:
     sys.modules.update({"serial": stub, "serial.tools": stub.tools,
                         "serial.tools.list_ports": stub.tools.list_ports})
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import stage2  # noqa: E402
 
 INFO = {"scan": "0-1-2-3-4-5", "settle_us": "0", "acq_us": "3", "oversampling": "4"}
 ACQ_US = 3
+with open(os.path.join(HERE, "src", "main.c")) as main_c:
+    PRIME_US = int(re.search(r"#define STEP_PRIME_US\s+(\d+)", main_c.read()).group(1))
 STEP_SIGMA = 1.5
 
 
@@ -109,11 +113,14 @@ class Scan(unittest.TestCase):
 
 def first_order(levels, tau_us):
     """A MUX output that moves from the previous channel's level toward the new one with time
-    constant tau_us, sampled at the end of the settle delay plus the acquisition time."""
+    constant tau_us, sampled at the end of the settle delay plus the acquisition time. The from
+    reading is primed for the app's STEP_PRIME_US after the previous step's to channel."""
     def model(src, dst, settle_us):
         tau = tau_us(src, dst) if callable(tau_us) else tau_us
         left = math.exp(-(settle_us + ACQ_US) / tau)
-        return levels[dst] + (levels[src] - levels[dst]) * left, levels[src]
+        primed = math.exp(-(PRIME_US + ACQ_US) / tau)
+        return (levels[dst] + (levels[src] - levels[dst]) * left,
+                levels[src] + (levels[dst] - levels[src]) * primed)
     return model
 
 
