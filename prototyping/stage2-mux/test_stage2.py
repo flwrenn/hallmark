@@ -39,11 +39,12 @@ STEP_SIGMA = 1.5
 class FakeBoard(stage2.Board):
     """Answers set, step, and stream the way the app does, from a synthetic model."""
 
-    def __init__(self, frames=(), step=None, drop=(), late=0):
+    def __init__(self, frames=(), step=None, drop=(), short=(), late=0):
         self.port = "fake"
         self.frames = frames
         self.step_model = step
         self.drop = drop
+        self.short = short
         self.late = late
         self.settle = 0
         self.os = int(INFO["oversampling"])
@@ -66,6 +67,7 @@ class FakeBoard(stage2.Board):
             n = len(self.frames)
             self.lines.append(f"STREAM_START,rate_hz=1000,n={n}")
             for i, (scan_ns, conv_ns, raw) in enumerate(self.frames):
+                raw = raw[:-1] if i in self.short else raw
                 if i not in self.drop:
                     self.lines.append(f"F,{i},{scan_ns},{conv_ns}," + ",".join(map(str, raw)))
             self.lines.append(f"STREAM_END,n={n},late={self.late}")
@@ -247,6 +249,11 @@ class Crosstalk(unittest.TestCase):
     def test_a_dropped_scan_makes_the_rows_inconclusive(self):
         rows = crosstalk_rows(crosstalk_frames(), drop={3000})
         self.assertEqual(rows["Electrical crosstalk"].result, "inconclusive")
+
+    def test_a_short_frame_counts_as_dropped(self):
+        rows = crosstalk_rows(crosstalk_frames(), short={3000})
+        self.assertEqual(rows["Electrical crosstalk"].result, "inconclusive")
+        self.assertEqual(rows["Magnetic crosstalk at 19mm"].result, "inconclusive")
 
 
 def sequence(order, rest=2000, depth=800):
