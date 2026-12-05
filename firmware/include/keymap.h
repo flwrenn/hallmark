@@ -52,7 +52,8 @@
  * shifts that key's tap.
  *
  * When KEYMAP_QUEUE_LEN events wait, the undecided press becomes a tap
- * so the next event fits.
+ * so the next event fits.  Its usage goes down then and stays held until
+ * the key's release; later depth samples no longer turn it into a hold.
  *
  * Handled: basic and modifier keycodes, KM_S, KM_MO, KM_TG, KM_TH,
  * KM_HRM, and KC_TRNS.  Every other action kind holds nothing yet.
