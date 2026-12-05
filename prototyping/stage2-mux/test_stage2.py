@@ -151,6 +151,13 @@ class Settle(unittest.TestCase):
         self.assertEqual(row.result, "between")
         self.assertTrue(row.measured.startswith("7 us from switch to sample: 4 us programmed"))
 
+    def test_settling_just_inside_the_fail_line_reads_between(self):
+        # 800 counts * exp(-(s + 3) / 2.9) <= 1 needs s >= 16.4. The fixed sweep jumps from 15
+        # to 20 us (23 us to the sample); the 17 us point puts the sample on the 20 us line.
+        row = settle_row(first_order(self.levels, 2.9))
+        self.assertEqual(row.result, "between")
+        self.assertTrue(row.measured.startswith("20 us from switch to sample: 17 us programmed"))
+
     def test_slow_settling_fails(self):
         self.assertEqual(settle_row(first_order(self.levels, 5.0)).result, "FAIL")
 

@@ -422,6 +422,13 @@ def grade_settle(points, src, dst, info):
                grade(worst + acq, lambda v: v < 5, lambda v: v > 20))
 
 
+def sweep_delays(acq_us):
+    """SWEEP_US plus the delays that put the switch-to-sample time on the pass and fail lines,
+    so the grade never steps over a line."""
+    on_lines = {5 - acq_us, 20 - acq_us}
+    return sorted(set(SWEEP_US) | {d for d in on_lines if 0 <= d <= SWEEP_US[-1]})
+
+
 def measure_settle(board, info, args):
     src, dst = require(args.src, "--from"), require(args.dst, "--to")
     prompt(args, f"SETTLE: hold the key on channel {src} at bottom-out for the whole sweep and "
@@ -430,7 +437,7 @@ def measure_settle(board, info, args):
     points = []
     try:
         board.set("os", 1)
-        for s in SWEEP_US:
+        for s in sweep_delays(int(info["acq_us"])):
             board.set("settle", s)
             p = SettlePoint(s, board.step(src, dst, args.step_n), board.step(dst, src, args.step_n))
             points.append(p)
