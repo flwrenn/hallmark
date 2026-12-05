@@ -47,7 +47,6 @@ Each window reports:
 - **Lost.** Ticks in the window that did not arrive intact, whatever the cause: dropped on the wire, rejected by the parser, or never sent. This is the Packet loss row. A window that timed out reads `INCOMPLETE` and fails the row.
 - **Rejected.** Complete candidates the parser threw away for a bad CRC or half id, counted while the command ran.
 - **CRC false passes.** Packets that passed the CRC with a broken pattern. CRC-8 catches every error of up to 3 bits in a packet; a false pass shows up here.
-
 - **Notes.** UART line errors (overrun, parity, framing, break), packets that repeated or went back in tick order, and ticks the sender skipped because the previous packet was still on the wire.
 
 Rejected is not a count of damaged packets. One damaged packet can count more than once, because the parser retries from each sync byte inside a rejected candidate. A packet whose leading sync byte broke usually counts zero times, because the parser skips bytes until it sees a sync byte, so that damage can show up only as lost.
