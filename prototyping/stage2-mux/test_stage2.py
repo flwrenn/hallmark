@@ -180,6 +180,16 @@ class Settle(unittest.TestCase):
         self.assertEqual(row.result, "inconclusive")
         self.assertIn("100 counts apart", row.measured)
 
+    def test_the_settle_csv_records_the_1x_it_ran_at(self):
+        with tempfile.TemporaryDirectory() as out:
+            args = argparse.Namespace(yes=True, out=out, step_n=200, src=0, dst=1)
+            with contextlib.redirect_stdout(io.StringIO()):
+                stage2.measure_settle(FakeBoard(step=first_order(self.levels, 0.5)), INFO, args)
+            (name,) = os.listdir(out)
+            with open(os.path.join(out, name)) as f:
+                first = f.readline()
+        self.assertIn("'oversampling': '1'", first)
+
     def test_the_sweep_runs_at_1x_and_restores_the_settings(self):
         board = FakeBoard(step=first_order(self.levels, 0.5))
         run(stage2.measure_settle, board, src=0, dst=1)

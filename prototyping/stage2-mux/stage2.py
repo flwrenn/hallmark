@@ -441,7 +441,7 @@ def measure_settle(board, info, args):
         board.set("settle", info["settle_us"])
         board.set("os", info["oversampling"])
     keys = ["from_mean", "to_mean", "to_sigma", "to_min", "to_max"]
-    write_csv(args, "settle", info,
+    write_csv(args, "settle", {**info, "oversampling": "1"},
               ["settle_us", *(f"fwd_{k}" for k in keys), *(f"back_{k}" for k in keys)],
               [[p.settle_us, *(p.forward[k] for k in keys), *(p.back[k] for k in keys)]
                for p in points])
