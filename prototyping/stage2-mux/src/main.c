@@ -17,6 +17,7 @@
 #include <zephyr/sys/reboot.h>
 #include <zephyr/sys/util.h>
 #include <cmsis_core.h>
+#include <hal/nrf_gpio.h>
 #include <hal/nrf_power.h>
 #include <hal/nrf_saadc.h>
 #include <ctype.h>
@@ -47,7 +48,7 @@ BUILD_ASSERT(DT_SAME_NODE(DT_GPIO_CTLR_BY_IDX(USER_NODE, mux_gpios, 0),
                           DT_GPIO_CTLR_BY_IDX(USER_NODE, mux_gpios, 1)) &&
                      DT_SAME_NODE(DT_GPIO_CTLR_BY_IDX(USER_NODE, mux_gpios, 0),
                                   DT_GPIO_CTLR_BY_IDX(USER_NODE, mux_gpios, 2)),
-             "one port write must change all three address lines at once");
+             "one OUT register write must change all three address lines at once");
 
 struct scan_config {
     uint32_t settle_us;
@@ -97,6 +98,9 @@ static const struct gpio_dt_spec mux_pins[] = {
         GPIO_DT_SPEC_GET_BY_IDX(USER_NODE, mux_gpios, 2),
 };
 _Static_assert(ARRAY_SIZE(mux_pins) == MUX_ADDRESS_BITS, "S0, S1, S2");
+
+static NRF_GPIO_Type *const mux_port =
+        CONCAT(NRF_P, DT_PROP(DT_GPIO_CTLR_BY_IDX(USER_NODE, mux_gpios, 0), port));
 
 static const struct device *const console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
 
@@ -153,9 +157,19 @@ static int mux_setup(void)
     return 0;
 }
 
-static void mux_select(uint8_t channel)
+/*
+ * Changes all three address lines with one store to the port's OUT register,
+ * so the MUX never sees an address between the old and the new channel, and
+ * returns the cycle count right after that store. The Zephyr GPIO API writes
+ * OUTSET and then OUTCLR, which passes through other channels. Callers hold
+ * irq_lock(), so nothing else writes OUT between the read and the store.
+ */
+static uint32_t mux_select(uint8_t channel)
 {
-    gpio_port_set_masked_raw(mux_pins[0].port, mux_mask, mux_value[channel]);
+    uint32_t out = nrf_gpio_port_out_read(mux_port);
+
+    nrf_gpio_port_out_write(mux_port, (out & ~mux_mask) | mux_value[channel]);
+    return cycles_now();
 }
 
 static void saadc_wait(nrf_saadc_event_t event)
@@ -180,7 +194,7 @@ static const struct acq_time *find_acq_time(unsigned long us)
  * The SAADC is started before the address write, so nothing but the settle
  * delay separates the switch from the start of acquisition. Returns the cycles
  * spent starting and converting, which is what each further AIN would cost in
- * a scan with three MUXes on shared address lines.
+ * a scan with three MUXes on shared address lines. Call with interrupts locked.
  */
 static uint32_t read_channel(uint8_t channel, uint32_t settle, int16_t *raw)
 {
@@ -193,8 +207,7 @@ static uint32_t read_channel(uint8_t channel, uint32_t settle, int16_t *raw)
     saadc_wait(NRF_SAADC_EVENT_STARTED);
     conv = cycles_now() - t0;
 
-    t_switch = cycles_now();
-    mux_select(channel);
+    t_switch = mux_select(channel);
     while (cycles_now() - t_switch < settle) {
     }
 
