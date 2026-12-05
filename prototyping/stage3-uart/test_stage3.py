@@ -59,10 +59,10 @@ class GradeRuns(unittest.TestCase):
     def test_no_frames_at_all_fails(self):
         self.assertEqual(result([run(received=0, timed_out=1)]), "FAIL (see run notes)")
 
-    def test_crc_false_pass_is_flagged_and_counted_corrupt(self):
+    def test_crc_false_pass_is_flagged_and_counted_apart_from_rejects(self):
         row, = stage3.grade_runs([run(lost=1, mismatched=1, rejected=2)])
         self.assertEqual(row.result, "PASS (see run notes)")
-        self.assertIn("3 corrupt", row.measured)
+        self.assertIn("2 rejected, 1 CRC false passes", row.measured)
 
     def test_lost_last_tick_warns_about_the_skip_count(self):
         problems = stage3.summarize(run(lost=1, close_tick=5000 + 100000))["problems"]

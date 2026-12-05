@@ -37,9 +37,10 @@ def summarize(run):
     """Derived figures of one RUN reply.
 
     lost counts the window's ticks that did not arrive intact: dropped on
-    the wire, rejected by the parser, or never sent. corrupt counts the
-    packets that arrived damaged. A window is complete when its last tick,
-    or a later one, closed it before the central gave up.
+    the wire, rejected by the parser, or never sent. A packet whose sync
+    byte broke never reaches the parser as a candidate, so it shows up
+    only as lost. A window is complete when its last tick, or a later one,
+    closed it before the central gave up.
     """
     lost = run["packets"] - run["received"]
     complete = not run["timed_out"] and run["received"] > 0
@@ -60,7 +61,6 @@ def summarize(run):
         "complete": complete,
         "lost": lost,
         "loss": lost / run["packets"],
-        "corrupt": run["rejected"] + run["mismatched"],
         "problems": problems,
     }
 
@@ -88,10 +88,11 @@ def grade_runs(runs):
     if done:
         packets = sum(r["packets"] for r, _ in done)
         lost = sum(s["lost"] for _, s in done)
-        corrupt = sum(s["corrupt"] for _, s in done)
+        rejected = sum(r["rejected"] for r, _ in done)
+        mismatched = sum(r["mismatched"] for r, _ in done)
         worst = max(s["loss"] for _, s in done)
         measured = (f"{lost}/{packets} ({100 * lost / packets:.4f}%), worst run "
-                    f"{100 * worst:.4f}%, {corrupt} corrupt")
+                    f"{100 * worst:.4f}%, {rejected} rejected, {mismatched} CRC false passes")
     if len(done) < len(runs):
         result = "FAIL"
         measured += f"; {len(runs) - len(done)} of {len(runs)} windows ended early"
