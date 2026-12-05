@@ -11,8 +11,8 @@
  *   pos[3..5]       check words derived from the tick number
  *
  * The check words let the central catch a corrupt packet whose CRC
- * still passed.  pos[4] puts PKT_SYNC bytes inside most packets, which
- * exercises the parser's resync.
+ * still passed.  About 3% of packets carry a PKT_SYNC byte inside them,
+ * which the parser resyncs from when it rejects a candidate.
  */
 
 #ifndef STAGE3_H
