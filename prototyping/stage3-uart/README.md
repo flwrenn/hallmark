@@ -48,8 +48,9 @@ Each window reports:
 - **Rejected.** Complete candidates the parser threw away for a bad CRC or half id, counted while the command ran.
 - **CRC false passes.** Packets that passed the CRC with a broken pattern. CRC-8 catches every error of up to 3 bits in a packet; a false pass shows up here.
 
-Rejected is not a count of damaged packets. One damaged packet can count more than once, because the parser retries from each sync byte inside a rejected candidate. A packet whose sync byte broke counts zero times, because the parser skips bytes until it sees a sync byte, so that damage shows up only as lost.
 - **Notes.** UART line errors (overrun, parity, framing, break), packets that repeated or went back in tick order, and ticks the sender skipped because the previous packet was still on the wire.
+
+Rejected is not a count of damaged packets. One damaged packet can count more than once, because the parser retries from each sync byte inside a rejected candidate. A packet whose leading sync byte broke usually counts zero times, because the parser skips bytes until it sees a sync byte, so that damage can show up only as lost.
 
 A row is graded on the worst window. `between` means above the pass line and below the fail line.
 

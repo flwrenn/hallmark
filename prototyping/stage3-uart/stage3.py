@@ -37,9 +37,9 @@ def summarize(run):
     """Derived figures of one RUN reply.
 
     lost counts the window's ticks that did not arrive intact: dropped on
-    the wire, rejected by the parser, or never sent. A packet whose sync
-    byte broke never reaches the parser as a candidate, so it shows up
-    only as lost. A window is complete when its last tick, or a later one,
+    the wire, rejected by the parser, or never sent. A packet whose leading
+    sync byte broke usually never reaches the parser as a candidate, so it
+    can show up only as lost. A window is complete when its last tick, or a later one,
     closed it before the central gave up.
     """
     lost = run["packets"] - run["received"]
