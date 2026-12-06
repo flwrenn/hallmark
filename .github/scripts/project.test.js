@@ -2,10 +2,27 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { PROJECT_ID, referencedIssues, findProjectItem, setFieldValue } = require('./project.js');
+const {
+  PROJECT_ID,
+  STATUS_FIELD_ID,
+  PR_OPEN_OPTION_ID,
+  referencedIssues,
+  findProjectItem,
+  setFieldValue,
+  addPullRequest,
+} = require('./project.js');
 
 const item = (projectId, id = 'ITEM') => ({ id, project: { id: projectId } });
 const projectItems = (...items) => ({ node: { projectItems: { nodes: items } } });
+
+const added = (id, optionId) => ({
+  addProjectV2ItemById: { item: { id, fieldValueByName: optionId ? { optionId } : null } },
+});
+const status = (optionId) => ({ node: { fieldValueByName: optionId ? { optionId } : null } });
+const statusWrites = (github) =>
+  github.calls
+    .filter((call) => call.variables.fieldId === STATUS_FIELD_ID)
+    .map((call) => [call.variables.itemId, call.variables.value.singleSelectOptionId]);
 
 function fakeGithub(responses) {
   const calls = [];
@@ -117,4 +134,23 @@ test('setFieldValue sends the project, item, field, and value as variables', asy
     value: { date: '2026-09-02' },
   });
   assert.match(github.calls[0].query, /updateProjectV2ItemFieldValue/);
+});
+
+test('addPullRequest adds a PR missing from the project and sets it to PR Open', async () => {
+  const github = fakeGithub([added('NEW'), {}, status(PR_OPEN_OPTION_ID)]);
+  const overwritten = await addPullRequest(github, 'PR_NODE', { checks: 1, delayMs: 1 });
+  assert.match(github.calls[0].query, /addProjectV2ItemById/);
+  assert.deepEqual(github.calls[0].variables, { projectId: PROJECT_ID, contentId: 'PR_NODE' });
+  assert.deepEqual(statusWrites(github), [['NEW', PR_OPEN_OPTION_ID]]);
+  assert.deepEqual(overwritten, []);
+});
+
+test('addPullRequest sets PR Open again when project automation overwrites it', async () => {
+  const github = fakeGithub([added('NEW'), {}, status('BACKLOG'), {}, status(PR_OPEN_OPTION_ID)]);
+  const overwritten = await addPullRequest(github, 'PR_NODE', { checks: 2, delayMs: 1 });
+  assert.deepEqual(statusWrites(github), [
+    ['NEW', PR_OPEN_OPTION_ID],
+    ['NEW', PR_OPEN_OPTION_ID],
+  ]);
+  assert.deepEqual(overwritten, ['BACKLOG']);
 });
