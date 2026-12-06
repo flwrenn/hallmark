@@ -11,6 +11,10 @@
  * Tap-hold tests drive the keymap the way the scan loop does, through
  * key_down, key_depth, key_up, and elapse_ms, and check every report
  * the host received, in order.
+ *
+ * Every test starts with no combos, so that no press waits on a chord.
+ * Combo tests turn on test_combos, or the real keymap_combos together
+ * with the real layout.
  */
 
 #include "keymap.h"
@@ -126,6 +130,19 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                 },
 };
 
+/*
+ *  c+d    Esc, part of no longer combo
+ *  a+b    Tab, part of a+b+e
+ *  a+b+e  Del
+ *  f+R03  (, with the home row mod key
+ */
+static const struct keymap_combo test_combos[] = {
+        {{POS_L04, POS_L05, POS_NONE}, KC_ESC},
+        {{POS_L01, POS_L03, POS_NONE}, KC_TAB},
+        {{POS_L01, POS_L03, POS_L11, POS_NONE}, KC_DEL},
+        {{POS_L12, POS_R03, POS_NONE}, KC_LPRN},
+};
+
 static struct keymap_state km;
 
 /* What the scan loop knows: the clock, and each position's depth, 0 while up. */
@@ -143,9 +160,16 @@ struct report_spec {
     uint16_t consumer;
 };
 
+/* Starts the keymap over with no combos, so that no press waits on a chord. */
+static void init_without_combos(const uint16_t (*layers)[KEYMAP_KEYS])
+{
+    keymap_init(&km, layers);
+    keymap_set_combos(&km, NULL, 0);
+}
+
 void setUp(void)
 {
-    keymap_init(&km, test_layers);
+    init_without_combos(test_layers);
     now_ms = 0;
     memset(depth, 0, sizeof(depth));
     sent_count = 0;
@@ -297,6 +321,22 @@ static void key_tap(enum keymap_pos pos)
 {
     key_down(pos, LIGHT);
     key_up(pos);
+}
+
+/* Starts the keymap over on the test layers with test_combos. */
+static void init_with_test_combos(void)
+{
+    keymap_init(&km, test_layers);
+    keymap_set_combos(&km, test_combos, LEN(test_combos));
+}
+
+/* A scan sees a and b go down together, and a later one sees them go up. */
+static void chord_tap(enum keymap_pos a, enum keymap_pos b)
+{
+    key_down(a, LIGHT);
+    key_down(b, LIGHT);
+    key_up(a);
+    key_up(b);
 }
 
 /* The keymap_hrm_table entry for pos. */
@@ -453,7 +493,7 @@ void test_any_press_ends_the_shift_of_a_shifted_key(void)
     };
 
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        keymap_init(&km, test_layers);
+        init_without_combos(test_layers);
         keymap_press(&km, POS_L02, LIGHT, now_ms);
         keymap_press(&km, cases[i].pos, LIGHT, now_ms);
         assert_held(cases[i].mods, KC_1);
@@ -580,7 +620,7 @@ void test_bracket_rolled_into_brace_presses_the_bracket_usage_again(void)
 {
     struct keymap_reports out;
 
-    keymap_init(&km, keymap_layers);
+    init_without_combos(keymap_layers);
     keymap_press(&km, POS_RT2, LIGHT, now_ms);
     keymap_press(&km, POS_L02, LIGHT, now_ms);
     out = keymap_press(&km, POS_L03, LIGHT, now_ms);
@@ -593,7 +633,7 @@ void test_brace_rolled_into_bracket_presses_the_bracket_usage_again(void)
 {
     struct keymap_reports out;
 
-    keymap_init(&km, keymap_layers);
+    init_without_combos(keymap_layers);
     keymap_press(&km, POS_RT2, LIGHT, now_ms);
     keymap_press(&km, POS_L03, LIGHT, now_ms);
     out = keymap_press(&km, POS_L02, LIGHT, now_ms);
@@ -905,7 +945,7 @@ void test_real_layout_macro_keys_send_what_their_names_say(void)
             {POS_L15, {0, {NO_KEY}, HID_CONSUMER_PLAY_PAUSE}},
     };
 
-    keymap_init(&km, keymap_layers);
+    init_without_combos(keymap_layers);
     keymap_press(&km, POS_LT2, LIGHT, now_ms);
     for (size_t i = 0; i < LEN(cases); i++) {
         keymap_press(&km, cases[i].pos, LIGHT, now_ms);
@@ -1271,6 +1311,461 @@ void test_caps_word_toggled_behind_a_tap_hold_key_shifts_only_keys_after_it(void
 }
 
 /* --------------------------------------------------------------------- */
+/* Tests: combos                                                         */
+/* --------------------------------------------------------------------- */
+
+void test_combo_keys_pressed_together_send_its_output_in_their_place(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_ESC}}};
+
+    init_with_test_combos();
+    key_down(POS_L04, LIGHT);
+    assert_nothing_received();
+    key_down(POS_L05, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_combo_output_goes_up_with_the_first_of_its_keys(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_ESC}}, {0, {NO_KEY}}, {0, {NO_KEY}}};
+
+    init_with_test_combos();
+    key_down(POS_L04, LIGHT);
+    key_down(POS_L05, LIGHT);
+    key_up(POS_L05);
+    key_up(POS_L04);
+    assert_received(expected, LEN(expected));
+}
+
+void test_combo_takes_a_key_that_follows_within_the_timeout(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_ESC}}};
+
+    init_with_test_combos();
+    key_down(POS_L04, LIGHT);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS);
+    assert_nothing_received();
+    key_down(POS_L05, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+/* d comes a millisecond late.  It then waits out a chord of its own. */
+void test_combo_key_alone_is_sent_when_the_timeout_passes(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_C}}, {0, {KC_C, KC_D}}};
+
+    init_with_test_combos();
+    key_down(POS_L04, LIGHT);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
+    assert_received(expected, 1);
+
+    key_down(POS_L05, LIGHT);
+    assert_received(expected, 1);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
+    assert_received(expected, LEN(expected));
+}
+
+void test_combo_key_tapped_alone_is_sent_at_its_release(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_C}}, {0, {NO_KEY}}};
+
+    init_with_test_combos();
+    key_tap(POS_L04);
+    assert_received(expected, LEN(expected));
+}
+
+/* c and g make no combo, so c does not wait for the timeout. */
+void test_key_that_fits_no_combo_closes_the_chord_at_once(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_C}}, {0, {KC_C, KC_G}}};
+
+    init_with_test_combos();
+    key_down(POS_L04, LIGHT);
+    key_down(POS_L13, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_shorter_combo_waits_for_the_longer_one(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_TAB}}};
+
+    init_with_test_combos();
+    key_down(POS_L01, LIGHT);
+    key_down(POS_L03, LIGHT);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS);
+    assert_nothing_received();
+    elapse_ms(1);
+    assert_received(expected, LEN(expected));
+}
+
+void test_longer_combo_is_sent_at_its_last_key(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_DEL}}};
+
+    init_with_test_combos();
+    key_down(POS_L01, LIGHT);
+    key_down(POS_L03, LIGHT);
+    key_down(POS_L11, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_shorter_combo_is_sent_when_a_key_outside_it_closes_the_chord(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_TAB}}, {0, {KC_TAB, KC_G}}};
+
+    init_with_test_combos();
+    key_down(POS_L01, LIGHT);
+    key_down(POS_L03, LIGHT);
+    key_down(POS_L13, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_shorter_combo_is_sent_when_one_of_its_keys_goes_up(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_TAB}}, {0, {NO_KEY}}};
+
+    init_with_test_combos();
+    key_down(POS_L01, LIGHT);
+    key_down(POS_L03, LIGHT);
+    key_up(POS_L01);
+    assert_received(expected, LEN(expected));
+}
+
+void test_key_released_before_its_chord_completes_is_a_key_of_its_own(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_A}}, {0, {NO_KEY}}, {0, {KC_B}}};
+
+    init_with_test_combos();
+    key_tap(POS_L01);
+    key_down(POS_L03, LIGHT);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
+    assert_received(expected, LEN(expected));
+}
+
+/* d is let go and pressed again while c waits.  Its release must not land after a combo. */
+void test_position_that_went_up_does_not_join_the_chord(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_D}}, {0, {KC_D, KC_C}}, {0, {KC_C}}, {0, {KC_C, KC_D}}};
+
+    init_with_test_combos();
+    key_down(POS_L05, LIGHT);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
+    key_down(POS_L04, LIGHT);
+    key_up(POS_L05);
+    key_down(POS_L05, LIGHT);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
+    assert_received(expected, LEN(expected));
+}
+
+/* The home row mod key is pushed to the bottom, which alone would make it Alt. */
+void test_combo_takes_a_home_row_mod_key_whatever_its_depth(void)
+{
+    static const struct report_spec expected[] = {{HID_MOD_LSFT, {KC_9}}};
+
+    init_with_test_combos();
+    key_down(POS_R03, BOTTOM);
+    key_down(POS_L12, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_home_row_mod_in_a_combo_taps_at_its_release(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_E}}, {0, {NO_KEY}}};
+
+    init_with_test_combos();
+    key_tap(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
+void test_home_row_mod_in_a_combo_holds_once_the_timeout_passes(void)
+{
+    static const struct report_spec expected[] = {{HID_MOD_LALT, {NO_KEY}}};
+
+    init_with_test_combos();
+    key_down(POS_R03, BOTTOM);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS);
+    assert_nothing_received();
+    elapse_ms(1);
+    assert_received(expected, LEN(expected));
+}
+
+/* Alt+g: g fits no combo with the home row mod key, so neither waits. */
+void test_home_row_mod_in_a_combo_holds_at_once_for_a_key_outside_it(void)
+{
+    static const struct report_spec expected[] = {{HID_MOD_LALT, {NO_KEY}}, {HID_MOD_LALT, {KC_G}}};
+
+    init_with_test_combos();
+    key_down(POS_R03, BOTTOM);
+    key_down(POS_L13, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_combo_gets_the_modifier_of_a_home_row_mod_held_before_it(void)
+{
+    static const struct report_spec expected[] = {{HID_MOD_LALT, {NO_KEY}},
+                                                  {HID_MOD_LALT, {KC_ESC}}};
+
+    init_with_test_combos();
+    key_down(POS_R03, BOTTOM);
+    key_down(POS_L04, LIGHT);
+    key_down(POS_L05, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_combo_waiting_on_a_tap_hold_key_reaches_the_host_in_order(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_G}}, {0, {KC_G, KC_ESC}}, {0, {KC_G}}, {0, {KC_G}}, {0, {NO_KEY}},
+    };
+
+    init_with_test_combos();
+    key_down(POS_R01, LIGHT);
+    chord_tap(POS_L04, POS_L05);
+    assert_nothing_received();
+
+    key_up(POS_R01);
+    assert_received(expected, LEN(expected));
+}
+
+/* c and d wait behind g for longer than the timeout, but went down further apart than it. */
+void test_keys_waiting_on_a_tap_hold_key_chord_by_when_they_went_down(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_G}}, {0, {KC_G, KC_C}}, {0, {KC_G, KC_C, KC_D}}, {0, {KC_C, KC_D}}};
+
+    init_with_test_combos();
+    key_down(POS_R01, LIGHT);
+    key_down(POS_L04, LIGHT);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
+    key_down(POS_L05, LIGHT);
+    assert_nothing_received();
+
+    key_up(POS_R01);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
+    assert_received(expected, LEN(expected));
+}
+
+/* Eight modifiers go up while c waits.  The eighth release finds the queue full. */
+void test_full_queue_makes_a_key_waiting_on_a_combo_a_key_of_its_own(void)
+{
+    static const enum keymap_pos mods[] = {POS_L06, POS_L07, POS_L08, POS_L09,
+                                           POS_R06, POS_R07, POS_R08, POS_R09};
+
+    init_with_test_combos();
+    for (size_t i = 0; i < LEN(mods); i++) {
+        key_down(mods[i], LIGHT);
+    }
+    key_down(POS_L04, LIGHT);
+    for (size_t i = 0; i < LEN(mods) - 1; i++) {
+        key_up(mods[i]);
+    }
+    TEST_ASSERT_EQUAL_size_t(LEN(mods), sent_count);
+
+    key_up(mods[LEN(mods) - 1]);
+    TEST_ASSERT_EQUAL_size_t(2 * LEN(mods) + 1, sent_count);
+    assert_report(sent[LEN(mods)], 0xFF, KC_C);
+    assert_report(sent[sent_count - 1], 0, KC_C);
+}
+
+/*
+ * a+b is complete and waits for e.  Six modifiers go up meanwhile, so
+ * the release of a finds the queue full.  The chord closes as a+b.
+ */
+void test_full_queue_closes_a_complete_combo_that_waits_for_a_longer_one(void)
+{
+    static const enum keymap_pos mods[] = {POS_L06, POS_L07, POS_L08, POS_L09, POS_R06, POS_R07};
+
+    init_with_test_combos();
+    for (size_t i = 0; i < LEN(mods); i++) {
+        key_down(mods[i], LIGHT);
+    }
+    key_down(POS_L01, LIGHT);
+    key_down(POS_L03, LIGHT);
+    for (size_t i = 0; i < LEN(mods); i++) {
+        key_up(mods[i]);
+    }
+    TEST_ASSERT_EQUAL_size_t(LEN(mods), sent_count);
+
+    key_up(POS_L01);
+    TEST_ASSERT_EQUAL_size_t(2 * LEN(mods) + 2, sent_count);
+    assert_report(sent[LEN(mods)], 0x3F, KC_TAB);
+    assert_report(sent[sent_count - 2], 0, KC_TAB);
+    assert_report(sent[sent_count - 1], 0, NO_KEY);
+}
+
+/* --------------------------------------------------------------------- */
+/* Tests: combos of the real layout                                      */
+/* --------------------------------------------------------------------- */
+
+void test_real_layout_combos_send_what_their_comments_say(void)
+{
+    static const struct {
+        enum keymap_pos a;
+        enum keymap_pos b;
+        uint8_t mods;
+        uint8_t key;
+    } cases[] = {
+            {POS_L02, POS_L07, 0, KC_ESC},
+            {POS_L03, POS_L08, 0, KC_TAB},
+            {POS_R03, POS_R08, 0, KC_DEL},
+            {POS_L07, POS_L12, 0, KC_LBRC},
+            {POS_L08, POS_L13, HID_MOD_LSFT, KC_9},
+            {POS_L09, POS_L14, HID_MOD_LSFT, KC_LBRC},
+            {POS_R07, POS_R12, HID_MOD_LSFT, KC_RBRC},
+            {POS_R08, POS_R13, HID_MOD_LSFT, KC_0},
+            {POS_R09, POS_R14, 0, KC_RBRC},
+            {POS_R02, POS_R07, 0, KC_BSLS},
+            {POS_L01, POS_L06, 0, KC_GRV},
+            {POS_R05, POS_R10, HID_MOD_LSFT, KC_GRV},
+            {POS_R13, POS_R14, 0, KC_MINS},
+            {POS_R14, POS_R15, 0, KC_EQL},
+            {POS_R12, POS_R13, HID_MOD_LSFT, KC_MINS},
+            {POS_L12, POS_L13, 0, KC_CAPS},
+    };
+
+    keymap_init(&km, keymap_layers);
+    for (size_t i = 0; i < LEN(cases); i++) {
+        key_down(cases[i].a, BOTTOM);
+        key_down(cases[i].b, BOTTOM);
+        assert_held(cases[i].mods, cases[i].key);
+        key_up(cases[i].a);
+        key_up(cases[i].b);
+        assert_nothing_held();
+    }
+    TEST_ASSERT_EQUAL_size_t(3 * LEN(cases), sent_count);
+}
+
+/* y+i, then q. */
+void test_real_layout_combo_turns_caps_word_on(void)
+{
+    static const struct report_spec expected[] = {{HID_MOD_LSFT, {KC_Q}}, {0, {NO_KEY}}};
+
+    keymap_init(&km, keymap_layers);
+    chord_tap(POS_R04, POS_R09);
+    sent_count = 0;
+
+    key_tap(POS_L01);
+    assert_received(expected, LEN(expected));
+}
+
+/* p+t, then b. */
+void test_real_layout_combo_arms_one_shot_hyper(void)
+{
+    const uint8_t hyper = HID_MOD_LSFT | HID_MOD_LCTL | HID_MOD_LALT | HID_MOD_LGUI;
+
+    keymap_init(&km, keymap_layers);
+    chord_tap(POS_L04, POS_L09);
+    assert_held(hyper, NO_KEY);
+
+    key_down(POS_L05, LIGHT);
+    assert_held(hyper, KC_B);
+    key_up(POS_L05);
+    assert_nothing_held();
+}
+
+/* The Gaming layer puts r where b is. */
+void test_real_layout_left_thumbs_toggle_gaming(void)
+{
+    keymap_init(&km, keymap_layers);
+    key_down(POS_LT1, LIGHT);
+    key_down(POS_LT2, LIGHT);
+    key_down(POS_LT3, LIGHT);
+    key_up(POS_LT1);
+    key_up(POS_LT2);
+    key_up(POS_LT3);
+    assert_nothing_held();
+
+    key_down(POS_L05, LIGHT);
+    assert_held(0, KC_R);
+}
+
+/* The Gaming Alt layer puts 4 where b is. */
+void test_real_layout_right_thumbs_toggle_gaming_alt(void)
+{
+    keymap_init(&km, keymap_layers);
+    key_down(POS_RT1, LIGHT);
+    key_down(POS_RT2, LIGHT);
+    key_down(POS_RT3, LIGHT);
+    key_up(POS_RT1);
+    key_up(POS_RT2);
+    key_up(POS_RT3);
+    assert_nothing_held();
+
+    key_down(POS_L05, LIGHT);
+    assert_held(0, KC_4);
+}
+
+/*
+ * The outer thumbs are two of the four thumbs of the Origin combo, so
+ * Nomods waits out the timeout.  On Nomods a is a plain key however
+ * deep it goes.
+ */
+void test_real_layout_outer_thumbs_toggle_nomods_after_the_timeout(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_A}}};
+
+    keymap_init(&km, keymap_layers);
+    key_down(POS_LT1, LIGHT);
+    key_down(POS_RT3, LIGHT);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
+    key_up(POS_LT1);
+    key_up(POS_RT3);
+    assert_nothing_held();
+    sent_count = 0;
+
+    key_down(POS_L06, BOTTOM);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
+    assert_received(expected, LEN(expected));
+}
+
+/* The Origin layer puts t where b is. */
+void test_real_layout_four_thumbs_toggle_origin(void)
+{
+    keymap_init(&km, keymap_layers);
+    key_down(POS_LT1, LIGHT);
+    key_down(POS_RT3, LIGHT);
+    key_down(POS_LT2, LIGHT);
+    key_down(POS_RT2, LIGHT);
+    key_up(POS_LT1);
+    key_up(POS_RT3);
+    key_up(POS_LT2);
+    key_up(POS_RT2);
+    assert_nothing_held();
+
+    key_down(POS_L05, LIGHT);
+    assert_held(0, KC_T);
+}
+
+/* r then s, 10 ms apart, both home row mods and both keys of combos. */
+void test_real_layout_roll_over_combo_keys_types_letters(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_R}}, {0, {KC_R, KC_S}}, {0, {KC_S}}, {0, {NO_KEY}}};
+
+    keymap_init(&km, keymap_layers);
+    key_down(POS_L07, LIGHT);
+    elapse_ms(10);
+    key_down(POS_L08, LIGHT);
+    elapse_ms(10);
+    key_up(POS_L07);
+    elapse_ms(10);
+    key_up(POS_L08);
+    assert_received(expected, LEN(expected));
+}
+
+/* Shift+b: b fits no combo with a, so the home row mod holds with no wait. */
+void test_real_layout_home_row_mod_modifies_a_key_outside_its_combos_at_once(void)
+{
+    static const struct report_spec expected[] = {{HID_MOD_LSFT, {NO_KEY}}, {HID_MOD_LSFT, {KC_B}}};
+
+    keymap_init(&km, keymap_layers);
+    key_down(POS_L06, BOTTOM);
+    key_down(POS_L05, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+/* --------------------------------------------------------------------- */
 /* Tests: home row mods                                                  */
 /* --------------------------------------------------------------------- */
 
@@ -1334,7 +1829,7 @@ void test_home_row_mod_holds_at_its_own_thresholds(void)
             {0, {NO_KEY}},
     };
 
-    keymap_init(&km, keymap_layers);
+    init_without_combos(keymap_layers);
     key_down(POS_L09, (uint16_t)(t->depth_threshold_adc - 1));
     assert_nothing_received();
     key_depth(POS_L09, t->depth_threshold_adc);
@@ -1360,7 +1855,7 @@ void test_fast_roll_over_home_row_mods_types_letters(void)
             {0, {KC_S}}, {0, {KC_S, KC_T}}, {0, {KC_T}}, {0, {NO_KEY}},
     };
 
-    keymap_init(&km, keymap_layers);
+    init_without_combos(keymap_layers);
     key_down(POS_L07, LIGHT);
     elapse_ms(25);
     key_down(POS_R08, LIGHT);
@@ -1389,7 +1884,7 @@ void test_home_row_mods_pushed_down_together_modify_a_key(void)
             {0, {NO_KEY}},
     };
 
-    keymap_init(&km, keymap_layers);
+    init_without_combos(keymap_layers);
     key_down(POS_L07, LIGHT);
     key_depth(POS_L07, BOTTOM);
     key_down(POS_L06, LIGHT);
@@ -1425,7 +1920,7 @@ void test_key_down_before_home_row_mod_reaches_its_depth_gets_the_modifier(void)
             {0, {NO_KEY}},
     };
 
-    keymap_init(&km, keymap_layers);
+    init_without_combos(keymap_layers);
     key_down(POS_L07, LIGHT);
     elapse_ms(10);
     key_down(POS_R06, LIGHT);
@@ -1757,6 +2252,37 @@ int main(void)
     RUN_TEST(test_caps_word_stays_on_through_shift_and_consumer_keys);
     RUN_TEST(test_caps_word_shifts_the_tap_of_a_home_row_mod);
     RUN_TEST(test_caps_word_toggled_behind_a_tap_hold_key_shifts_only_keys_after_it);
+
+    RUN_TEST(test_combo_keys_pressed_together_send_its_output_in_their_place);
+    RUN_TEST(test_combo_output_goes_up_with_the_first_of_its_keys);
+    RUN_TEST(test_combo_takes_a_key_that_follows_within_the_timeout);
+    RUN_TEST(test_combo_key_alone_is_sent_when_the_timeout_passes);
+    RUN_TEST(test_combo_key_tapped_alone_is_sent_at_its_release);
+    RUN_TEST(test_key_that_fits_no_combo_closes_the_chord_at_once);
+    RUN_TEST(test_shorter_combo_waits_for_the_longer_one);
+    RUN_TEST(test_longer_combo_is_sent_at_its_last_key);
+    RUN_TEST(test_shorter_combo_is_sent_when_a_key_outside_it_closes_the_chord);
+    RUN_TEST(test_shorter_combo_is_sent_when_one_of_its_keys_goes_up);
+    RUN_TEST(test_key_released_before_its_chord_completes_is_a_key_of_its_own);
+    RUN_TEST(test_position_that_went_up_does_not_join_the_chord);
+    RUN_TEST(test_combo_takes_a_home_row_mod_key_whatever_its_depth);
+    RUN_TEST(test_home_row_mod_in_a_combo_taps_at_its_release);
+    RUN_TEST(test_home_row_mod_in_a_combo_holds_once_the_timeout_passes);
+    RUN_TEST(test_home_row_mod_in_a_combo_holds_at_once_for_a_key_outside_it);
+    RUN_TEST(test_combo_gets_the_modifier_of_a_home_row_mod_held_before_it);
+    RUN_TEST(test_combo_waiting_on_a_tap_hold_key_reaches_the_host_in_order);
+    RUN_TEST(test_keys_waiting_on_a_tap_hold_key_chord_by_when_they_went_down);
+    RUN_TEST(test_full_queue_makes_a_key_waiting_on_a_combo_a_key_of_its_own);
+    RUN_TEST(test_full_queue_closes_a_complete_combo_that_waits_for_a_longer_one);
+    RUN_TEST(test_real_layout_combos_send_what_their_comments_say);
+    RUN_TEST(test_real_layout_combo_turns_caps_word_on);
+    RUN_TEST(test_real_layout_combo_arms_one_shot_hyper);
+    RUN_TEST(test_real_layout_left_thumbs_toggle_gaming);
+    RUN_TEST(test_real_layout_right_thumbs_toggle_gaming_alt);
+    RUN_TEST(test_real_layout_outer_thumbs_toggle_nomods_after_the_timeout);
+    RUN_TEST(test_real_layout_four_thumbs_toggle_origin);
+    RUN_TEST(test_real_layout_roll_over_combo_keys_types_letters);
+    RUN_TEST(test_real_layout_home_row_mod_modifies_a_key_outside_its_combos_at_once);
 
     RUN_TEST(test_home_row_mod_released_before_its_thresholds_taps_its_key);
     RUN_TEST(test_home_row_mod_pushed_to_its_depth_holds_its_modifier_at_once);

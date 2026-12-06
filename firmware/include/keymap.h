@@ -51,9 +51,44 @@
  * too: a Shift key let go while a home row key is undecided still
  * shifts that key's tap.
  *
- * When KEYMAP_QUEUE_LEN events wait, the undecided press becomes a tap
- * so the next event fits.  Its usage goes down then and stays held until
- * the key's release; later depth samples no longer turn it into a hold.
+ * When KEYMAP_QUEUE_LEN events wait, the oldest press applies so the
+ * next event fits.  Undecided, it becomes a tap: its usage goes down
+ * then and stays held until the key's release, and later depth samples
+ * no longer turn it into a hold.  Waiting on a combo, its chord closes
+ * as it stands.
+ *
+ * Combos.  A combo is a chord: every position of one keymap_combos
+ * entry going down no more than KEYMAP_COMBO_TIMEOUT_MS after the
+ * first.  It
+ * presses the entry's output in place of its keys, which hold nothing
+ * of their own.  The output goes up when the first of its keys goes
+ * up.  Combos do not depend on the active layers, and the output is
+ * not resolved through them.  A tap-hold action as an output is its
+ * tap.
+ *
+ * A press of a combo position therefore waits, like a key behind an
+ * undecided tap-hold key, while a combo could still form.  The chord
+ * is that press and the presses after it, as long as some combo has
+ * all of them.  It closes at the first of:
+ *
+ *   a press that fits no combo with the chord, or of a position that
+ *   went up since the chord began
+ *   the release of one of the chord's keys
+ *   the first sample more than KEYMAP_COMBO_TIMEOUT_MS after the
+ *   chord's first press
+ *   a complete combo that no longer combo contains
+ *
+ * A closed chord presses the longest combo its first keys complete.
+ * If they complete none, its first press is a key of its own, and the
+ * press after it starts a chord in turn.  Either way the host sees the
+ * combo or the keys in the order they went down, where the chord's
+ * first key was.
+ *
+ * Combos come before tap-hold: a chord takes its keys whatever their
+ * depth, and a tap-hold key that is not part of a combo is decided as
+ * before, from the moment it went down.  So a home row mod pushed to
+ * its depth alone holds only once its chord closes, at the latest
+ * one sample past KEYMAP_COMBO_TIMEOUT_MS after it went down.
  *
  * SOCD pairs.  A press that resolves from KEYMAP_SOCD_LAYER at a
  * keymap_socd_pairs position joins its pair.  While both keys of a
@@ -99,9 +134,9 @@
  * carries the word on.  Caps Word does not time out.
  *
  * Handled: basic and modifier keycodes, KM_S, KM_MO, KM_TG, KM_TH,
- * KM_HRM, KM_OS, KM_MACRO, KC_TRNS, and the SOCD pairs.  KM_UC holds
- * nothing: typing a codepoint depends on the input method of the
- * host, which is not decided.
+ * KM_HRM, KM_OS, KM_MACRO, KC_TRNS, the SOCD pairs, and combos.  KM_UC
+ * holds nothing: typing a codepoint depends on the input method of
+ * the host, which is not decided.
  */
 
 #ifndef KEYMAP_H
@@ -123,6 +158,9 @@
 
 /* Most key events, the undecided tap-hold press included, that wait. */
 #define KEYMAP_QUEUE_LEN 8
+
+/* Hold slots: one per position, then one per combo. */
+#define KEYMAP_HOLDS (KEYMAP_KEYS + KEYMAP_COMBOS)
 
 /*
  * Most reports one call yields: every waiting event and the new one,
@@ -164,9 +202,9 @@ struct keymap_reports {
 };
 
 /**
- * What one position holds, decided when its press applied.  Only
- * weak_mods changes before the release.  All zero while the position
- * is up.
+ * What one position, or the output of one combo, holds, decided when
+ * its press applied.  All zero while it is up, and for a position
+ * whose press a combo took.
  *
  * @usage      Non-modifier keyboard usage, 0 for none.
  * @mods       Modifier bits held until the release, laid out as
@@ -197,8 +235,9 @@ struct keymap_hold {
  * @pos   Position that went down or up.
  * @down  true for a press.
  * @hrm   A press's tap-hold decision so far, from its own depth and
- *        time.  Kept for every press, because its action is resolved
- *        only when it applies.  Unused for a release.
+ *        time, and the time it went down.  Kept for every press,
+ *        because its action is resolved only when it applies.  Unused
+ *        for a release.
  */
 struct keymap_event {
     enum keymap_pos pos;
@@ -211,10 +250,16 @@ struct keymap_event {
  * use.  Fields are private to keymap.c.
  *
  * @layers   Layer arrays, indexed [layer][position].
- * @holds    What each position holds.
- * @queue    Events not applied yet, oldest first.  The oldest is an
- *           undecided tap-hold press whenever any wait.
+ * @combos   combo_count chords, the first KEYMAP_COMBOS at most.
+ * @holds    What each position holds, then what each combo's output
+ *           holds: combo i is slot KEYMAP_KEYS + i.
+ * @combo_of For a position whose press a combo took, that combo's
+ *           index plus 1, until the position goes up.  Else 0.
+ * @queue    Events not applied yet, oldest first.  Whenever any wait,
+ *           the oldest is a press that is undecided or could still
+ *           start a combo.
  * @queued   Events in queue.
+ * @now_ms   Latest timestamp any call passed.
  * @toggled  Bit per layer, flipped by each KM_TG press.
  * @socd     One per keymap_socd_pairs entry: which of its keys are down
  *           from a press that resolved from KEYMAP_SOCD_LAYER.
@@ -223,9 +268,13 @@ struct keymap_event {
  */
 struct keymap_state {
     const uint16_t (*layers)[KEYMAP_KEYS];
-    struct keymap_hold holds[KEYMAP_KEYS];
+    const struct keymap_combo *combos;
+    uint8_t combo_count;
+    struct keymap_hold holds[KEYMAP_HOLDS];
+    uint8_t combo_of[KEYMAP_KEYS];
     struct keymap_event queue[KEYMAP_QUEUE_LEN];
     uint8_t queued;
+    uint32_t now_ms;
     uint16_t toggled;
     struct socd_pair socd[KEYMAP_SOCD_PAIRS];
     uint8_t one_shot;
@@ -238,7 +287,8 @@ struct keymap_state {
 
 /**
  * Initialise (or reset) the keymap: every position up, no layer
- * toggled, so only L_BASE is active, and no event waiting.
+ * toggled, so only L_BASE is active, no event waiting, and the combos
+ * of keymap_combos.
  *
  * @layers  KEYMAP_LAYERS layer arrays of KEYMAP_KEYS actions each.
  *          The firmware passes keymap_layers.  Must outlive the state.
@@ -246,14 +296,27 @@ struct keymap_state {
 void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS]);
 
 /**
+ * Replace the combos keymap_init set.  Call it right after
+ * keymap_init, before any key event.  The firmware does not call it:
+ * it is for a layer table whose positions keymap_combos was not
+ * written for, such as a test's.
+ *
+ * @combos  count chords, no two with the same positions.  Must outlive
+ *          the state.  Ignored when count is 0.
+ * @count   Chords to use.  Those past KEYMAP_COMBOS are ignored.
+ */
+void keymap_set_combos(struct keymap_state *km, const struct keymap_combo *combos, uint8_t count);
+
+/**
  * A position went down at timestamp_ms, already depth ADC counts above
  * rest (calibration.h): the first depth sample of the press.  A
  * tap-hold press that depth already decides is a hold at once.  Later
  * samples come through keymap_update.
  *
- * Once no undecided tap-hold press is ahead of it, the press resolves
- * through the layers active then: the highest active layer whose entry
- * is not KC_TRNS wins, and L_BASE is always active.  A KM_TG action
+ * Once no undecided tap-hold press is ahead of it, and no combo can
+ * take it any more, the press resolves through the layers active then:
+ * the highest active layer whose entry is not KC_TRNS wins, and L_BASE
+ * is always active.  A KM_TG action
  * flips its layer then.  A KM_TH or KM_HRM action waits for its own
  * decision.
  *
@@ -277,9 +340,10 @@ struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos,
 
 /**
  * A position went up.  Releases whatever its press held, once no
- * undecided tap-hold press is ahead of it.  A tap-hold press still
- * undecided at its release is a tap.  POS_NONE is ignored and yields no
- * report.
+ * waiting press is ahead of it.  A tap-hold press still undecided at
+ * its release is a tap.  The first key of a combo to go up releases the
+ * combo's output, and its other keys then release nothing.  POS_NONE
+ * is ignored and yields no report.
  *
  * Returns the reports to send now.
  */
@@ -289,12 +353,13 @@ struct keymap_reports keymap_release(struct keymap_state *km, enum keymap_pos po
  * A depth sample for a position, in ADC counts above rest
  * (calibration.h), taken at timestamp_ms.  Call it once per scan for
  * each position still down from an earlier scan, before that scan's
- * releases and presses: it decides tap-hold keys by depth and by time.
- * Samples of a position that is up are ignored.
+ * releases and presses: it decides tap-hold keys by depth and by time,
+ * and closes a chord whose time is up.  Samples of a position that is
+ * up are ignored.
  *
- * Returns the reports to send now: those of a tap-hold press this
- * sample decided as a hold, then those of the events that waited
- * behind it.
+ * Returns the reports to send now: those of a press this sample
+ * decided, as a hold or as no part of a combo, then those of the
+ * events that waited behind it.
  */
 struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos, uint16_t depth,
                                     uint32_t timestamp_ms);

@@ -9,8 +9,9 @@
  * defined in firmware/src/keymap_config.c and checked by
  * tests/keymap_config.  The Keymap module (keymap.h) resolves keys
  * through the layer arrays, decides tap-hold keys with
- * keymap_hrm_table, cleans keymap_socd_pairs, and looks macros up in
- * keymap_macros; the other tables wait for its later slices.
+ * keymap_hrm_table, cleans keymap_socd_pairs, looks macros up in
+ * keymap_macros, and chords keymap_combos.  Nothing reads the hand
+ * sets.
  */
 
 #ifndef KEYMAP_CONFIG_H
@@ -397,6 +398,12 @@ struct keymap_combo {
     enum keymap_pos positions[KEYMAP_COMBO_MAX_KEYS + 1];
     uint16_t output;
 };
+
+/*
+ * Chord timeout: every key of a combo must go down within this long of
+ * the first one.  Until then a key of a combo pressed alone waits.
+ */
+#define KEYMAP_COMBO_TIMEOUT_MS 50
 
 /*
  * Opposing key pair fed to one struct socd_pair (socd.h).

@@ -184,7 +184,7 @@ _Static_assert(KEYMAP_LEN(keymap_right_hand) == KEYMAP_HAND_KEYS, "KEYMAP_HAND_K
 /* -------------------------------------------------------------------
  * Combos
  *
- * Chord timeout: 50ms (adjustable).
+ * Chord timeout: KEYMAP_COMBO_TIMEOUT_MS.
  * ---------------------------------------------------------------- */
 
 const struct keymap_combo keymap_combos[] = {
