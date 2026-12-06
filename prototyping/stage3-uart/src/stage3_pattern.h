@@ -7,7 +7,9 @@
  *
  *   pos[0], pos[1]  tick number, low and high half
  *   pos[2]          ticks skipped before this one, low 16 bits
- *   pos[3..5]       check words derived from the tick number
+ *   pos[3]          check word of the low tick half
+ *   pos[4]          check word of the low tick half and the skip count
+ *   pos[5]          check word of the high tick half
  *
  * The check words let the central catch a corrupt packet whose CRC
  * still passed.  About 3% of packets carry a PKT_SYNC byte inside them,
@@ -34,7 +36,7 @@ static inline void stage3_frame_make(uint32_t tick, uint16_t skipped, struct pkt
     frame->pos[1] = hi;
     frame->pos[2] = skipped;
     frame->pos[3] = (uint16_t)~lo;
-    frame->pos[4] = lo ^ 0xA5A5;
+    frame->pos[4] = lo ^ skipped ^ 0xA5A5;
     frame->pos[5] = hi ^ 0x5A5A;
 }
 
