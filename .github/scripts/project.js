@@ -63,44 +63,11 @@ function referencedIssues(body) {
   return [...new Set(numbers)];
 }
 
-// A transport hiccup is worth another attempt. A 401, 403, or 404 is a token or
-// permission problem that the next four attempts would hit identically, so it
-// fails immediately rather than sleeping 45s first.
-function isTransient(error) {
-  if (!error?.status) {
-    return true;
-  }
-  return [429, 502, 503, 504].includes(error.status);
-}
-
 // The project item for an issue or PR node, or null when it is not in the project.
-// Retries cover the delay between an item being created and the built-in
-// "auto-add to project" automation picking it up.
-async function findProjectItem(github, nodeId, { attempts = 1, baseDelayMs = 3000 } = {}) {
-  let lastError = null;
-  for (let attempt = 1; attempt <= attempts; attempt++) {
-    try {
-      const result = await github.graphql(PROJECT_ITEMS_QUERY, { nodeId });
-      const nodes = result?.node?.projectItems?.nodes ?? [];
-      const item = nodes.find((n) => n?.project?.id === PROJECT_ID);
-      if (item) {
-        return item;
-      }
-      lastError = null;
-    } catch (error) {
-      if (!isTransient(error)) {
-        throw error;
-      }
-      lastError = error;
-    }
-    if (attempt < attempts) {
-      await sleep(baseDelayMs * 2 ** (attempt - 1));
-    }
-  }
-  if (lastError) {
-    throw lastError;
-  }
-  return null;
+async function findProjectItem(github, nodeId) {
+  const result = await github.graphql(PROJECT_ITEMS_QUERY, { nodeId });
+  const nodes = result?.node?.projectItems?.nodes ?? [];
+  return nodes.find((n) => n?.project?.id === PROJECT_ID) ?? null;
 }
 
 // `value` is a ProjectV2FieldValue: { date }, { singleSelectOptionId }, { text }, ...
