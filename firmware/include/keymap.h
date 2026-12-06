@@ -59,12 +59,15 @@
  *
  * Combos.  A combo is a chord: every position of one keymap_combos
  * entry going down no more than KEYMAP_COMBO_TIMEOUT_MS after the
- * first.  It
- * presses the entry's output in place of its keys, which hold nothing
- * of their own.  The output goes up when the first of its keys goes
- * up.  Combos do not depend on the active layers, and the output is
- * not resolved through them.  A tap-hold action as an output is its
- * tap.
+ * first.  It presses the entry's output in place of its keys, which
+ * hold nothing of their own.  The output goes up when the first of its
+ * keys goes up.  The output is not resolved through the layers, and a
+ * tap-hold action as an output is its tap.
+ *
+ * Combos apply on every layer, because keymap_combos has no layer
+ * field (issue #120).  On L_GAME that defeats the SOCD pairs: W and S
+ * within the window send the f+s combo's Tab, and W, A, S, and D each
+ * wait up to the window when pressed alone.
  *
  * A press of a combo position therefore waits, like a key behind an
  * undecided tap-hold key, while a combo could still form.  The chord
@@ -76,7 +79,7 @@
  *   the release of one of the chord's keys
  *   the first sample more than KEYMAP_COMBO_TIMEOUT_MS after the
  *   chord's first press
- *   a complete combo that no longer combo contains
+ *   a complete chord that no longer combo contains
  *
  * A closed chord presses the longest combo its first keys complete.
  * If they complete none, its first press is a key of its own, and the
