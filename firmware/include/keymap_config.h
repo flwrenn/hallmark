@@ -8,8 +8,9 @@
  * action encoding, and the table types.  The tables themselves are
  * defined in firmware/src/keymap_config.c and checked by
  * tests/keymap_config.  The Keymap module (keymap.h) resolves keys
- * through the layer arrays and decides tap-hold keys with
- * keymap_hrm_table; the other tables wait for its later slices.
+ * through the layer arrays, decides tap-hold keys with
+ * keymap_hrm_table, and cleans keymap_socd_pairs; the other tables
+ * wait for its later slices.
  */
 
 #ifndef KEYMAP_CONFIG_H
@@ -359,6 +360,12 @@ struct keymap_socd_pair {
     enum keymap_pos pos_a;
     enum keymap_pos pos_b;
 };
+
+/*
+ * The layer keymap_socd_pairs applies to.  The Keymap module cleans a
+ * pair key only when its press resolves from this layer.
+ */
+#define KEYMAP_SOCD_LAYER L_GAME
 
 extern const uint16_t keymap_layers[KEYMAP_LAYERS][KEYMAP_KEYS];
 extern const struct keymap_hrm keymap_hrm_table[];

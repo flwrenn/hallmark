@@ -50,9 +50,11 @@
  *         keymap_hrm_table.  R02 R04 R05 the kinds later slices own
  *         LT1 TG(NAV)  LT2 MO(SYM)  LT3 MO(SYM)
  *         RT1 Ent      RT2 Ent      RT3 MO(NAV)
+ *         R11 TG(GAME)
  *  sym:   L01 1  L04 2  L05 3  L11 a kind a later slice owns
  *  nav:   L01 Left  L05 Up  LT2 Spc
  *  num:   L01 4, named only by R01's KM_TH
+ *  game:  the keymap_socd_pairs positions: L03 w  L08 s  L07 a  L09 d
  */
 static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
         [L_BASE] =
@@ -71,7 +73,7 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                         [POS_L15] = LAST_KEY,       [POS_LT1] = KM_TG(L_NAV),
                         [POS_LT2] = KM_MO(L_SYM),   [POS_LT3] = KM_MO(L_SYM),
                         [POS_RT1] = KC_ENT,         [POS_RT2] = KC_ENT,
-                        [POS_RT3] = KM_MO(L_NAV),
+                        [POS_RT3] = KM_MO(L_NAV),   [POS_R11] = KM_TG(L_GAME),
                 },
         [L_SYM] =
                 {
@@ -89,6 +91,13 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
         [L_NUM] =
                 {
                         [POS_L01] = KC_4,
+                },
+        [L_GAME] =
+                {
+                        [POS_L03] = KC_W,
+                        [POS_L08] = KC_S,
+                        [POS_L07] = KC_A,
+                        [POS_L09] = KC_D,
                 },
 };
 
@@ -231,6 +240,14 @@ static void assert_received(const struct report_spec *expected, size_t count)
 static void assert_nothing_received(void)
 {
     TEST_ASSERT_EQUAL_size_t(0, sent_count);
+}
+
+/* Toggles the Gaming layer on and forgets the reports that took. */
+static void enter_game(void)
+{
+    key_down(POS_R11, LIGHT);
+    key_up(POS_R11);
+    sent_count = 0;
 }
 
 /* The keymap_hrm_table entry for pos. */
@@ -629,6 +646,100 @@ void test_layer_key_releases_its_layer_after_layers_change(void)
     keymap_release(&km, POS_LT2);
     assert_nothing_held();
     assert_press_holds(POS_L04, 0, KC_C);
+}
+
+/* --------------------------------------------------------------------- */
+/* Tests: SOCD pairs                                                     */
+/* --------------------------------------------------------------------- */
+
+void test_socd_later_key_of_a_pair_replaces_the_earlier_one(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_A}}, {0, {KC_D}}};
+
+    enter_game();
+    key_down(POS_L07, LIGHT);
+    key_down(POS_L09, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_socd_earlier_key_comes_back_when_the_later_one_goes_up(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_D}}, {0, {KC_A}}, {0, {KC_D}}, {0, {NO_KEY}}};
+
+    enter_game();
+    key_down(POS_L09, LIGHT);
+    key_down(POS_L07, LIGHT);
+    key_up(POS_L07);
+    key_up(POS_L09);
+    assert_received(expected, LEN(expected));
+}
+
+void test_socd_earlier_key_released_while_replaced_stays_up(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_W}}, {0, {KC_S}}, {0, {KC_S}}, {0, {NO_KEY}}};
+
+    enter_game();
+    key_down(POS_L03, LIGHT);
+    key_down(POS_L08, LIGHT);
+    key_up(POS_L03);
+    key_up(POS_L08);
+    assert_received(expected, LEN(expected));
+}
+
+void test_socd_pairs_are_cleaned_apart(void)
+{
+    static const uint8_t forward_left[] = {KC_W, KC_A, NO_KEY};
+    static const uint8_t forward_right[] = {KC_W, KC_D, NO_KEY};
+    static const uint8_t back_right[] = {KC_S, KC_D, NO_KEY};
+
+    enter_game();
+    key_down(POS_L03, LIGHT);
+    key_down(POS_L07, LIGHT);
+    assert_held_keys(0, forward_left);
+    key_down(POS_L09, LIGHT);
+    assert_held_keys(0, forward_right);
+    key_down(POS_L08, LIGHT);
+    assert_held_keys(0, back_right);
+}
+
+/* Off the Gaming layer the pair positions are b, Shift, Alt, and GUI. */
+void test_socd_leaves_other_layers_alone(void)
+{
+    key_down(POS_L07, LIGHT);
+    key_down(POS_L09, LIGHT);
+    key_down(POS_L03, LIGHT);
+    key_down(POS_L08, LIGHT);
+    assert_held(HID_MOD_LSFT | HID_MOD_LGUI | HID_MOD_LALT, KC_B);
+}
+
+/* b went down on base, so the s that the Gaming layer puts opposite it does not replace it. */
+void test_socd_ignores_a_key_pressed_from_another_layer(void)
+{
+    static const uint8_t both[] = {KC_B, KC_S, NO_KEY};
+
+    key_down(POS_L03, LIGHT);
+    enter_game();
+    key_down(POS_L08, LIGHT);
+    assert_held_keys(0, both);
+    key_up(POS_L08);
+    assert_held(0, KC_B);
+}
+
+void test_socd_keys_waiting_on_a_tap_hold_key_are_cleaned_in_order(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_G}}, {0, {KC_G, KC_A}}, {0, {KC_G, KC_D}}, {0, {KC_D}}};
+
+    enter_game();
+    key_down(POS_R01, LIGHT);
+    key_down(POS_L07, LIGHT);
+    key_down(POS_L09, LIGHT);
+    assert_nothing_received();
+
+    key_up(POS_R01);
+    assert_received(expected, LEN(expected));
 }
 
 /* --------------------------------------------------------------------- */
@@ -1077,6 +1188,14 @@ int main(void)
     RUN_TEST(test_key_keeps_its_layer_output_after_layer_released);
     RUN_TEST(test_key_pressed_before_layer_releases_its_base_output);
     RUN_TEST(test_layer_key_releases_its_layer_after_layers_change);
+
+    RUN_TEST(test_socd_later_key_of_a_pair_replaces_the_earlier_one);
+    RUN_TEST(test_socd_earlier_key_comes_back_when_the_later_one_goes_up);
+    RUN_TEST(test_socd_earlier_key_released_while_replaced_stays_up);
+    RUN_TEST(test_socd_pairs_are_cleaned_apart);
+    RUN_TEST(test_socd_leaves_other_layers_alone);
+    RUN_TEST(test_socd_ignores_a_key_pressed_from_another_layer);
+    RUN_TEST(test_socd_keys_waiting_on_a_tap_hold_key_are_cleaned_in_order);
 
     RUN_TEST(test_home_row_mod_released_before_its_thresholds_taps_its_key);
     RUN_TEST(test_home_row_mod_pushed_to_its_depth_holds_its_modifier_at_once);
