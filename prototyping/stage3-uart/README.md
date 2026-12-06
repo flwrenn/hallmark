@@ -4,7 +4,7 @@ A Zephyr app and a host script that measure the Stage 3 packet loss row in [prot
 
 The role is fixed per build:
 
-- The peripheral sends one packet per millisecond from power-up, on an absolute schedule. It has no sensors, so the six positions carry a test pattern: the tick number, the count of earlier ticks it could not send, and three check words derived from the tick (`src/stage3.h`).
+- The peripheral sends one packet per millisecond from power-up, on an absolute schedule. It has no sensors, so the six positions carry a test pattern: the tick number, the count of earlier ticks it could not send, and three check words derived from the tick (`src/stage3_pattern.h`).
 - The central feeds every received byte to the packet parser. On a `run` command it counts a window of consecutive ticks: how many arrived intact, how many candidates the parser rejected, and how many packets passed the CRC with a broken pattern.
 
 ## Wiring
