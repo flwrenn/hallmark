@@ -45,6 +45,8 @@ static const struct device *const hid_dev = DEVICE_DT_GET_ONE(zephyr_hid_device)
 BUILD_ASSERT(DT_PROP(DT_COMPAT_GET_ANY_STATUS_OKAY(zephyr_hid_device), in_report_size) ==
                      BOOT_REPORT_SIZE,
              "in-report-size of the zephyr,hid-device node must equal BOOT_REPORT_SIZE");
+BUILD_ASSERT(!IS_ENABLED(CONFIG_CDC_ACM_SERIAL_INITIALIZE_AT_BOOT),
+             "the board's console set-up would claim the USB device before hid_init()");
 
 /*
  * Zephyr's boot keyboard descriptor: the BOOT_REPORT_SIZE byte input
