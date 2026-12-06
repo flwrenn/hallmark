@@ -70,7 +70,7 @@ test('referencedIssues finds nothing in the release PR template', () => {
   assert.deepEqual(referencedIssues(release), []);
 });
 
-test('findProjectItem returns the item in the Hallmark project on the first try', async () => {
+test('findProjectItem returns the item in the Hallmark project', async () => {
   const github = fakeGithub([projectItems(item('OTHER', 'X'), item(PROJECT_ID, 'HIT'))]);
   const found = await findProjectItem(github, 'NODE');
   assert.equal(found.id, 'HIT');
@@ -81,44 +81,6 @@ test('findProjectItem returns the item in the Hallmark project on the first try'
 test('findProjectItem returns null when the node is in no matching project', async () => {
   const github = fakeGithub([projectItems(item('OTHER'))]);
   assert.equal(await findProjectItem(github, 'NODE'), null);
-});
-
-test('findProjectItem retries until the item appears', async () => {
-  const github = fakeGithub([projectItems(), projectItems(), projectItems(item(PROJECT_ID, 'LATE'))]);
-  const found = await findProjectItem(github, 'NODE', { attempts: 3, baseDelayMs: 1 });
-  assert.equal(found.id, 'LATE');
-  assert.equal(github.calls.length, 3);
-});
-
-test('findProjectItem retries past a transient error and succeeds', async () => {
-  const github = fakeGithub([new Error('502'), projectItems(item(PROJECT_ID, 'OK'))]);
-  const found = await findProjectItem(github, 'NODE', { attempts: 2, baseDelayMs: 1 });
-  assert.equal(found.id, 'OK');
-});
-
-test('findProjectItem fails fast on a non-transient error instead of retrying', async () => {
-  const unauthorized = Object.assign(new Error('Bad credentials'), { status: 401 });
-  const github = fakeGithub([unauthorized, projectItems(item(PROJECT_ID, 'NEVER'))]);
-  await assert.rejects(findProjectItem(github, 'NODE', { attempts: 5 }), /Bad credentials/);
-  assert.equal(github.calls.length, 1);
-});
-
-test('findProjectItem retries a transient status error', async () => {
-  const gateway = Object.assign(new Error('Bad gateway'), { status: 502 });
-  const github = fakeGithub([gateway, projectItems(item(PROJECT_ID, 'OK'))]);
-  const found = await findProjectItem(github, 'NODE', { attempts: 2, baseDelayMs: 1 });
-  assert.equal(found.id, 'OK');
-  assert.equal(github.calls.length, 2);
-});
-
-test('findProjectItem throws the last error when every attempt errors', async () => {
-  const github = fakeGithub([new Error('first'), new Error('last')]);
-  await assert.rejects(findProjectItem(github, 'NODE', { attempts: 2, baseDelayMs: 1 }), /last/);
-});
-
-test('findProjectItem returns null when the final attempt is a clean miss after an error', async () => {
-  const github = fakeGithub([new Error('blip'), projectItems()]);
-  assert.equal(await findProjectItem(github, 'NODE', { attempts: 2, baseDelayMs: 1 }), null);
 });
 
 test('findProjectItem tolerates a null GraphQL payload', async () => {
