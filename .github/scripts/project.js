@@ -24,22 +24,15 @@ const PROJECT_ITEMS_QUERY = `
     }
   }`;
 
-const STATUS_OPTION = `
-  fieldValueByName(name: "Status") {
-    ... on ProjectV2ItemFieldSingleSelectValue { optionId }
-  }`;
-
 const ADD_ITEM_MUTATION = `
   mutation($projectId: ID!, $contentId: ID!) {
     addProjectV2ItemById(input: { projectId: $projectId, contentId: $contentId }) {
-      item { id ${STATUS_OPTION} }
-    }
-  }`;
-
-const ITEM_STATUS_QUERY = `
-  query($itemId: ID!) {
-    node(id: $itemId) {
-      ... on ProjectV2Item { ${STATUS_OPTION} }
+      item {
+        id
+        fieldValueByName(name: "Status") {
+          ... on ProjectV2ItemFieldSingleSelectValue { optionId }
+        }
+      }
     }
   }`;
 
@@ -52,8 +45,6 @@ const SET_FIELD_MUTATION = `
       value: $value
     }) { projectV2Item { id } }
   }`;
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Issue numbers named by a closing keyword in the visible PR body.
 // Text inside HTML comments is ignored so template hints never close anything.
@@ -88,24 +79,10 @@ async function setStatus(github, itemId, optionId) {
   await setFieldValue(github, itemId, STATUS_FIELD_ID, { singleSelectOptionId: optionId });
 }
 
-// Puts an opened PR in the project with Status PR Open, and returns the option
-// ids that replaced PR Open along the way. The project's built-in workflows
-// write Status a few seconds after an item is added, over a value set before
-// they run, so the Status is read back and set again until the checks run out.
-async function addPullRequest(github, nodeId, { checks = 3, delayMs = 3000 } = {}) {
+// Puts an opened PR in the project with Status PR Open.
+async function addPullRequest(github, nodeId) {
   const item = await addProjectItem(github, nodeId);
   await setStatus(github, item.id, PR_OPEN_OPTION_ID);
-  const overwritten = [];
-  for (let check = 0; check < checks; check++) {
-    await sleep(delayMs);
-    const result = await github.graphql(ITEM_STATUS_QUERY, { itemId: item.id });
-    const optionId = result?.node?.fieldValueByName?.optionId ?? null;
-    if (optionId !== PR_OPEN_OPTION_ID) {
-      overwritten.push(optionId);
-      await setStatus(github, item.id, PR_OPEN_OPTION_ID);
-    }
-  }
-  return overwritten;
 }
 
 // Puts an opened issue in the project with Status Backlog. An issue that
