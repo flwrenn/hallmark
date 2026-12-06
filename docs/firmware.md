@@ -26,6 +26,7 @@
 | Packet | All | Inter-half packet: 15 bytes (sync, half id, 6x16-bit positions, CRC-8/SMBUS). Pack, unpack, and a byte-stream parser that resyncs after garbage or a lost sync byte. The Transport module moves the bytes. | `packet.c` |
 | Calibration | Each half | Per-key rest baseline: averaged at boot, then tracked while the key is at rest and held while it is pressed. Turns a reading into depth above rest in ADC counts, so every key shares one set of rapid trigger thresholds. | `calibration.c` |
 | HE Scan | Each half | One half's 18-key scan as data: the order of the MUX addresses, the key on each MUX channel, and each key's keymap position. Turns one scan's samples into a reading per key, flips a sensor whose output falls on a press, and passes each reading through Calibration to get depth. It also plans the averaging. The SAADC oversamples correctly only with one channel enabled, so the three MUX outputs are read either as three oversampled bursts per address or as one three-channel conversion repeated and averaged here. One config field picks, and the driver runs either plan the same way. | `he_scan.c` |
+| Boot Report | Central | Packs the usages the Keymap holds into the 8-byte HID boot keyboard report: modifiers, then up to six keys, lowest usage first. With more than six keys held, every key slot reads rollover and the modifiers are still reported. | `boot_report.c` |
 
 ### Implemented (Zephyr drivers, not host-tested)
 
