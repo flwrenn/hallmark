@@ -10,6 +10,7 @@
 const PROJECT_ID = 'PVT_kwHOBh2HNc4BPjfG';
 const STATUS_FIELD_ID = 'PVTSSF_lAHOBh2HNc4BPjfGzg97gkw';
 const PR_OPEN_OPTION_ID = 'df73e18b';
+const BACKLOG_OPTION_ID = 'f75ad846';
 const END_DATE_FIELD_ID = 'PVTF_lAHOBh2HNc4BPjfGzg97glk';
 
 const CLOSING_KEYWORD = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi;
@@ -140,13 +141,25 @@ async function addPullRequest(github, nodeId, { checks = 3, delayMs = 3000 } = {
   return overwritten;
 }
 
+// Puts an opened issue in the project with Status Backlog. An issue that
+// already has a Status keeps it, so a run that starts after someone moved the
+// issue does not send it back to Backlog.
+async function addIssue(github, nodeId) {
+  const item = await addProjectItem(github, nodeId);
+  if (item.status === null) {
+    await setStatus(github, item.id, BACKLOG_OPTION_ID);
+  }
+}
+
 module.exports = {
   PROJECT_ID,
   STATUS_FIELD_ID,
   PR_OPEN_OPTION_ID,
+  BACKLOG_OPTION_ID,
   END_DATE_FIELD_ID,
   referencedIssues,
   findProjectItem,
   setFieldValue,
   addPullRequest,
+  addIssue,
 };
