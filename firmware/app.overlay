@@ -1,0 +1,20 @@
+/*
+ * Stage 5 pin assignment from prototyping/README.md, the same on both
+ * halves: the three CD74HC4051 outputs on AIN0 (P0.02, D19), AIN5 (P0.29,
+ * D20), and AIN7 (P0.31, D21), in MUX order, and their shared address lines
+ * S0, S1, S2 on P0.17, P0.20, P0.22 (D2, D3, D4), in that order. Each MUX's
+ * E pin ties to GND.
+ *
+ * The HE Scan driver drives the SAADC registers itself, so the Zephyr ADC
+ * driver stays off and no channel is configured here. mux-ains holds AIN
+ * numbers, not pin numbers.
+ */
+
+/ {
+	zephyr,user {
+		mux-gpios = <&gpio0 17 GPIO_ACTIVE_HIGH>,
+			    <&gpio0 20 GPIO_ACTIVE_HIGH>,
+			    <&gpio0 22 GPIO_ACTIVE_HIGH>;
+		mux-ains = <0 5 7>;
+	};
+};
