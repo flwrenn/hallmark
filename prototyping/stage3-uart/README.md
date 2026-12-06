@@ -62,13 +62,17 @@ The two boards share no clock, so the central cannot time a packet from the peri
 
 The parts known on paper (inferred, not measured): a packet takes 150 us on the wire (15 bytes of 10 bits at 1 Mbaud). Each receive buffer holds one packet, so on an aligned stream the driver reports a packet as its last byte lands. After a lost byte it waits for the 100 us idle timeout, which the driver checks with the 32768 Hz system timer and so fires about 120 us after the last byte. The scan time comes from Stage 2.
 
+### Not checked: the peripheral off with the cable in
+
+An unpowered peripheral may hold the central's RX low instead of letting it idle high. The UART reports that as a break, and the transport restarts reception with no delay. Whether the UART then reports a break again on a line that stays low is not known, and nothing here has run on a board. To check, power only the central with the cable in and send `info` twice, a second apart. `rx_errors` rising by thousands means the restarts loop in the UART interrupt, and the transport needs a delay between restarts before the firmware uses it. If `rx_restart_failed` is not 0, the driver refused a restart instead, and reception is off.
+
 ## Serial protocol
 
 Commands are lines ending in CR, LF, or CR LF. Replies are lines whose first comma-separated field is a tag. Errors reply `ERR,<reason>`.
 
 | Command | Role | Reply |
 |---|---|---|
-| `info` | both | `INFO,app=stage3-uart,role=,baud=,transport_err=`. The peripheral adds `ticks=,skipped=,last_send_err=,tx_busy=`. The central adds `frames=,rejected=,rx_errors=,last_age_ms=` and, once a packet has arrived, `half=,pos=` with the six positions it decoded last |
+| `info` | both | `INFO,app=stage3-uart,role=,baud=,transport_err=`. The peripheral adds `ticks=,skipped=,last_send_err=,tx_busy=`. The central adds `frames=,rejected=,rx_errors=,rx_restart_failed=,last_age_ms=` and, once a packet has arrived, `half=,pos=` with the six positions it decoded last |
 | `b` | both | `BOOTLOADER`, then a reboot into the UF2 bootloader |
 | `run <packets>` | central | `RUN,packets=,received=,mismatched=,out_of_order=,rejected=,rx_errors=,first_tick=,last_tick=,close_tick=,src_skipped=,max_gap_us=,timed_out=` |
 

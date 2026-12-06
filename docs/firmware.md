@@ -30,7 +30,7 @@
 
 | Module | Runs On | Purpose | Source |
 |--------|---------|---------|--------|
-| Transport | All | Phase 1 UART link between halves. Owns one UART through the async API: sends a packed frame by DMA, and receives by DMA into rotating one-packet buffers whose bytes go to the Packet parser, which calls back with each valid packet from the UART interrupt. Restarts reception after a line error and counts frames, rejected candidates, line errors, and refused sends. Built into the firmware but not wired into `main.c` yet; the Stage 3 instrument (`prototyping/stage3-uart/`) is its first user. Planned: BLE (Phase 2). | `transport.c` |
+| Transport | All | Phase 1 UART link between halves. Owns one UART through the async API: sends a packed frame by DMA, and receives by DMA into rotating one-packet buffers whose bytes go to the Packet parser, which calls back with each valid packet from the UART interrupt. Restarts reception after a line error and counts frames, rejected candidates, line errors, restarts the driver refused, and refused sends. Built into the firmware but not wired into `main.c` yet; the Stage 3 instrument (`prototyping/stage3-uart/`) is its first user. Planned: BLE (Phase 2). | `transport.c` |
 
 ### Planned
 
