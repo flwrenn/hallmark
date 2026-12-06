@@ -84,10 +84,24 @@
  * the first.  Nothing else ends armed modifiers, and they do not time
  * out.
  *
+ * Caps Word.  A KEYMAP_MACRO_CAPS_WORD macro, CW_TOGG, turns Caps Word
+ * on, or off again.  While it is on, each key pressed is one of three:
+ *
+ *   a letter or -                         sent with Shift, as a KM_S
+ *                                         key sends its Shift
+ *   a digit without Shift, Backspace,     sent as it is
+ *   or Delete
+ *   any other key, and any key pressed    turns Caps Word off, then
+ *   with Ctrl, Alt, or GUI held           sent as it is
+ *
+ * A key is a press that holds a keyboard usage, so modifier, layer,
+ * and consumer keys leave Caps Word as it is.  _ is - with Shift, and
+ * carries the word on.  Caps Word does not time out.
+ *
  * Handled: basic and modifier keycodes, KM_S, KM_MO, KM_TG, KM_TH,
- * KM_HRM, KM_OS, KC_TRNS, the SOCD pairs, and the KEYMAP_MACRO_KEY,
- * KEYMAP_MACRO_CONSUMER, and KEYMAP_MACRO_ONE_SHOT macros.  Every other
- * action kind and macro kind holds nothing yet.
+ * KM_HRM, KM_OS, KM_MACRO, KC_TRNS, and the SOCD pairs.  KM_UC holds
+ * nothing: typing a codepoint depends on the input method of the
+ * host, which is not decided.
  */
 
 #ifndef KEYMAP_H
@@ -159,9 +173,9 @@ struct keymap_reports {
  *             keymap_held.mods.  A modifier keycode sets its bit here.
  * @weak_mods  Modifier bits held only until the next press of any
  *             position, same layout.  A KM_S key sets its Shift here,
- *             a key macro its modifiers, and a key the armed one-shot
- *             modifiers it takes.  At most one position has any: the
- *             latest one pressed.
+ *             a key macro its modifiers, a key the armed one-shot
+ *             modifiers it takes, and Caps Word the Shift of a letter.
+ *             At most one position has any: the latest one pressed.
  * @layers     Bit per layer this position keeps active.
  * @consumer   Consumer usage, 0 for none.  Held only until the next
  *             press of a consumer key, so at most one position has one.
@@ -205,6 +219,7 @@ struct keymap_event {
  * @socd     One per keymap_socd_pairs entry: which of its keys are down
  *           from a press that resolved from KEYMAP_SOCD_LAYER.
  * @one_shot Armed one-shot modifier bits, held until the next key.
+ * @caps_word  true while Caps Word is on.
  */
 struct keymap_state {
     const uint16_t (*layers)[KEYMAP_KEYS];
@@ -214,6 +229,7 @@ struct keymap_state {
     uint16_t toggled;
     struct socd_pair socd[KEYMAP_SOCD_PAIRS];
     uint8_t one_shot;
+    bool caps_word;
 };
 
 /* ---------------------------------------------------------------------
@@ -288,9 +304,9 @@ struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos
  * host last saw them: the last report any call returned.  The
  * modifiers are those of every modifier key and one-shot key down,
  * plus the armed one-shot modifiers, plus those of a KM_S key or a key
- * macro, and the one-shot modifiers a key took, while that key is the
- * latest press and still down.  Events still waiting are not in it,
- * and neither is a key that lost its SOCD pair.
+ * macro, the one-shot modifiers a key took, and the Shift Caps Word
+ * gave a key, while that key is the latest press and still down.  Events still waiting are not in
+ * it, and neither is a key that lost its SOCD pair.
  */
 struct keymap_held keymap_get_held(const struct keymap_state *km);
 
