@@ -9,8 +9,8 @@
  * defined in firmware/src/keymap_config.c and checked by
  * tests/keymap_config.  The Keymap module (keymap.h) resolves keys
  * through the layer arrays, decides tap-hold keys with
- * keymap_hrm_table, and cleans keymap_socd_pairs; the other tables
- * wait for its later slices.
+ * keymap_hrm_table, cleans keymap_socd_pairs, and looks macros up in
+ * keymap_macros; the other tables wait for its later slices.
  */
 
 #ifndef KEYMAP_CONFIG_H
@@ -259,8 +259,27 @@ enum keymap_pos {
 #define KC_TILD KM_S(KC_GRV)  /* ~ */
 #define KC_QUES KM_S(KC_SLSH) /* ? */
 
+/*
+ * Consumer usages (USB HID usage page 0x0C).  A keyboard report cannot
+ * carry them, so the Keymap module reports them apart from the keys
+ * (keymap_held.consumer in keymap.h).
+ */
+#define CC_BRUP 0x006F /* Display Brightness Increment */
+#define CC_BRDN 0x0070 /* Display Brightness Decrement */
+#define CC_NEXT 0x00B5 /* Scan Next Track */
+#define CC_PREV 0x00B6 /* Scan Previous Track */
+#define CC_PLAY 0x00CD /* Play/Pause */
+#define CC_MUTE 0x00E2 /* Mute */
+#define CC_VOLU 0x00E9 /* Volume Increment */
+#define CC_VOLD 0x00EA /* Volume Decrement */
+#define CC_BACK 0x0224 /* AC Back */
+#define CC_FWD  0x0225 /* AC Forward */
+
 /* Unicode aliases */
 #define KC_EUR KM_UC(0x20AC) /* Euro sign */
+
+/* The id of a KM_MACRO action: its index into keymap_macros. */
+#define KM_MACRO_ID(kc) ((kc) & ~KM_KIND_MACRO)
 
 /* Macro aliases */
 #define MC_PTAB KM_MACRO(0)  /* Ctrl+Shift+Tab (previous tab) */
@@ -327,6 +346,7 @@ enum keymap_pos {
 #define KEYMAP_COMBOS         22
 #define KEYMAP_COMBO_MAX_KEYS 4
 #define KEYMAP_SOCD_PAIRS     2
+#define KEYMAP_MACROS         14
 
 /*
  * Home row mod thresholds for one position.  Field names mirror
@@ -347,6 +367,28 @@ struct keymap_hrm {
  */
 #define KEYMAP_TAP_HOLD_DEPTH_ADC 294
 #define KEYMAP_TAP_HOLD_TIME_MS   200
+
+/*
+ * What a KM_MACRO key does.
+ */
+enum keymap_macro_kind {
+    KEYMAP_MACRO_KEY,       /* Holds a keyboard usage with modifiers */
+    KEYMAP_MACRO_CONSUMER,  /* Holds a consumer usage */
+    KEYMAP_MACRO_ONE_SHOT,  /* One-shot modifiers */
+    KEYMAP_MACRO_CAPS_WORD, /* Toggles Caps Word */
+};
+
+/*
+ * One KM_MACRO id.  mods holds KM_MOD_BIT bits: the modifiers sent
+ * with the key of a KEYMAP_MACRO_KEY, or the modifiers of a
+ * KEYMAP_MACRO_ONE_SHOT.  usage is a keyboard usage for a
+ * KEYMAP_MACRO_KEY and a consumer usage for a KEYMAP_MACRO_CONSUMER.
+ */
+struct keymap_macro {
+    enum keymap_macro_kind kind;
+    uint8_t mods;
+    uint16_t usage;
+};
 
 /*
  * Chord of up to KEYMAP_COMBO_MAX_KEYS positions, POS_NONE terminated.
@@ -376,5 +418,6 @@ extern const enum keymap_pos keymap_left_hand[];
 extern const enum keymap_pos keymap_right_hand[];
 extern const struct keymap_combo keymap_combos[];
 extern const struct keymap_socd_pair keymap_socd_pairs[];
+extern const struct keymap_macro keymap_macros[];
 
 #endif /* KEYMAP_CONFIG_H */

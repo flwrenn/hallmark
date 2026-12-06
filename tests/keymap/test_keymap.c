@@ -31,6 +31,18 @@
 
 #define NO_KEY 0x00
 
+/* Consumer usages (HID Usage Tables, consumer page 0x0C). */
+#define HID_CONSUMER_BRIGHTNESS_UP   0x006F
+#define HID_CONSUMER_BRIGHTNESS_DOWN 0x0070
+#define HID_CONSUMER_NEXT_TRACK      0x00B5
+#define HID_CONSUMER_PREVIOUS_TRACK  0x00B6
+#define HID_CONSUMER_PLAY_PAUSE      0x00CD
+#define HID_CONSUMER_MUTE            0x00E2
+#define HID_CONSUMER_VOLUME_UP       0x00E9
+#define HID_CONSUMER_VOLUME_DOWN     0x00EA
+#define HID_CONSUMER_AC_BACK         0x0224
+#define HID_CONSUMER_AC_FORWARD      0x0225
+
 /* The highest non-modifier usage, on the last bit of the last bitmap byte. */
 #define LAST_KEY (KC_LCTL - 1)
 
@@ -47,7 +59,9 @@
  *         L06-L09 LCtl LSft LAlt LGui   R06-R09 RCtl RSft RAlt RGui
  *         L11 e   L12 f   L13 g   L14 S(2)   L15 LAST_KEY
  *         R01 TH(g, NUM)  R03 HRM(e, LAlt), both unlisted in
- *         keymap_hrm_table.  R02 R04 R05 the kinds later slices own
+ *         keymap_hrm_table.  R02 R05 R10 the kinds later slices own
+ *         R04 previous tab  R14 next tab
+ *         R12 volume up  R13 mute  R15 volume up again
  *         LT1 TG(NAV)  LT2 MO(SYM)  LT3 MO(SYM)
  *         RT1 Ent      RT2 Ent      RT3 MO(NAV)
  *         R11 TG(GAME)
@@ -63,17 +77,20 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                         [POS_L03] = KC_B,           [POS_L04] = KC_C,
                         [POS_L05] = KC_D,           [POS_R01] = KM_TH(KC_G, L_NUM),
                         [POS_R02] = KM_OS(KC_LSFT), [POS_R03] = KM_HRM(KC_E, KC_LALT),
-                        [POS_R04] = KM_MACRO(0),    [POS_R05] = KM_UC(0x20AC),
-                        [POS_L06] = KC_LCTL,        [POS_L07] = KC_LSFT,
-                        [POS_L08] = KC_LALT,        [POS_L09] = KC_LGUI,
-                        [POS_R06] = KC_RCTL,        [POS_R07] = KC_RSFT,
-                        [POS_R08] = KC_RALT,        [POS_R09] = KC_RGUI,
-                        [POS_L11] = KC_E,           [POS_L12] = KC_F,
-                        [POS_L13] = KC_G,           [POS_L14] = KM_S(KC_2),
-                        [POS_L15] = LAST_KEY,       [POS_LT1] = KM_TG(L_NAV),
-                        [POS_LT2] = KM_MO(L_SYM),   [POS_LT3] = KM_MO(L_SYM),
-                        [POS_RT1] = KC_ENT,         [POS_RT2] = KC_ENT,
-                        [POS_RT3] = KM_MO(L_NAV),   [POS_R11] = KM_TG(L_GAME),
+                        [POS_R04] = MC_PTAB,        [POS_R05] = KM_UC(0x20AC),
+                        [POS_R10] = CW_TOGG,        [POS_R12] = MC_VOLU,
+                        [POS_R13] = MC_MUTE,        [POS_R14] = MC_NTAB,
+                        [POS_R15] = MC_VOLU,        [POS_L06] = KC_LCTL,
+                        [POS_L07] = KC_LSFT,        [POS_L08] = KC_LALT,
+                        [POS_L09] = KC_LGUI,        [POS_R06] = KC_RCTL,
+                        [POS_R07] = KC_RSFT,        [POS_R08] = KC_RALT,
+                        [POS_R09] = KC_RGUI,        [POS_L11] = KC_E,
+                        [POS_L12] = KC_F,           [POS_L13] = KC_G,
+                        [POS_L14] = KM_S(KC_2),     [POS_L15] = LAST_KEY,
+                        [POS_LT1] = KM_TG(L_NAV),   [POS_LT2] = KM_MO(L_SYM),
+                        [POS_LT3] = KM_MO(L_SYM),   [POS_RT1] = KC_ENT,
+                        [POS_RT2] = KC_ENT,         [POS_RT3] = KM_MO(L_NAV),
+                        [POS_R11] = KM_TG(L_GAME),
                 },
         [L_SYM] =
                 {
@@ -111,10 +128,11 @@ static uint16_t depth[KEYMAP_KEYS];
 static struct keymap_held sent[64];
 static size_t sent_count;
 
-/* One report as a test writes it: modifier bits and keys, NO_KEY terminated. */
+/* One report as a test writes it: modifier bits, keys, NO_KEY terminated, and a consumer usage. */
 struct report_spec {
     uint8_t mods;
     uint8_t keys[5];
+    uint16_t consumer;
 };
 
 void setUp(void)
@@ -133,8 +151,9 @@ void tearDown(void)
 /* Helpers                                                               */
 /* --------------------------------------------------------------------- */
 
-/* Asserts actual holds exactly these modifier bits and these keys, NO_KEY terminated. */
-static void assert_report_keys(struct keymap_held actual, uint8_t mods, const uint8_t *keys)
+/* Asserts actual holds exactly these modifier bits, keys, NO_KEY terminated, and consumer usage. */
+static void assert_report_is(struct keymap_held actual, uint8_t mods, const uint8_t *keys,
+                             uint16_t consumer)
 {
     struct keymap_held expected = {0};
 
@@ -144,6 +163,13 @@ static void assert_report_keys(struct keymap_held actual, uint8_t mods, const ui
     }
     TEST_ASSERT_EQUAL_HEX8(expected.mods, actual.mods);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected.keys, actual.keys, KEYMAP_USAGE_BYTES);
+    TEST_ASSERT_EQUAL_HEX16(consumer, actual.consumer);
+}
+
+/* Asserts actual holds exactly these modifier bits and keys, and no consumer usage. */
+static void assert_report_keys(struct keymap_held actual, uint8_t mods, const uint8_t *keys)
+{
+    assert_report_is(actual, mods, keys, 0);
 }
 
 /* Asserts actual holds exactly these modifier bits and at most one key. */
@@ -233,7 +259,7 @@ static void assert_received(const struct report_spec *expected, size_t count)
 {
     TEST_ASSERT_EQUAL_size_t(count, sent_count);
     for (size_t i = 0; i < count; i++) {
-        assert_report_keys(sent[i], expected[i].mods, expected[i].keys);
+        assert_report_is(sent[i], expected[i].mods, expected[i].keys, expected[i].consumer);
     }
 }
 
@@ -483,7 +509,7 @@ void test_seven_keys_are_held_together(void)
 
 void test_kinds_owned_by_later_slices_hold_nothing(void)
 {
-    static const enum keymap_pos later[] = {POS_R02, POS_R04, POS_R05};
+    static const enum keymap_pos later[] = {POS_R02, POS_R05, POS_R10};
 
     for (size_t i = 0; i < sizeof(later) / sizeof(later[0]); i++) {
         keymap_press(&km, later[i], LIGHT, now_ms);
@@ -740,6 +766,135 @@ void test_socd_keys_waiting_on_a_tap_hold_key_are_cleaned_in_order(void)
 
     key_up(POS_R01);
     assert_received(expected, LEN(expected));
+}
+
+/* --------------------------------------------------------------------- */
+/* Tests: macros and consumer keys                                       */
+/* --------------------------------------------------------------------- */
+
+void test_key_macro_holds_its_modifiers_with_its_key(void)
+{
+    assert_press_holds(POS_R04, HID_MOD_LCTL | HID_MOD_LSFT, KC_TAB);
+    assert_press_holds(POS_R14, HID_MOD_LCTL, KC_TAB);
+}
+
+/* Rolling from next tab into a must not send Ctrl+a. */
+void test_key_macro_modifiers_end_at_the_next_press(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LCTL, {KC_TAB}}, {0, {KC_TAB, KC_A}}, {0, {KC_A}}, {0, {NO_KEY}}};
+
+    key_down(POS_R14, LIGHT);
+    key_down(POS_L01, LIGHT);
+    key_up(POS_R14);
+    key_up(POS_L01);
+    assert_received(expected, LEN(expected));
+}
+
+void test_consumer_key_holds_its_usage_and_no_keyboard_key(void)
+{
+    static const struct report_spec expected[] = {{0, {NO_KEY}, HID_CONSUMER_VOLUME_UP},
+                                                  {0, {NO_KEY}, 0}};
+
+    key_down(POS_R12, LIGHT);
+    key_up(POS_R12);
+    assert_received(expected, LEN(expected));
+}
+
+void test_consumer_key_is_held_together_with_keyboard_keys(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {NO_KEY}, 0},
+            {HID_MOD_LSFT, {NO_KEY}, HID_CONSUMER_VOLUME_UP},
+            {HID_MOD_LSFT, {KC_A}, HID_CONSUMER_VOLUME_UP},
+            {HID_MOD_LSFT, {KC_A}, 0},
+    };
+
+    key_down(POS_L07, LIGHT);
+    key_down(POS_R12, LIGHT);
+    key_down(POS_L01, LIGHT);
+    key_up(POS_R12);
+    assert_received(expected, LEN(expected));
+}
+
+/* The report carries one consumer usage.  Volume up does not come back when mute goes up. */
+void test_later_consumer_key_takes_over_for_good(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {NO_KEY}, HID_CONSUMER_VOLUME_UP},
+            {0, {NO_KEY}, HID_CONSUMER_MUTE},
+            {0, {NO_KEY}, 0},
+            {0, {NO_KEY}, 0},
+    };
+
+    key_down(POS_R12, LIGHT);
+    key_down(POS_R13, LIGHT);
+    key_up(POS_R13);
+    key_up(POS_R12);
+    assert_received(expected, LEN(expected));
+}
+
+void test_second_key_of_a_held_consumer_usage_releases_it_then_presses_it(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {NO_KEY}, HID_CONSUMER_VOLUME_UP},
+            {0, {NO_KEY}, 0},
+            {0, {NO_KEY}, HID_CONSUMER_VOLUME_UP},
+    };
+
+    key_down(POS_R12, LIGHT);
+    key_down(POS_R15, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_consumer_key_waiting_on_a_tap_hold_key_reaches_the_host_in_order(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_E}, 0},
+            {0, {KC_E}, HID_CONSUMER_VOLUME_UP},
+            {0, {KC_E}, 0},
+            {0, {NO_KEY}, 0},
+    };
+
+    key_down(POS_R03, LIGHT);
+    key_down(POS_R12, LIGHT);
+    key_up(POS_R12);
+    assert_nothing_received();
+
+    key_up(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
+/* The Navigation layer of the real layout: every macro key, under the NAV thumb. */
+void test_real_layout_macro_keys_send_what_their_names_say(void)
+{
+    static const struct {
+        enum keymap_pos pos;
+        struct report_spec sends;
+    } cases[] = {
+            {POS_L02, {HID_MOD_LCTL | HID_MOD_LSFT, {KC_TAB}, 0}},
+            {POS_L03, {HID_MOD_LCTL, {KC_TAB}, 0}},
+            {POS_L04, {0, {NO_KEY}, HID_CONSUMER_VOLUME_DOWN}},
+            {POS_L05, {0, {NO_KEY}, HID_CONSUMER_VOLUME_UP}},
+            {POS_R01, {0, {NO_KEY}, HID_CONSUMER_AC_BACK}},
+            {POS_R02, {0, {NO_KEY}, HID_CONSUMER_AC_FORWARD}},
+            {POS_L10, {0, {NO_KEY}, HID_CONSUMER_MUTE}},
+            {POS_L11, {0, {NO_KEY}, HID_CONSUMER_BRIGHTNESS_DOWN}},
+            {POS_L12, {0, {NO_KEY}, HID_CONSUMER_BRIGHTNESS_UP}},
+            {POS_L13, {0, {NO_KEY}, HID_CONSUMER_PREVIOUS_TRACK}},
+            {POS_L14, {0, {NO_KEY}, HID_CONSUMER_NEXT_TRACK}},
+            {POS_L15, {0, {NO_KEY}, HID_CONSUMER_PLAY_PAUSE}},
+    };
+
+    keymap_init(&km, keymap_layers);
+    keymap_press(&km, POS_LT2, LIGHT, now_ms);
+    for (size_t i = 0; i < LEN(cases); i++) {
+        keymap_press(&km, cases[i].pos, LIGHT, now_ms);
+        assert_report_is(keymap_get_held(&km), cases[i].sends.mods, cases[i].sends.keys,
+                         cases[i].sends.consumer);
+        keymap_release(&km, cases[i].pos);
+        assert_nothing_held();
+    }
 }
 
 /* --------------------------------------------------------------------- */
@@ -1196,6 +1351,15 @@ int main(void)
     RUN_TEST(test_socd_leaves_other_layers_alone);
     RUN_TEST(test_socd_ignores_a_key_pressed_from_another_layer);
     RUN_TEST(test_socd_keys_waiting_on_a_tap_hold_key_are_cleaned_in_order);
+
+    RUN_TEST(test_key_macro_holds_its_modifiers_with_its_key);
+    RUN_TEST(test_key_macro_modifiers_end_at_the_next_press);
+    RUN_TEST(test_consumer_key_holds_its_usage_and_no_keyboard_key);
+    RUN_TEST(test_consumer_key_is_held_together_with_keyboard_keys);
+    RUN_TEST(test_later_consumer_key_takes_over_for_good);
+    RUN_TEST(test_second_key_of_a_held_consumer_usage_releases_it_then_presses_it);
+    RUN_TEST(test_consumer_key_waiting_on_a_tap_hold_key_reaches_the_host_in_order);
+    RUN_TEST(test_real_layout_macro_keys_send_what_their_names_say);
 
     RUN_TEST(test_home_row_mod_released_before_its_thresholds_taps_its_key);
     RUN_TEST(test_home_row_mod_pushed_to_its_depth_holds_its_modifier_at_once);

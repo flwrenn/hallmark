@@ -98,12 +98,36 @@ static struct keymap_hold usage_hold(uint8_t usage, uint8_t weak_mods)
 }
 
 /*
+ * What a KM_MACRO id holds.  A key macro's modifiers last only until
+ * the next press, like the Shift of a KM_S key.  An id past the table
+ * holds nothing, and neither do the macro kinds later slices own.
+ */
+static struct keymap_hold macro_hold(unsigned int id)
+{
+    struct keymap_hold hold = {0};
+
+    if (id >= KEYMAP_MACROS) {
+        return hold;
+    }
+    switch (keymap_macros[id].kind) {
+    case KEYMAP_MACRO_KEY:
+        return usage_hold((uint8_t)keymap_macros[id].usage, keymap_macros[id].mods);
+    case KEYMAP_MACRO_CONSUMER:
+        hold.consumer = keymap_macros[id].usage;
+        break;
+    default:
+        break;
+    }
+    return hold;
+}
+
+/*
  * What an action holds from the moment its press applies.  The one
  * place action kinds are told apart.  KM_TG holds nothing: it flips its
  * layer here instead.  KM_TH and KM_HRM hold their tap key, or once
  * decision is HRM_HOLD, the layer in bits 8-11 or the modifier in bits
- * 8-10.  The kinds later slices own (KM_OS, KM_MACRO, KM_UC) hold
- * nothing until those slices handle them.
+ * 8-10.  The kinds later slices own (KM_OS, KM_UC) hold nothing until
+ * those slices handle them.
  */
 static struct keymap_hold press_action(struct keymap_state *km, uint16_t action,
                                        enum hrm_action decision)
@@ -133,6 +157,8 @@ static struct keymap_hold press_action(struct keymap_state *km, uint16_t action,
         }
         hold.mods = KM_MOD_BIT(KC_LCTL + ((action >> 8) & 0x07));
         break;
+    case KM_KIND_MACRO:
+        return macro_hold(KM_MACRO_ID(action));
     default:
         break;
     }
@@ -182,30 +208,47 @@ static void clear_weak_mods(struct keymap_state *km)
     }
 }
 
+/* Ends the consumer usage of every key still down, so a consumer key takes over. */
+static void clear_consumer(struct keymap_state *km)
+{
+    for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
+        km->holds[pos].consumer = 0;
+    }
+}
+
 /*
- * A press reaches the host.  A usage held before the press goes up in a
- * first report, so the host sees the press as a new key-down.  Usage 0
- * is never held.  A press that resolves from KEYMAP_SOCD_LAYER joins
- * its SOCD pair.
+ * A press reaches the host.  A keyboard or consumer usage held before
+ * the press goes up in a first report, so the host sees the press as a
+ * new key-down.  Usage 0 is never held.  A press that resolves from
+ * KEYMAP_SOCD_LAYER joins its SOCD pair.
  */
 static void apply_press(struct keymap_state *km, enum keymap_pos pos, enum hrm_action decision,
                         struct keymap_reports *out)
 {
     struct keymap_held before = keymap_get_held(km);
     enum keymap_layer layer = resolve_layer(km, pos);
+    struct keymap_hold hold;
     struct keymap_held after;
-    uint8_t usage;
+    struct keymap_held up;
 
     clear_weak_mods(km);
-    km->holds[pos] = press_action(km, km->layers[layer][pos], decision);
+    hold = press_action(km, km->layers[layer][pos], decision);
+    if (hold.consumer != 0) {
+        clear_consumer(km);
+    }
+    km->holds[pos] = hold;
     if (layer == KEYMAP_SOCD_LAYER) {
         socd_edge(km, pos, true);
     }
-    usage = km->holds[pos].usage;
     after = keymap_get_held(km);
-    if (before.keys[usage / 8] & usage_bit(usage)) {
-        out->report[out->count] = after;
-        out->report[out->count++].keys[usage / 8] &= (uint8_t)~usage_bit(usage);
+    up = after;
+    up.keys[hold.usage / 8] &= (uint8_t)~usage_bit(hold.usage);
+    if (hold.consumer != 0) {
+        up.consumer = 0;
+    }
+    if ((before.keys[hold.usage / 8] & usage_bit(hold.usage)) ||
+        (hold.consumer != 0 && before.consumer == hold.consumer)) {
+        out->report[out->count++] = up;
     }
     out->report[out->count++] = after;
 }
@@ -346,6 +389,9 @@ struct keymap_held keymap_get_held(const struct keymap_state *km)
         held.mods |= hold.weak_mods;
         if (hold.usage != 0) {
             held.keys[hold.usage / 8] |= usage_bit(hold.usage);
+        }
+        if (hold.consumer != 0) {
+            held.consumer = hold.consumer;
         }
     }
     return held;
