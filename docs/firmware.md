@@ -50,6 +50,12 @@ No board has run HE Scan. Host tests cover `he_scan.c`. The driver is compiled a
 - **Calibration settings.** They are the fixture values from `tests/calibration/`, not tuned ones.
 - **Interrupts.** The driver turns interrupts off for one address step at a time. What that costs the UART link and USB is not measured, and neither is BLE with scanning active.
 
+### Stand-ins
+
+| Module | Runs On | Purpose | Source |
+|--------|---------|---------|--------|
+| Fake Scan | Central | Stands in for HE Scan until `main.c` wires it. Makes up the raw readings of a scan, so `main.c` runs the whole chain before a sensor is wired: every 5 seconds it taps the positions that spell `hallmark ` on the base layer. Pure C, host-tested through the Pipeline and Boot Report, and kept out of the algorithm library. | `fake_scan.c` |
+
 ### Planned
 
 | Module | Runs On | Purpose |

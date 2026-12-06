@@ -18,4 +18,5 @@ target_sources(app PRIVATE
   src/he_scan_hw.c
   src/boot_report.c
   src/pipeline.c
+  src/fake_scan.c
 )
