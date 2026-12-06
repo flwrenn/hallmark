@@ -14,4 +14,5 @@ target_sources(app PRIVATE
   src/packet.c
   src/calibration.c
   src/transport.c
+  src/he_scan.c
 )
