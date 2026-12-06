@@ -16,4 +16,5 @@ target_sources(app PRIVATE
   src/transport.c
   src/he_scan.c
   src/he_scan_hw.c
+  src/boot_report.c
 )
