@@ -40,20 +40,38 @@ void test_a_frame_from_the_other_half_is_not_intact(void)
     TEST_ASSERT_FALSE(stage3_frame_intact(&frame));
 }
 
-void test_a_flipped_bit_in_the_tick_or_a_check_word_is_not_intact(void)
+void test_a_flipped_bit_in_any_position_is_not_intact(void)
 {
-    static const int words[] = {0, 1, 3, 4, 5};
-
-    for (size_t w = 0; w < sizeof(words) / sizeof(words[0]); w++) {
+    for (int k = 0; k < PKT_KEY_COUNT; k++) {
         for (int bit = 0; bit < 16; bit++) {
             struct pkt_frame frame;
 
             stage3_frame_make(TICK, SKIPPED, &frame);
-            frame.pos[words[w]] ^= (uint16_t)(1u << bit);
+            frame.pos[k] ^= (uint16_t)(1u << bit);
 
-            TEST_ASSERT_FALSE_MESSAGE(stage3_frame_intact(&frame), "pos word left unchecked");
+            TEST_ASSERT_FALSE_MESSAGE(stage3_frame_intact(&frame), "position left unchecked");
         }
     }
+}
+
+/*
+ * XOR-ing bytes 6 and 7 with 0x01 and 0x07 adds a multiple of the CRC-8
+ * polynomial, so the CRC does not change.
+ */
+void test_a_skip_count_changed_under_a_passing_crc_is_not_intact(void)
+{
+    struct pkt_frame sent;
+    struct pkt_frame received;
+    uint8_t wire[PKT_SIZE];
+
+    stage3_frame_make(TICK, 0, &sent);
+    pkt_pack(&sent, wire);
+    wire[6] ^= 0x01;
+    wire[7] ^= 0x07;
+
+    TEST_ASSERT_EQUAL_INT(PKT_OK, pkt_unpack(wire, &received));
+    TEST_ASSERT_EQUAL_UINT16(1793, stage3_frame_skipped(&received));
+    TEST_ASSERT_FALSE(stage3_frame_intact(&received));
 }
 
 int main(void)
@@ -61,6 +79,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_a_made_frame_is_intact_and_reads_back);
     RUN_TEST(test_a_frame_from_the_other_half_is_not_intact);
-    RUN_TEST(test_a_flipped_bit_in_the_tick_or_a_check_word_is_not_intact);
+    RUN_TEST(test_a_flipped_bit_in_any_position_is_not_intact);
+    RUN_TEST(test_a_skip_count_changed_under_a_passing_crc_is_not_intact);
     return UNITY_END();
 }
