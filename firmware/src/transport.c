@@ -98,7 +98,9 @@ static void on_uart_event(const struct device *dev, struct uart_event *evt, void
         stats.rx_errors++;
         break;
     case UART_RX_DISABLED:
-        rx_start();
+        if (rx_start() != 0) {
+            stats.rx_restart_failed++;
+        }
         break;
     }
 }

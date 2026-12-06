@@ -30,17 +30,21 @@ typedef void (*transport_frame_cb)(const struct pkt_frame *frame);
 /**
  * Link counters since transport_init().  Each wraps at 2^32.
  *
- * @frames       Valid packets handed to the callback.
- * @rejected     Complete candidates the parser rejected (CRC or half id).
- * @rx_errors    Times reception stopped on a line error (overrun, parity,
- *               framing, or break) and was restarted.
- * @tx_busy      transport_send() calls refused because a send was still
- *               on the wire.
+ * @frames             Valid packets handed to the callback.
+ * @rejected           Complete candidates the parser rejected (CRC or half
+ *                     id).
+ * @rx_errors          Times reception stopped on a line error (overrun,
+ *                     parity, framing, or break).  A restart follows each.
+ * @rx_restart_failed  Restarts the driver refused.  Nothing retries one, so
+ *                     reception is off once this is not 0.
+ * @tx_busy            transport_send() calls refused because a send was
+ *                     still on the wire.
  */
 struct transport_stats {
     uint32_t frames;
     uint32_t rejected;
     uint32_t rx_errors;
+    uint32_t rx_restart_failed;
     uint32_t tx_busy;
 };
 

@@ -177,7 +177,8 @@ void stage3_role_info(void)
         frame = latest;
         at_ms = latest_ms;
     }
-    printk(",frames=%u,rejected=%u,rx_errors=%u", stats.frames, stats.rejected, stats.rx_errors);
+    printk(",frames=%u,rejected=%u,rx_errors=%u,rx_restart_failed=%u", stats.frames, stats.rejected,
+           stats.rx_errors, stats.rx_restart_failed);
     if (at_ms < 0) {
         printk(",last_age_ms=none");
         return;
