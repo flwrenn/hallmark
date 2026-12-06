@@ -253,15 +253,15 @@ static void take_one_shot(struct keymap_state *km, struct keymap_hold *key)
 }
 
 /*
- * Caps Word meets the key pos now holds.  A letter or - gets Shift
+ * Caps Word meets the key a slot now holds.  A letter or - gets Shift
  * until the next press.  A digit without Shift, Backspace, or Delete
  * goes out as it is.  Any other key, and any key pressed with Ctrl,
  * Alt, or GUI held, turns Caps Word off.
  */
-static void caps_word_key(struct keymap_state *km, enum keymap_pos pos)
+static void caps_word_key(struct keymap_state *km, int slot)
 {
     const uint8_t shift = KM_MOD_BIT(KC_LSFT) | KM_MOD_BIT(KC_RSFT);
-    struct keymap_hold *key = &km->holds[pos];
+    struct keymap_hold *key = &km->holds[slot];
     uint8_t mods = keymap_get_held(km).mods;
     uint8_t usage = key->usage;
 
@@ -277,34 +277,30 @@ static void caps_word_key(struct keymap_state *km, enum keymap_pos pos)
 }
 
 /*
- * A press reaches the host.  A keyboard or consumer usage held before
- * the press goes up in a first report, so the host sees the press as a
- * new key-down.  Usage 0 is never held.  A press that resolves from
- * KEYMAP_SOCD_LAYER joins its SOCD pair.
+ * An action is pressed into a hold slot and reaches the host.  before
+ * is what the host saw last.  A keyboard or consumer usage it held goes
+ * up in a first report, so the host sees the press as a new key-down.
+ * Usage 0 is never held.
  */
-static void apply_press(struct keymap_state *km, enum keymap_pos pos, enum hrm_action decision,
+static void apply_press(struct keymap_state *km, int slot, uint16_t action,
+                        enum hrm_action decision, struct keymap_held before,
                         struct keymap_reports *out)
 {
-    struct keymap_held before = keymap_get_held(km);
-    enum keymap_layer layer = resolve_layer(km, pos);
     struct keymap_hold hold;
     struct keymap_held after;
     struct keymap_held up;
 
     clear_weak_mods(km);
-    hold = press_action(km, km->layers[layer][pos], decision);
+    hold = press_action(km, action, decision);
     if (hold.consumer != 0) {
         clear_consumer(km);
     }
     if (hold.usage != 0 || hold.consumer != 0) {
         take_one_shot(km, &hold);
     }
-    km->holds[pos] = hold;
+    km->holds[slot] = hold;
     if (km->caps_word && hold.usage != 0) {
-        caps_word_key(km, pos);
-    }
-    if (layer == KEYMAP_SOCD_LAYER) {
-        socd_edge(km, pos, true);
+        caps_word_key(km, slot);
     }
     after = keymap_get_held(km);
     up = after;
@@ -317,6 +313,23 @@ static void apply_press(struct keymap_state *km, enum keymap_pos pos, enum hrm_a
         out->report[out->count++] = up;
     }
     out->report[out->count++] = after;
+}
+
+/*
+ * The press of a position reaches the host with the action the active
+ * layers give it.  A press that resolves from KEYMAP_SOCD_LAYER joins
+ * its SOCD pair.
+ */
+static void apply_key_press(struct keymap_state *km, enum keymap_pos pos, enum hrm_action decision,
+                            struct keymap_reports *out)
+{
+    struct keymap_held before = keymap_get_held(km);
+    enum keymap_layer layer = resolve_layer(km, pos);
+
+    if (layer == KEYMAP_SOCD_LAYER) {
+        socd_edge(km, pos, true);
+    }
+    apply_press(km, pos, km->layers[layer][pos], decision, before, out);
 }
 
 static void apply_release(struct keymap_state *km, enum keymap_pos pos, struct keymap_reports *out)
@@ -350,7 +363,7 @@ static void drain(struct keymap_state *km, struct keymap_reports *out)
         const struct keymap_event *oldest = &km->queue[0];
 
         if (oldest->down) {
-            apply_press(km, oldest->pos, oldest->hrm.action, out);
+            apply_key_press(km, oldest->pos, oldest->hrm.action, out);
         } else {
             apply_release(km, oldest->pos, out);
         }
@@ -367,7 +380,7 @@ static void push(struct keymap_state *km, struct keymap_event event, struct keym
 {
     drain(km, out);
     if (km->queued == KEYMAP_QUEUE_LEN) {
-        apply_press(km, km->queue[0].pos, HRM_TAP, out);
+        apply_key_press(km, km->queue[0].pos, HRM_TAP, out);
         drop_oldest(km);
         drain(km, out);
     }
