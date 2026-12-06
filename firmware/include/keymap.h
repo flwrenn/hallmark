@@ -71,10 +71,23 @@
  * consumer usage: a consumer key takes over from one still down, which
  * does not come back when the later key goes up.
  *
+ * One-shot modifiers.  A KM_OS key, or a KEYMAP_MACRO_ONE_SHOT macro
+ * such as OS_HYPR, holds its modifiers while it is down, as a modifier
+ * key does.  If it goes up before any key is pressed, its modifiers are
+ * armed: they stay held, the next key takes them, and they end with
+ * that key, at its release or at the next press, whichever comes
+ * first.  A key here is a press that holds a keyboard or consumer
+ * usage.  Layer keys, modifier keys, and other one-shot keys do not
+ * use the modifiers up, so one-shot keys stack and survive the release
+ * of the layer key that reached them.  Pressing a one-shot key while
+ * its modifiers are armed disarms them instead: a second tap cancels
+ * the first.  Nothing else ends armed modifiers, and they do not time
+ * out.
+ *
  * Handled: basic and modifier keycodes, KM_S, KM_MO, KM_TG, KM_TH,
- * KM_HRM, KC_TRNS, the SOCD pairs, and the KEYMAP_MACRO_KEY and
- * KEYMAP_MACRO_CONSUMER macros.  Every other action kind and macro
- * kind holds nothing yet.
+ * KM_HRM, KM_OS, KC_TRNS, the SOCD pairs, and the KEYMAP_MACRO_KEY,
+ * KEYMAP_MACRO_CONSUMER, and KEYMAP_MACRO_ONE_SHOT macros.  Every other
+ * action kind and macro kind holds nothing yet.
  */
 
 #ifndef KEYMAP_H
@@ -146,16 +159,20 @@ struct keymap_reports {
  *             keymap_held.mods.  A modifier keycode sets its bit here.
  * @weak_mods  Modifier bits held only until the next press of any
  *             position, same layout.  A KM_S key sets its Shift here,
- *             and a key macro its modifiers.  At most one position has
- *             any: the latest one pressed.
+ *             a key macro its modifiers, and a key the armed one-shot
+ *             modifiers it takes.  At most one position has any: the
+ *             latest one pressed.
  * @layers     Bit per layer this position keeps active.
  * @consumer   Consumer usage, 0 for none.  Held only until the next
  *             press of a consumer key, so at most one position has one.
+ * @one_shot   Modifier bits a one-shot key arms when it goes up.
+ *             Cleared when a key is pressed first.
  */
 struct keymap_hold {
     uint8_t usage;
     uint8_t mods;
     uint8_t weak_mods;
+    uint8_t one_shot;
     uint16_t layers;
     uint16_t consumer;
 };
@@ -187,6 +204,7 @@ struct keymap_event {
  * @toggled  Bit per layer, flipped by each KM_TG press.
  * @socd     One per keymap_socd_pairs entry: which of its keys are down
  *           from a press that resolved from KEYMAP_SOCD_LAYER.
+ * @one_shot Armed one-shot modifier bits, held until the next key.
  */
 struct keymap_state {
     const uint16_t (*layers)[KEYMAP_KEYS];
@@ -195,6 +213,7 @@ struct keymap_state {
     uint8_t queued;
     uint16_t toggled;
     struct socd_pair socd[KEYMAP_SOCD_PAIRS];
+    uint8_t one_shot;
 };
 
 /* ---------------------------------------------------------------------
@@ -267,10 +286,11 @@ struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos
 /**
  * Keyboard usages, modifiers, and the consumer usage held now, as the
  * host last saw them: the last report any call returned.  The
- * modifiers are those of every modifier key down, plus those of a
- * KM_S key or a key macro while it is the latest press and still down.
- * Events still waiting are not in it, and neither is a key that lost
- * its SOCD pair.
+ * modifiers are those of every modifier key and one-shot key down,
+ * plus the armed one-shot modifiers, plus those of a KM_S key or a key
+ * macro, and the one-shot modifiers a key took, while that key is the
+ * latest press and still down.  Events still waiting are not in it,
+ * and neither is a key that lost its SOCD pair.
  */
 struct keymap_held keymap_get_held(const struct keymap_state *km);
 

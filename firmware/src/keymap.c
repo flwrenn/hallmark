@@ -98,11 +98,28 @@ static struct keymap_hold usage_hold(uint8_t usage, uint8_t weak_mods)
 }
 
 /*
+ * What a one-shot key holds: its modifiers while it is down, and the
+ * modifiers to arm when it goes up.  A press while they are all armed
+ * disarms them instead, so a second tap cancels the first.
+ */
+static struct keymap_hold one_shot_hold(struct keymap_state *km, uint8_t mods)
+{
+    struct keymap_hold hold = {.mods = mods};
+
+    if ((km->one_shot & mods) == mods) {
+        km->one_shot &= (uint8_t)~mods;
+    } else {
+        hold.one_shot = mods;
+    }
+    return hold;
+}
+
+/*
  * What a KM_MACRO id holds.  A key macro's modifiers last only until
  * the next press, like the Shift of a KM_S key.  An id past the table
  * holds nothing, and neither do the macro kinds later slices own.
  */
-static struct keymap_hold macro_hold(unsigned int id)
+static struct keymap_hold macro_hold(struct keymap_state *km, unsigned int id)
 {
     struct keymap_hold hold = {0};
 
@@ -115,6 +132,8 @@ static struct keymap_hold macro_hold(unsigned int id)
     case KEYMAP_MACRO_CONSUMER:
         hold.consumer = keymap_macros[id].usage;
         break;
+    case KEYMAP_MACRO_ONE_SHOT:
+        return one_shot_hold(km, keymap_macros[id].mods);
     default:
         break;
     }
@@ -126,8 +145,7 @@ static struct keymap_hold macro_hold(unsigned int id)
  * place action kinds are told apart.  KM_TG holds nothing: it flips its
  * layer here instead.  KM_TH and KM_HRM hold their tap key, or once
  * decision is HRM_HOLD, the layer in bits 8-11 or the modifier in bits
- * 8-10.  The kinds later slices own (KM_OS, KM_UC) hold nothing until
- * those slices handle them.
+ * 8-10.  KM_UC holds nothing.
  */
 static struct keymap_hold press_action(struct keymap_state *km, uint16_t action,
                                        enum hrm_action decision)
@@ -157,8 +175,10 @@ static struct keymap_hold press_action(struct keymap_state *km, uint16_t action,
         }
         hold.mods = KM_MOD_BIT(KC_LCTL + ((action >> 8) & 0x07));
         break;
+    case KM_KIND_OS:
+        return one_shot_hold(km, usage_hold((uint8_t)action, 0).mods);
     case KM_KIND_MACRO:
-        return macro_hold(KM_MACRO_ID(action));
+        return macro_hold(km, KM_MACRO_ID(action));
     default:
         break;
     }
@@ -217,6 +237,20 @@ static void clear_consumer(struct keymap_state *km)
 }
 
 /*
+ * A key takes the armed one-shot modifiers, which then end as its own
+ * weak modifiers do.  One-shot keys still down arm nothing when they go
+ * up, because they modified this key as plain modifiers.
+ */
+static void take_one_shot(struct keymap_state *km, struct keymap_hold *key)
+{
+    key->weak_mods |= km->one_shot;
+    km->one_shot = 0;
+    for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
+        km->holds[pos].one_shot = 0;
+    }
+}
+
+/*
  * A press reaches the host.  A keyboard or consumer usage held before
  * the press goes up in a first report, so the host sees the press as a
  * new key-down.  Usage 0 is never held.  A press that resolves from
@@ -235,6 +269,9 @@ static void apply_press(struct keymap_state *km, enum keymap_pos pos, enum hrm_a
     hold = press_action(km, km->layers[layer][pos], decision);
     if (hold.consumer != 0) {
         clear_consumer(km);
+    }
+    if (hold.usage != 0 || hold.consumer != 0) {
+        take_one_shot(km, &hold);
     }
     km->holds[pos] = hold;
     if (layer == KEYMAP_SOCD_LAYER) {
@@ -255,6 +292,7 @@ static void apply_press(struct keymap_state *km, enum keymap_pos pos, enum hrm_a
 
 static void apply_release(struct keymap_state *km, enum keymap_pos pos, struct keymap_reports *out)
 {
+    km->one_shot |= km->holds[pos].one_shot;
     km->holds[pos] = (struct keymap_hold){0};
     socd_edge(km, pos, false);
     out->report[out->count++] = keymap_get_held(km);
@@ -377,7 +415,7 @@ struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos
 
 struct keymap_held keymap_get_held(const struct keymap_state *km)
 {
-    struct keymap_held held = {0};
+    struct keymap_held held = {.mods = km->one_shot};
 
     for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
         struct keymap_hold hold = km->holds[pos];
