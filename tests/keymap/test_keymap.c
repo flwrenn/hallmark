@@ -60,13 +60,14 @@
  *         L11 e   L12 f   L13 g   L14 S(2)   L15 LAST_KEY
  *         R01 TH(g, NUM)  R03 HRM(e, LAlt), both unlisted in
  *         keymap_hrm_table.  R02 OS(LSft)
- *         R05 Unicode, which nothing handles  R10 a kind a later slice owns
+ *         R05 Unicode, which nothing handles  R10 Caps Word
  *         R04 previous tab  R14 next tab
  *         R12 volume up  R13 mute  R15 volume up again
  *         LT1 TG(NAV)  LT2 MO(SYM)  LT3 MO(SYM)
  *         RT1 Ent      RT2 Ent      RT3 MO(NAV)
  *         R11 TG(GAME)
  *  sym:   L01 1  L04 2  L05 3  L11 OS(LCtl)  L12 Unicode
+ *         L13 -  L14 _  L15 Bks  R12 Del
  *  nav:   L01 Left  L02 one-shot Hyper  L05 Up  LT2 Spc
  *  num:   L01 4, named only by R01's KM_TH
  *  game:  the keymap_socd_pairs positions: L03 w  L08 s  L07 a  L09 d
@@ -100,6 +101,10 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                         [POS_L05] = KC_3,
                         [POS_L11] = KM_OS(KC_LCTL),
                         [POS_L12] = KM_UC(0x20AC),
+                        [POS_L13] = KC_MINS,
+                        [POS_L14] = KC_UNDS,
+                        [POS_L15] = KC_BSPC,
+                        [POS_R12] = KC_DEL,
                 },
         [L_NAV] =
                 {
@@ -277,6 +282,21 @@ static void enter_game(void)
     key_down(POS_R11, LIGHT);
     key_up(POS_R11);
     sent_count = 0;
+}
+
+/* Turns Caps Word on and forgets the reports that took. */
+static void caps_word_on(void)
+{
+    key_down(POS_R10, LIGHT);
+    key_up(POS_R10);
+    sent_count = 0;
+}
+
+/* A scan sees pos go down, and a later one sees it go up. */
+static void key_tap(enum keymap_pos pos)
+{
+    key_down(pos, LIGHT);
+    key_up(pos);
 }
 
 /* The keymap_hrm_table entry for pos. */
@@ -510,15 +530,11 @@ void test_seven_keys_are_held_together(void)
     assert_held_keys(0, without_c);
 }
 
-void test_kinds_owned_by_later_slices_hold_nothing(void)
+void test_unicode_key_holds_nothing(void)
 {
-    static const enum keymap_pos later[] = {POS_R05, POS_R10};
-
-    for (size_t i = 0; i < sizeof(later) / sizeof(later[0]); i++) {
-        keymap_press(&km, later[i], LIGHT, now_ms);
-        assert_nothing_held();
-        assert_press_holds(POS_L01, 0, KC_A);
-    }
+    keymap_press(&km, POS_R05, LIGHT, now_ms);
+    assert_nothing_held();
+    assert_press_holds(POS_L01, 0, KC_A);
 }
 
 /* SYM's L12 is Unicode, which nothing handles.  It hides base's f instead of falling through. */
@@ -1095,6 +1111,166 @@ void test_one_shot_waiting_on_a_tap_hold_key_modifies_the_key_after_it(void)
 }
 
 /* --------------------------------------------------------------------- */
+/* Tests: Caps Word                                                      */
+/* --------------------------------------------------------------------- */
+
+void test_caps_word_shifts_letters(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {KC_A}}, {0, {NO_KEY}}, {HID_MOD_LSFT, {KC_B}}, {0, {NO_KEY}}};
+
+    caps_word_on();
+    key_tap(POS_L01);
+    key_tap(POS_L03);
+    assert_received(expected, LEN(expected));
+}
+
+void test_caps_word_shifts_each_letter_of_a_roll(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {KC_A}},
+            {HID_MOD_LSFT, {KC_A, KC_B}},
+            {HID_MOD_LSFT, {KC_B}},
+            {0, {NO_KEY}},
+    };
+
+    caps_word_on();
+    key_down(POS_L01, LIGHT);
+    key_down(POS_L03, LIGHT);
+    key_up(POS_L01);
+    key_up(POS_L03);
+    assert_received(expected, LEN(expected));
+}
+
+/* Enter ends the word.  Rolled into from a, it is not shifted itself. */
+void test_caps_word_ends_at_a_key_outside_a_word(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {KC_A}}, {0, {KC_A, KC_ENT}}, {0, {KC_ENT}},
+            {0, {NO_KEY}},          {0, {KC_B}},         {0, {NO_KEY}},
+    };
+
+    caps_word_on();
+    key_down(POS_L01, LIGHT);
+    key_down(POS_RT1, LIGHT);
+    key_up(POS_L01);
+    key_up(POS_RT1);
+    key_tap(POS_L03);
+    assert_received(expected, LEN(expected));
+}
+
+/* - and _ are on SYM.  Neither they nor the SYM key end the word. */
+void test_caps_word_sends_minus_as_underscore_and_goes_on(void)
+{
+    caps_word_on();
+    key_down(POS_LT2, LIGHT);
+    key_down(POS_L13, LIGHT);
+    assert_held(HID_MOD_LSFT, KC_MINS);
+    key_up(POS_L13);
+    key_down(POS_L14, LIGHT);
+    assert_held(HID_MOD_LSFT, KC_MINS);
+    key_up(POS_L14);
+    key_up(POS_LT2);
+
+    key_down(POS_L01, LIGHT);
+    assert_held(HID_MOD_LSFT, KC_A);
+}
+
+void test_caps_word_goes_on_through_digits_backspace_and_delete(void)
+{
+    static const struct {
+        enum keymap_pos pos;
+        uint8_t key;
+    } cases[] = {{POS_L01, KC_1}, {POS_L15, KC_BSPC}, {POS_R12, KC_DEL}};
+
+    caps_word_on();
+    key_down(POS_LT2, LIGHT);
+    for (size_t i = 0; i < LEN(cases); i++) {
+        key_down(cases[i].pos, LIGHT);
+        assert_held(0, cases[i].key);
+        key_up(cases[i].pos);
+    }
+    key_up(POS_LT2);
+
+    key_down(POS_L01, LIGHT);
+    assert_held(HID_MOD_LSFT, KC_A);
+}
+
+/* L02 is !, a digit sent with Shift. */
+void test_caps_word_ends_at_a_shifted_digit(void)
+{
+    caps_word_on();
+    key_down(POS_L02, LIGHT);
+    assert_held(HID_MOD_LSFT, KC_1);
+    key_up(POS_L02);
+
+    key_down(POS_L01, LIGHT);
+    assert_held(0, KC_A);
+}
+
+void test_caps_word_toggled_again_is_off(void)
+{
+    caps_word_on();
+    key_tap(POS_R10);
+
+    key_down(POS_L01, LIGHT);
+    assert_held(0, KC_A);
+}
+
+/* Ctrl+a must reach the host as Ctrl+a, not Ctrl+Shift+a. */
+void test_caps_word_ends_at_a_key_pressed_with_ctrl_held(void)
+{
+    caps_word_on();
+    key_down(POS_L06, LIGHT);
+    key_down(POS_L01, LIGHT);
+    assert_held(HID_MOD_LCTL, KC_A);
+    key_up(POS_L01);
+    key_up(POS_L06);
+
+    key_down(POS_L03, LIGHT);
+    assert_held(0, KC_B);
+}
+
+void test_caps_word_stays_on_through_shift_and_consumer_keys(void)
+{
+    caps_word_on();
+    key_tap(POS_L07);
+    key_tap(POS_R12);
+
+    key_down(POS_L01, LIGHT);
+    assert_held(HID_MOD_LSFT, KC_A);
+}
+
+void test_caps_word_shifts_the_tap_of_a_home_row_mod(void)
+{
+    static const struct report_spec expected[] = {{HID_MOD_LSFT, {KC_E}}, {0, {NO_KEY}}};
+
+    caps_word_on();
+    key_tap(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
+/* e went down before Caps Word came on, so only a is shifted. */
+void test_caps_word_toggled_behind_a_tap_hold_key_shifts_only_keys_after_it(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_E}},
+            {0, {KC_E}},
+            {0, {KC_E}},
+            {HID_MOD_LSFT, {KC_E, KC_A}},
+            {HID_MOD_LSFT, {KC_A}},
+    };
+
+    key_down(POS_R03, LIGHT);
+    key_tap(POS_R10);
+    key_down(POS_L01, LIGHT);
+    assert_nothing_received();
+
+    key_up(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
+/* --------------------------------------------------------------------- */
 /* Tests: home row mods                                                  */
 /* --------------------------------------------------------------------- */
 
@@ -1524,7 +1700,7 @@ int main(void)
     RUN_TEST(test_shift_outlasts_the_release_of_a_key_that_no_longer_holds_it);
     RUN_TEST(test_last_usage_sets_the_last_bitmap_bit);
     RUN_TEST(test_seven_keys_are_held_together);
-    RUN_TEST(test_kinds_owned_by_later_slices_hold_nothing);
+    RUN_TEST(test_unicode_key_holds_nothing);
     RUN_TEST(test_unhandled_kind_is_not_transparent);
     RUN_TEST(test_pos_none_is_ignored);
 
@@ -1569,6 +1745,18 @@ int main(void)
     RUN_TEST(test_one_shot_modifies_the_tap_of_a_home_row_mod);
     RUN_TEST(test_one_shot_survives_a_home_row_mod_that_holds);
     RUN_TEST(test_one_shot_waiting_on_a_tap_hold_key_modifies_the_key_after_it);
+
+    RUN_TEST(test_caps_word_shifts_letters);
+    RUN_TEST(test_caps_word_shifts_each_letter_of_a_roll);
+    RUN_TEST(test_caps_word_ends_at_a_key_outside_a_word);
+    RUN_TEST(test_caps_word_sends_minus_as_underscore_and_goes_on);
+    RUN_TEST(test_caps_word_goes_on_through_digits_backspace_and_delete);
+    RUN_TEST(test_caps_word_ends_at_a_shifted_digit);
+    RUN_TEST(test_caps_word_toggled_again_is_off);
+    RUN_TEST(test_caps_word_ends_at_a_key_pressed_with_ctrl_held);
+    RUN_TEST(test_caps_word_stays_on_through_shift_and_consumer_keys);
+    RUN_TEST(test_caps_word_shifts_the_tap_of_a_home_row_mod);
+    RUN_TEST(test_caps_word_toggled_behind_a_tap_hold_key_shifts_only_keys_after_it);
 
     RUN_TEST(test_home_row_mod_released_before_its_thresholds_taps_its_key);
     RUN_TEST(test_home_row_mod_pushed_to_its_depth_holds_its_modifier_at_once);

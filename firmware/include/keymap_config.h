@@ -308,7 +308,7 @@ enum keymap_pos {
 /* One-shot hyper (Shift+Ctrl+Alt+GUI) */
 #define OS_HYPR KM_MACRO(12)
 
-/* Caps Word toggle (auto-deactivates after non-alpha; firmware TBD) */
+/* Caps Word toggle (keymap.h lists the keys that end the word) */
 #define CW_TOGG KM_MACRO(13)
 
 /* Home row mod aliases */

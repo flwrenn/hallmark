@@ -116,8 +116,9 @@ static struct keymap_hold one_shot_hold(struct keymap_state *km, uint8_t mods)
 
 /*
  * What a KM_MACRO id holds.  A key macro's modifiers last only until
- * the next press, like the Shift of a KM_S key.  An id past the table
- * holds nothing, and neither do the macro kinds later slices own.
+ * the next press, like the Shift of a KM_S key.  A Caps Word macro
+ * holds nothing: it flips Caps Word here instead.  An id past the
+ * table holds nothing.
  */
 static struct keymap_hold macro_hold(struct keymap_state *km, unsigned int id)
 {
@@ -134,7 +135,8 @@ static struct keymap_hold macro_hold(struct keymap_state *km, unsigned int id)
         break;
     case KEYMAP_MACRO_ONE_SHOT:
         return one_shot_hold(km, keymap_macros[id].mods);
-    default:
+    case KEYMAP_MACRO_CAPS_WORD:
+        km->caps_word = !km->caps_word;
         break;
     }
     return hold;
@@ -251,6 +253,30 @@ static void take_one_shot(struct keymap_state *km, struct keymap_hold *key)
 }
 
 /*
+ * Caps Word meets the key pos now holds.  A letter or - gets Shift
+ * until the next press.  A digit without Shift, Backspace, or Delete
+ * goes out as it is.  Any other key, and any key pressed with Ctrl,
+ * Alt, or GUI held, turns Caps Word off.
+ */
+static void caps_word_key(struct keymap_state *km, enum keymap_pos pos)
+{
+    const uint8_t shift = KM_MOD_BIT(KC_LSFT) | KM_MOD_BIT(KC_RSFT);
+    struct keymap_hold *key = &km->holds[pos];
+    uint8_t mods = keymap_get_held(km).mods;
+    uint8_t usage = key->usage;
+
+    if (mods & (uint8_t)~shift) {
+        km->caps_word = false;
+    } else if ((usage >= KC_A && usage <= KC_Z) || usage == KC_MINS) {
+        key->weak_mods |= KM_MOD_BIT(KC_LSFT);
+    } else if (usage == KC_BSPC || usage == KC_DEL) {
+        return;
+    } else if (usage < KC_1 || usage > KC_0 || (mods & shift)) {
+        km->caps_word = false;
+    }
+}
+
+/*
  * A press reaches the host.  A keyboard or consumer usage held before
  * the press goes up in a first report, so the host sees the press as a
  * new key-down.  Usage 0 is never held.  A press that resolves from
@@ -274,6 +300,9 @@ static void apply_press(struct keymap_state *km, enum keymap_pos pos, enum hrm_a
         take_one_shot(km, &hold);
     }
     km->holds[pos] = hold;
+    if (km->caps_word && hold.usage != 0) {
+        caps_word_key(km, pos);
+    }
     if (layer == KEYMAP_SOCD_LAYER) {
         socd_edge(km, pos, true);
     }
