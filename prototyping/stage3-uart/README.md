@@ -44,7 +44,7 @@ The peripheral can run from a power bank once flashed. Its LED blinks while it s
 
 Each window reports:
 
-- **Lost.** Ticks in the window that did not arrive intact, whatever the cause: dropped on the wire, rejected by the parser, or never sent. This is the Packet loss row. A window that timed out reads `INCOMPLETE` and fails the row.
+- **Lost.** Ticks in the window that did not arrive intact, whatever the cause: dropped on the wire, rejected by the parser, or never sent. This is the Packet loss row. A window that timed out reads `INCOMPLETE` and fails the row. The JSON keeps the `info` reply from before the first window, so after a timeout send `info` again: an `rx_restart_failed` above 0 means reception stopped for good.
 - **Rejected.** Complete candidates the parser threw away for a bad CRC or half id, counted while the command ran.
 - **CRC false passes.** Packets that passed the CRC with a broken pattern. CRC-8 catches every error of up to 3 bits in a packet; a false pass shows up here.
 - **Notes.** UART line errors (overrun, parity, framing, break), packets that repeated or went back in tick order, and ticks the sender skipped because the previous packet was still on the wire.
@@ -64,7 +64,7 @@ The parts known on paper (inferred, not measured): a packet takes 150 us on the 
 
 ### Not checked: the peripheral off with the cable in
 
-An unpowered peripheral may hold the central's RX low instead of letting it idle high. The UART reports that as a break, and the transport restarts reception with no delay. Whether the UART then reports a break again on a line that stays low is not known, and nothing here has run on a board. To check, power only the central with the cable in and send `info` twice, a second apart. `rx_errors` rising by thousands means the restarts loop in the UART interrupt, and the transport needs a delay between restarts before the firmware uses it. If `rx_restart_failed` is not 0, the driver refused a restart instead, and reception is off.
+An unpowered peripheral may hold the central's RX low instead of letting it idle high. The UART reports that as a break, and the transport restarts reception with no delay. Whether the UART then reports a break again on a line that stays low is not known, and nothing here has run on a board. To check, power only the central with the cable in and send `info` twice, a second apart. `rx_errors` rising by thousands, or no reply to `info` at all, means the restarts loop in the UART interrupt, and the transport needs a delay between restarts before the firmware uses it. If `rx_restart_failed` is not 0, the driver refused a restart instead, and reception is off.
 
 ## Serial protocol
 
