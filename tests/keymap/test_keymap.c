@@ -59,14 +59,15 @@
  *         L06-L09 LCtl LSft LAlt LGui   R06-R09 RCtl RSft RAlt RGui
  *         L11 e   L12 f   L13 g   L14 S(2)   L15 LAST_KEY
  *         R01 TH(g, NUM)  R03 HRM(e, LAlt), both unlisted in
- *         keymap_hrm_table.  R02 R05 R10 the kinds later slices own
+ *         keymap_hrm_table.  R02 OS(LSft)
+ *         R05 Unicode, which nothing handles  R10 a kind a later slice owns
  *         R04 previous tab  R14 next tab
  *         R12 volume up  R13 mute  R15 volume up again
  *         LT1 TG(NAV)  LT2 MO(SYM)  LT3 MO(SYM)
  *         RT1 Ent      RT2 Ent      RT3 MO(NAV)
  *         R11 TG(GAME)
- *  sym:   L01 1  L04 2  L05 3  L11 a kind a later slice owns
- *  nav:   L01 Left  L05 Up  LT2 Spc
+ *  sym:   L01 1  L04 2  L05 3  L11 OS(LCtl)  L12 Unicode
+ *  nav:   L01 Left  L02 one-shot Hyper  L05 Up  LT2 Spc
  *  num:   L01 4, named only by R01's KM_TH
  *  game:  the keymap_socd_pairs positions: L03 w  L08 s  L07 a  L09 d
  */
@@ -97,11 +98,13 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                         [POS_L01] = KC_1,
                         [POS_L04] = KC_2,
                         [POS_L05] = KC_3,
-                        [POS_L11] = KM_OS(KC_LSFT),
+                        [POS_L11] = KM_OS(KC_LCTL),
+                        [POS_L12] = KM_UC(0x20AC),
                 },
         [L_NAV] =
                 {
                         [POS_L01] = KC_LEFT,
+                        [POS_L02] = OS_HYPR,
                         [POS_L05] = KC_UP,
                         [POS_LT2] = KC_SPC,
                 },
@@ -426,7 +429,7 @@ void test_any_press_ends_the_shift_of_a_shifted_key(void)
             {POS_LT2, 0},
             {POS_LT1, 0},
             {POS_L06, HID_MOD_LCTL},
-            {POS_R02, 0},
+            {POS_R05, 0},
     };
 
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -509,7 +512,7 @@ void test_seven_keys_are_held_together(void)
 
 void test_kinds_owned_by_later_slices_hold_nothing(void)
 {
-    static const enum keymap_pos later[] = {POS_R02, POS_R05, POS_R10};
+    static const enum keymap_pos later[] = {POS_R05, POS_R10};
 
     for (size_t i = 0; i < sizeof(later) / sizeof(later[0]); i++) {
         keymap_press(&km, later[i], LIGHT, now_ms);
@@ -518,13 +521,13 @@ void test_kinds_owned_by_later_slices_hold_nothing(void)
     }
 }
 
-/* SYM's L11 is a later slice's kind.  It hides base's e instead of falling through. */
-void test_kind_owned_by_a_later_slice_is_not_transparent(void)
+/* SYM's L12 is Unicode, which nothing handles.  It hides base's f instead of falling through. */
+void test_unhandled_kind_is_not_transparent(void)
 {
     keymap_press(&km, POS_LT2, LIGHT, now_ms);
-    assert_press_holds(POS_L11, 0, NO_KEY);
+    assert_press_holds(POS_L12, 0, NO_KEY);
     keymap_release(&km, POS_LT2);
-    assert_press_holds(POS_L11, 0, KC_E);
+    assert_press_holds(POS_L12, 0, KC_F);
 }
 
 /* NAV is toggled on first, so a POS_NONE edge that disturbed the layers would show. */
@@ -895,6 +898,200 @@ void test_real_layout_macro_keys_send_what_their_names_say(void)
         keymap_release(&km, cases[i].pos);
         assert_nothing_held();
     }
+}
+
+/* --------------------------------------------------------------------- */
+/* Tests: one-shot modifiers                                             */
+/* --------------------------------------------------------------------- */
+
+void test_one_shot_tapped_modifies_the_next_key_only(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT, {KC_A}},
+            {0, {NO_KEY}},
+            {0, {KC_B}},
+            {0, {NO_KEY}},
+    };
+
+    key_down(POS_R02, LIGHT);
+    key_up(POS_R02);
+    key_down(POS_L01, LIGHT);
+    key_up(POS_L01);
+    key_down(POS_L03, LIGHT);
+    key_up(POS_L03);
+    assert_received(expected, LEN(expected));
+}
+
+/* Rolling from the modified key into the next one must not modify that one too. */
+void test_one_shot_ends_at_the_press_after_its_key(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT, {KC_A}},
+            {0, {KC_A, KC_B}},
+    };
+
+    key_down(POS_R02, LIGHT);
+    key_up(POS_R02);
+    key_down(POS_L01, LIGHT);
+    key_down(POS_L03, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_one_shot_held_is_a_plain_modifier_and_arms_nothing(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT, {KC_A}},
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT, {KC_B}},
+            {HID_MOD_LSFT, {NO_KEY}},
+            {0, {NO_KEY}},
+            {0, {KC_C}},
+    };
+
+    key_down(POS_R02, LIGHT);
+    key_down(POS_L01, LIGHT);
+    key_up(POS_L01);
+    key_down(POS_L03, LIGHT);
+    key_up(POS_L03);
+    key_up(POS_R02);
+    key_down(POS_L04, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+/* Ctrl is tapped on SYM.  Neither the SYM key nor its release uses up Shift or Ctrl. */
+void test_one_shots_stack_and_survive_layer_keys(void)
+{
+    key_down(POS_R02, LIGHT);
+    key_up(POS_R02);
+    key_down(POS_LT2, LIGHT);
+    key_down(POS_L11, LIGHT);
+    key_up(POS_L11);
+    key_up(POS_LT2);
+    assert_held(HID_MOD_LSFT | HID_MOD_LCTL, NO_KEY);
+
+    key_down(POS_L01, LIGHT);
+    assert_held(HID_MOD_LSFT | HID_MOD_LCTL, KC_A);
+    key_up(POS_L01);
+    assert_nothing_held();
+}
+
+void test_one_shot_survives_a_modifier_key(void)
+{
+    key_down(POS_R02, LIGHT);
+    key_up(POS_R02);
+    key_down(POS_L08, LIGHT);
+    assert_held(HID_MOD_LSFT | HID_MOD_LALT, NO_KEY);
+
+    key_down(POS_L01, LIGHT);
+    assert_held(HID_MOD_LSFT | HID_MOD_LALT, KC_A);
+    key_up(POS_L01);
+    assert_held(HID_MOD_LALT, NO_KEY);
+}
+
+void test_one_shot_tapped_again_is_cancelled(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT, {NO_KEY}},
+            {0, {NO_KEY}},
+            {0, {KC_A}},
+    };
+
+    key_down(POS_R02, LIGHT);
+    key_up(POS_R02);
+    key_down(POS_R02, LIGHT);
+    key_up(POS_R02);
+    key_down(POS_L01, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_one_shot_hyper_holds_four_modifiers_for_the_next_key(void)
+{
+    const uint8_t hyper = HID_MOD_LSFT | HID_MOD_LCTL | HID_MOD_LALT | HID_MOD_LGUI;
+
+    key_down(POS_RT3, LIGHT);
+    key_down(POS_L02, LIGHT);
+    key_up(POS_L02);
+    key_up(POS_RT3);
+    assert_held(hyper, NO_KEY);
+    key_down(POS_L01, LIGHT);
+    assert_held(hyper, KC_A);
+    key_up(POS_L01);
+    assert_nothing_held();
+}
+
+void test_one_shot_modifies_a_consumer_key(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {NO_KEY}, 0},
+            {HID_MOD_LSFT, {NO_KEY}, 0},
+            {HID_MOD_LSFT, {NO_KEY}, HID_CONSUMER_VOLUME_UP},
+            {0, {NO_KEY}, 0},
+    };
+
+    key_down(POS_R02, LIGHT);
+    key_up(POS_R02);
+    key_down(POS_R12, LIGHT);
+    key_up(POS_R12);
+    assert_received(expected, LEN(expected));
+}
+
+void test_one_shot_modifies_the_tap_of_a_home_row_mod(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT, {KC_E}},
+            {0, {NO_KEY}},
+    };
+
+    key_down(POS_R02, LIGHT);
+    key_up(POS_R02);
+    key_down(POS_R03, LIGHT);
+    key_up(POS_R03);
+    assert_received(expected, LEN(expected));
+}
+
+/* A home row mod that holds is a modifier, so the one-shot waits for the key after it. */
+void test_one_shot_survives_a_home_row_mod_that_holds(void)
+{
+    key_down(POS_R02, LIGHT);
+    key_up(POS_R02);
+    key_down(POS_R03, BOTTOM);
+    assert_held(HID_MOD_LSFT | HID_MOD_LALT, NO_KEY);
+
+    key_down(POS_L01, LIGHT);
+    assert_held(HID_MOD_LSFT | HID_MOD_LALT, KC_A);
+    key_up(POS_L01);
+    assert_held(HID_MOD_LALT, NO_KEY);
+}
+
+void test_one_shot_waiting_on_a_tap_hold_key_modifies_the_key_after_it(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_E}},
+            {HID_MOD_LSFT, {KC_E}},
+            {HID_MOD_LSFT, {KC_E}},
+            {HID_MOD_LSFT, {KC_E, KC_A}},
+            {HID_MOD_LSFT, {KC_A}},
+            {0, {NO_KEY}},
+    };
+
+    key_down(POS_R03, LIGHT);
+    key_down(POS_R02, LIGHT);
+    key_up(POS_R02);
+    key_down(POS_L01, LIGHT);
+    assert_nothing_received();
+
+    key_up(POS_R03);
+    key_up(POS_L01);
+    assert_received(expected, LEN(expected));
 }
 
 /* --------------------------------------------------------------------- */
@@ -1328,7 +1525,7 @@ int main(void)
     RUN_TEST(test_last_usage_sets_the_last_bitmap_bit);
     RUN_TEST(test_seven_keys_are_held_together);
     RUN_TEST(test_kinds_owned_by_later_slices_hold_nothing);
-    RUN_TEST(test_kind_owned_by_a_later_slice_is_not_transparent);
+    RUN_TEST(test_unhandled_kind_is_not_transparent);
     RUN_TEST(test_pos_none_is_ignored);
 
     RUN_TEST(test_second_key_of_a_held_usage_releases_it_then_presses_it);
@@ -1360,6 +1557,18 @@ int main(void)
     RUN_TEST(test_second_key_of_a_held_consumer_usage_releases_it_then_presses_it);
     RUN_TEST(test_consumer_key_waiting_on_a_tap_hold_key_reaches_the_host_in_order);
     RUN_TEST(test_real_layout_macro_keys_send_what_their_names_say);
+
+    RUN_TEST(test_one_shot_tapped_modifies_the_next_key_only);
+    RUN_TEST(test_one_shot_ends_at_the_press_after_its_key);
+    RUN_TEST(test_one_shot_held_is_a_plain_modifier_and_arms_nothing);
+    RUN_TEST(test_one_shots_stack_and_survive_layer_keys);
+    RUN_TEST(test_one_shot_survives_a_modifier_key);
+    RUN_TEST(test_one_shot_tapped_again_is_cancelled);
+    RUN_TEST(test_one_shot_hyper_holds_four_modifiers_for_the_next_key);
+    RUN_TEST(test_one_shot_modifies_a_consumer_key);
+    RUN_TEST(test_one_shot_modifies_the_tap_of_a_home_row_mod);
+    RUN_TEST(test_one_shot_survives_a_home_row_mod_that_holds);
+    RUN_TEST(test_one_shot_waiting_on_a_tap_hold_key_modifies_the_key_after_it);
 
     RUN_TEST(test_home_row_mod_released_before_its_thresholds_taps_its_key);
     RUN_TEST(test_home_row_mod_pushed_to_its_depth_holds_its_modifier_at_once);
