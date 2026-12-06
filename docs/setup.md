@@ -156,7 +156,7 @@ Expected output, about 4 seconds after reset. The log thread waits that long on 
 <inf> hid: USB host configured the device
 ```
 
-Each line starts with the timestamp it was logged at, a few milliseconds after boot. The last line arrives once the host has configured the board, and it also sends the lines before it to a host that took longer than 4 seconds. Nothing more is logged while the host takes every report. A warning that the report queue is full means the host has stopped polling the keyboard.
+Each line starts with the timestamp it was logged at. The first three are logged a few milliseconds after boot. The last is logged when the host configures the board, and again after each bus reset. It also sends the lines before it to a host that took longer than 4 seconds. Nothing else is logged while the host takes every report. A warning that the report queue is full means the host has stopped polling the keyboard.
 
 Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
