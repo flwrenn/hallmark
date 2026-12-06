@@ -1,49 +1,47 @@
 /*
- * Minimal blink + USB serial — validates toolchain, board definition,
- * GPIO, and USB CDC ACM console on SuperMini nRF52840.
+ * Wiring only.  Each scan's readings go through the pipeline
+ * (calibration, rapid trigger, keymap), and its reports go to the HID
+ * keyboard.
+ *
+ * No sensor is scanned yet.  fake_scan_read() stands where the HE Scan
+ * module's reading goes.
  */
 
+#include "fake_scan.h"
+#include "hid.h"
+#include "keymap_config.h"
+#include "pipeline.h"
+
 #include <zephyr/kernel.h>
-#include <zephyr/drivers/gpio.h>
 #include <zephyr/logging/log.h>
 
 LOG_MODULE_REGISTER(hallmark, LOG_LEVEL_INF);
 
-#define BLINK_INTERVAL_MS 500
+#define SCAN_INTERVAL_MS 1
 
-/* Time for the USB host to enumerate the CDC ACM device, so the first log lines arrive. */
-#define USB_ENUMERATION_DELAY_MS 1000
-
-static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
+static struct pipeline_state pipeline;
 
 int main(void)
 {
-    int ret;
-    unsigned int count = 0;
+    uint16_t raw[KEYMAP_KEYS];
+    int err = hid_init();
 
-    k_msleep(USB_ENUMERATION_DELAY_MS);
-
-    if (!gpio_is_ready_dt(&led)) {
-        LOG_ERR("LED device not ready");
-        return -ENODEV;
+    if (err != 0) {
+        LOG_ERR("USB HID keyboard failed to start: %d", err);
+        return err;
     }
-
-    ret = gpio_pin_configure_dt(&led, GPIO_OUTPUT_INACTIVE);
-    if (ret < 0) {
-        LOG_ERR("Failed to configure LED: %d", ret);
-        return ret;
-    }
+    pipeline_init(&pipeline, keymap_layers);
 
     LOG_INF("Hallmark firmware v0.0.1");
     LOG_INF("Board: SuperMini nRF52840");
-    LOG_INF("LED blink started (%d ms interval)", BLINK_INTERVAL_MS);
+    LOG_INF("Fake scan: types \"hallmark \" every %d ms", FAKE_SCAN_PERIOD_MS);
 
     while (1) {
-        gpio_pin_toggle_dt(&led);
-        if (++count % 10 == 0) {
-            LOG_INF("Heartbeat: %u toggles", count);
-        }
-        k_msleep(BLINK_INTERVAL_MS);
+        uint32_t now_ms = k_uptime_get_32();
+
+        fake_scan_read(now_ms, raw);
+        pipeline_scan(&pipeline, raw, now_ms, hid_send);
+        k_msleep(SCAN_INTERVAL_MS);
     }
 
     return 0;

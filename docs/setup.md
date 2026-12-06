@@ -77,7 +77,7 @@ export ZEPHYR_BASE=~/.ncs/zephyr
 west build -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd)
 ```
 
-A successful build produces `build/firmware/zephyr/zephyr.uf2` (~110 KB).
+A successful build produces `build/firmware/zephyr/zephyr.uf2` (~130 KB).
 
 To clean and rebuild:
 
@@ -105,7 +105,11 @@ west build -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd)
 
    The board resets as soon as it has the whole image, so `cp` can exit with `could not copy extended attributes ... Device not configured` even after a good flash. Check that the board comes back as described below.
 
-After the reset the board enumerates as USB `2fe3:0004` (manufacturer `Zephyr Project`) and the red LED blinks at 1 Hz. The blue LED is the charge indicator, and it flickers when no battery is connected.
+After the reset the board enumerates as USB `1209:0001` (`Hallmark Keyboard`, manufacturer `Hallmark`) with two functions: a keyboard and the serial console. Until `main.c` wires the HE Scan module, a fake scan drives the keyboard. It types `hallmark ` every 5 seconds into whatever window has the keyboard focus, the first time 3 seconds after reset if the host has enumerated the keyboard by then. Open an empty text file before plugging the board in. The blue LED is the charge indicator, and it flickers when no battery is connected.
+
+`1209:0001` is a pid.codes test ID. It is fine on the bench and must be replaced before a board leaves it.
+
+This behavior is what the code is built to do. It has not been checked on a board yet.
 
 Two things make the double-tap harder than it reads:
 
@@ -146,11 +150,12 @@ screen /dev/cu.usbmodem14101 115200
 Expected output, about 4 seconds after reset. The log thread waits that long on the UF2 variant, so the first lines arrive late but keep the timestamp they were logged at:
 
 ```
-[00:00:01.409,149] <inf> hallmark: Hallmark firmware v0.0.1
-[00:00:01.409,179] <inf> hallmark: Board: SuperMini nRF52840
-[00:00:01.409,179] <inf> hallmark: LED blink started (500 ms interval)
-[00:00:05.909,912] <inf> hallmark: Heartbeat: 10 toggles
+<inf> hallmark: Hallmark firmware v0.0.1
+<inf> hallmark: Board: SuperMini nRF52840
+<inf> hallmark: Fake scan: types "hallmark " every 5000 ms
 ```
+
+Each line starts with the timestamp it was logged at, a few milliseconds after boot. Nothing more is logged while the host takes every report. A warning that the report queue is full means the host has stopped polling the keyboard.
 
 Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
