@@ -27,8 +27,8 @@ jobs:
             const { addPullRequest } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/project.js`);
             const pr = context.payload.pull_request;
             try {
-              const overwritten = await addPullRequest(github, pr.node_id);
-              console.log(`PR #${pr.number} -> PR Open. Status options that replaced it during the checks: ${overwritten.join(', ') || 'none'}`);
+              await addPullRequest(github, pr.node_id);
+              console.log(`PR #${pr.number} -> PR Open`);
             } catch (error) {
               core.warning(`Failed to add PR #${pr.number} to the project as PR Open: ${error.message}`);
             }
