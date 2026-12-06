@@ -148,6 +148,43 @@ void test_socd_pairs_are_opposing_gaming_keys(void)
     TEST_ASSERT_EQUAL_HEX16(KC_D, keymap_layers[KEYMAP_SOCD_LAYER][keymap_socd_pairs[1].pos_b]);
 }
 
+void test_macros_do_what_their_aliases_name(void)
+{
+    static const struct {
+        uint16_t alias;
+        struct keymap_macro does;
+    } expected[] = {
+            {MC_PTAB, {KEYMAP_MACRO_KEY, KM_MOD_BIT(KC_LCTL) | KM_MOD_BIT(KC_LSFT), KC_TAB}},
+            {MC_NTAB, {KEYMAP_MACRO_KEY, KM_MOD_BIT(KC_LCTL), KC_TAB}},
+            {MC_BACK, {KEYMAP_MACRO_CONSUMER, 0, CC_BACK}},
+            {MC_FWD, {KEYMAP_MACRO_CONSUMER, 0, CC_FWD}},
+            {MC_PREV, {KEYMAP_MACRO_CONSUMER, 0, CC_PREV}},
+            {MC_NEXT, {KEYMAP_MACRO_CONSUMER, 0, CC_NEXT}},
+            {MC_PLAY, {KEYMAP_MACRO_CONSUMER, 0, CC_PLAY}},
+            {MC_BRUP, {KEYMAP_MACRO_CONSUMER, 0, CC_BRUP}},
+            {MC_BRDN, {KEYMAP_MACRO_CONSUMER, 0, CC_BRDN}},
+            {MC_VOLU, {KEYMAP_MACRO_CONSUMER, 0, CC_VOLU}},
+            {MC_VOLD, {KEYMAP_MACRO_CONSUMER, 0, CC_VOLD}},
+            {MC_MUTE, {KEYMAP_MACRO_CONSUMER, 0, CC_MUTE}},
+            {OS_HYPR,
+             {KEYMAP_MACRO_ONE_SHOT,
+              KM_MOD_BIT(KC_LSFT) | KM_MOD_BIT(KC_LCTL) | KM_MOD_BIT(KC_LALT) | KM_MOD_BIT(KC_LGUI),
+              0}},
+            {CW_TOGG, {KEYMAP_MACRO_CAPS_WORD, 0, 0}},
+    };
+
+    TEST_ASSERT_EQUAL_size_t(KEYMAP_MACROS, sizeof(expected) / sizeof(expected[0]));
+    for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); i++) {
+        const struct keymap_macro *macro = &keymap_macros[KM_MACRO_ID(expected[i].alias)];
+
+        TEST_ASSERT_EQUAL_HEX16(KM_KIND_MACRO, KM_KIND(expected[i].alias));
+        TEST_ASSERT_TRUE(KM_MACRO_ID(expected[i].alias) < KEYMAP_MACROS);
+        TEST_ASSERT_EQUAL_INT(expected[i].does.kind, macro->kind);
+        TEST_ASSERT_EQUAL_HEX8(expected[i].does.mods, macro->mods);
+        TEST_ASSERT_EQUAL_HEX16(expected[i].does.usage, macro->usage);
+    }
+}
+
 void test_action_aliases_are_distinct(void)
 {
     static const uint16_t aliases[] = {
@@ -271,6 +308,7 @@ int main(void)
     RUN_TEST(test_hand_sets_partition_all_keys);
     RUN_TEST(test_combos_chord_their_named_keys);
     RUN_TEST(test_socd_pairs_are_opposing_gaming_keys);
+    RUN_TEST(test_macros_do_what_their_aliases_name);
     RUN_TEST(test_action_aliases_are_distinct);
     RUN_TEST(test_action_kind_survives_encoding);
     RUN_TEST(test_each_action_constructor_has_its_own_kind);

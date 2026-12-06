@@ -1,8 +1,9 @@
 /*
  * Keymap configuration tables for Hallmark.
  *
- * Layer arrays, home row mod thresholds, hand sets, combos, and SOCD
- * pairs.  Types, keycodes, and dimensions live in keymap_config.h.
+ * Layer arrays, home row mod thresholds, hand sets, combos, SOCD
+ * pairs, and macros.  Types, keycodes, and dimensions live in
+ * keymap_config.h.
  */
 
 #include "keymap_config.h"
@@ -235,3 +236,32 @@ const struct keymap_socd_pair keymap_socd_pairs[] = {
 };
 
 _Static_assert(KEYMAP_LEN(keymap_socd_pairs) == KEYMAP_SOCD_PAIRS, "KEYMAP_SOCD_PAIRS");
+
+/* -------------------------------------------------------------------
+ * Macros
+ *
+ * Indexed by KM_MACRO id.
+ * ---------------------------------------------------------------- */
+
+#define KEYMAP_HYPER                                                                               \
+    (KM_MOD_BIT(KC_LSFT) | KM_MOD_BIT(KC_LCTL) | KM_MOD_BIT(KC_LALT) | KM_MOD_BIT(KC_LGUI))
+
+const struct keymap_macro keymap_macros[] = {
+        [KM_MACRO_ID(MC_PTAB)] = {KEYMAP_MACRO_KEY, KM_MOD_BIT(KC_LCTL) | KM_MOD_BIT(KC_LSFT),
+                                  KC_TAB},
+        [KM_MACRO_ID(MC_NTAB)] = {KEYMAP_MACRO_KEY, KM_MOD_BIT(KC_LCTL), KC_TAB},
+        [KM_MACRO_ID(MC_BACK)] = {KEYMAP_MACRO_CONSUMER, 0, CC_BACK},
+        [KM_MACRO_ID(MC_FWD)] = {KEYMAP_MACRO_CONSUMER, 0, CC_FWD},
+        [KM_MACRO_ID(MC_PREV)] = {KEYMAP_MACRO_CONSUMER, 0, CC_PREV},
+        [KM_MACRO_ID(MC_NEXT)] = {KEYMAP_MACRO_CONSUMER, 0, CC_NEXT},
+        [KM_MACRO_ID(MC_PLAY)] = {KEYMAP_MACRO_CONSUMER, 0, CC_PLAY},
+        [KM_MACRO_ID(MC_BRUP)] = {KEYMAP_MACRO_CONSUMER, 0, CC_BRUP},
+        [KM_MACRO_ID(MC_BRDN)] = {KEYMAP_MACRO_CONSUMER, 0, CC_BRDN},
+        [KM_MACRO_ID(MC_VOLU)] = {KEYMAP_MACRO_CONSUMER, 0, CC_VOLU},
+        [KM_MACRO_ID(MC_VOLD)] = {KEYMAP_MACRO_CONSUMER, 0, CC_VOLD},
+        [KM_MACRO_ID(MC_MUTE)] = {KEYMAP_MACRO_CONSUMER, 0, CC_MUTE},
+        [KM_MACRO_ID(OS_HYPR)] = {KEYMAP_MACRO_ONE_SHOT, KEYMAP_HYPER, 0},
+        [KM_MACRO_ID(CW_TOGG)] = {KEYMAP_MACRO_CAPS_WORD, 0, 0},
+};
+
+_Static_assert(KEYMAP_LEN(keymap_macros) == KEYMAP_MACROS, "KEYMAP_MACROS");

@@ -62,9 +62,19 @@
  * press of the same position that resolves from another layer is not
  * cleaned.
  *
+ * Macros.  A KM_MACRO key does what keymap_macros says for its id.  A
+ * KEYMAP_MACRO_KEY holds its usage and, as a KM_S key holds its Shift,
+ * its modifiers until the next press.  A KEYMAP_MACRO_CONSUMER holds
+ * one consumer usage (HID usage page 0x0C), which no keyboard report
+ * can carry.  It is reported in keymap_held.consumer, and sending it
+ * to the host belongs to the HID module.  The report has room for one
+ * consumer usage: a consumer key takes over from one still down, which
+ * does not come back when the later key goes up.
+ *
  * Handled: basic and modifier keycodes, KM_S, KM_MO, KM_TG, KM_TH,
- * KM_HRM, KC_TRNS, and the SOCD pairs.  Every other action kind holds
- * nothing yet.
+ * KM_HRM, KC_TRNS, the SOCD pairs, and the KEYMAP_MACRO_KEY and
+ * KEYMAP_MACRO_CONSUMER macros.  Every other action kind and macro
+ * kind holds nothing yet.
  */
 
 #ifndef KEYMAP_H
@@ -94,17 +104,21 @@
 #define KEYMAP_MAX_REPORTS (2 * (KEYMAP_QUEUE_LEN + 1))
 
 /**
- * Keyboard usages (HID usage page 0x07) held now.  Shaped so the HID
- * module can build either a 6KRO boot report or an NKRO bitmap.
+ * What the host should see held now: keyboard usages (HID usage page
+ * 0x07) and one consumer usage (page 0x0C).  The keyboard part is
+ * shaped so the HID module can build either a 6KRO boot report or an
+ * NKRO bitmap.  The consumer usage needs a report of its own.
  *
- * @mods  Bit n set: modifier usage 0xE0 + n is held.  Same layout as
- *        the modifier byte of a HID keyboard report.
- * @keys  Bit (u % 8) of keys[u / 8] set: usage u is held.  Usage 0
- *        (no event) is never set.
+ * @mods      Bit n set: modifier usage 0xE0 + n is held.  Same layout
+ *            as the modifier byte of a HID keyboard report.
+ * @keys      Bit (u % 8) of keys[u / 8] set: usage u is held.  Usage 0
+ *            (no event) is never set.
+ * @consumer  Consumer usage held, 0 for none.
  */
 struct keymap_held {
     uint8_t mods;
     uint8_t keys[KEYMAP_USAGE_BYTES];
+    uint16_t consumer;
 };
 
 /**
@@ -113,9 +127,9 @@ struct keymap_held {
  * @count   Reports in report[].  0 when no event applied: the event was
  *          ignored, or it waits.
  * @report  One per event applied, oldest first, and two for a press of
- *          a usage already held: the first is the second with that
- *          usage up.  The last one is what keymap_get_held returns
- *          after the call.
+ *          a keyboard or consumer usage already held: the first is the
+ *          second with that usage up.  The last one is what
+ *          keymap_get_held returns after the call.
  */
 struct keymap_reports {
     uint8_t count;
@@ -131,15 +145,19 @@ struct keymap_reports {
  * @mods       Modifier bits held until the release, laid out as
  *             keymap_held.mods.  A modifier keycode sets its bit here.
  * @weak_mods  Modifier bits held only until the next press of any
- *             position, same layout.  A KM_S key sets its Shift here.
- *             At most one position has any: the latest one pressed.
+ *             position, same layout.  A KM_S key sets its Shift here,
+ *             and a key macro its modifiers.  At most one position has
+ *             any: the latest one pressed.
  * @layers     Bit per layer this position keeps active.
+ * @consumer   Consumer usage, 0 for none.  Held only until the next
+ *             press of a consumer key, so at most one position has one.
  */
 struct keymap_hold {
     uint8_t usage;
     uint8_t mods;
     uint8_t weak_mods;
     uint16_t layers;
+    uint16_t consumer;
 };
 
 /**
@@ -215,8 +233,9 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
  * trigger alternates the two.
  *
  * Returns the reports to send now.  If another position already holds
- * the usage the press resolves to, the press yields two: the first
- * releases the usage so the second presses it again.
+ * the keyboard or consumer usage the press resolves to, the press
+ * yields two: the first releases the usage so the second presses it
+ * again.
  */
 struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos, uint16_t depth,
                                    uint32_t timestamp_ms);
@@ -246,11 +265,12 @@ struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos
                                     uint32_t timestamp_ms);
 
 /**
- * Keyboard usages and modifiers held now, as the host last saw them:
- * the last report any call returned.  The modifiers are those of every
- * modifier key down, plus Shift while a KM_S key is the latest press
- * and still down.  Events still waiting are not in it, and neither is
- * a key that lost its SOCD pair.
+ * Keyboard usages, modifiers, and the consumer usage held now, as the
+ * host last saw them: the last report any call returned.  The
+ * modifiers are those of every modifier key down, plus those of a
+ * KM_S key or a key macro while it is the latest press and still down.
+ * Events still waiting are not in it, and neither is a key that lost
+ * its SOCD pair.
  */
 struct keymap_held keymap_get_held(const struct keymap_state *km);
 
