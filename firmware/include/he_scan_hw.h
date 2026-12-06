@@ -12,7 +12,7 @@
  *   - All three address lines change in one write of the OUT register, so
  *     the MUXes never see an address between the old and the new one.
  *   - The settle delay is counted in CPU cycles from that write, with
- *     interrupts off until the first sample at the new address starts.
+ *     interrupts off for the whole address step.
  *
  * The pins come from devicetree: mux-gpios (S0, S1, S2, on one port) and
  * mux-ains (the AIN number of each MUX output) in the zephyr,user node.
@@ -50,14 +50,17 @@ int he_scan_hw_init(const struct he_scan_config *cfg);
  * thread, once per scan period, after he_scan_hw_init() returned 0.
  *
  * Returns the time from the first conversion's start to the last result,
- * in microseconds.  The arithmetic that fills *out comes after it and is
- * not counted.
+ * in microseconds.  It includes any interrupt served between two address
+ * steps.  The arithmetic that fills *out comes after it and is not
+ * counted.
  */
 uint32_t he_scan_hw_run(struct he_scan_result *out);
 
 /**
  * Run SAADC offset calibration again.  The offset drifts with
- * temperature.  Call from the thread that calls he_scan_hw_run().
+ * temperature.  Call after he_scan_hw_init() returned 0, from the thread
+ * that calls he_scan_hw_run(): before that the SAADC is off and this never
+ * returns.
  */
 void he_scan_hw_calibrate_offset(void);
 
