@@ -37,19 +37,22 @@ static uint16_t active_layers(const struct keymap_state *km)
     return active;
 }
 
-/* The highest active layer's entry that is not KC_TRNS, else L_BASE's. */
-static uint16_t resolve(const struct keymap_state *km, enum keymap_pos pos)
+/* The highest active layer whose entry for pos is not KC_TRNS, else L_BASE. */
+static enum keymap_layer resolve_layer(const struct keymap_state *km, enum keymap_pos pos)
 {
     uint16_t active = active_layers(km);
 
     for (int layer = KEYMAP_LAYERS - 1; layer > L_BASE; layer--) {
-        uint16_t action = km->layers[layer][pos];
-
-        if ((active & (1u << layer)) && action != KC_TRNS) {
-            return action;
+        if ((active & (1u << layer)) && km->layers[layer][pos] != KC_TRNS) {
+            return (enum keymap_layer)layer;
         }
     }
-    return km->layers[L_BASE][pos];
+    return L_BASE;
+}
+
+static uint16_t resolve(const struct keymap_state *km, enum keymap_pos pos)
+{
+    return km->layers[resolve_layer(km, pos)][pos];
 }
 
 static bool is_tap_hold(uint16_t action)
@@ -138,6 +141,41 @@ static struct keymap_hold press_action(struct keymap_state *km, uint16_t action,
     return hold;
 }
 
+/* Tells the SOCD pair of pos, if it has one, that pos went down or up. */
+static void socd_edge(struct keymap_state *km, enum keymap_pos pos, bool down)
+{
+    for (int i = 0; i < KEYMAP_SOCD_PAIRS; i++) {
+        struct socd_pair *pair = &km->socd[i];
+
+        if (pos == keymap_socd_pairs[i].pos_a && down) {
+            socd_press_a(pair);
+        } else if (pos == keymap_socd_pairs[i].pos_a) {
+            socd_release_a(pair);
+        } else if (pos == keymap_socd_pairs[i].pos_b && down) {
+            socd_press_b(pair);
+        } else if (pos == keymap_socd_pairs[i].pos_b) {
+            socd_release_b(pair);
+        }
+    }
+}
+
+/* True while pos is down in a SOCD pair whose other key was pressed later and is still down. */
+static bool socd_loses(const struct keymap_state *km, enum keymap_pos pos)
+{
+    for (int i = 0; i < KEYMAP_SOCD_PAIRS; i++) {
+        const struct socd_pair *pair = &km->socd[i];
+        struct socd_result won = socd_resolve(pair);
+
+        if (pos == keymap_socd_pairs[i].pos_a && pair->a_active && !won.a_output) {
+            return true;
+        }
+        if (pos == keymap_socd_pairs[i].pos_b && pair->b_active && !won.b_output) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* Ends the Shift of every KM_S key still down, so it never shifts a later press. */
 static void clear_weak_mods(struct keymap_state *km)
 {
@@ -149,17 +187,22 @@ static void clear_weak_mods(struct keymap_state *km)
 /*
  * A press reaches the host.  A usage held before the press goes up in a
  * first report, so the host sees the press as a new key-down.  Usage 0
- * is never held.
+ * is never held.  A press that resolves from KEYMAP_SOCD_LAYER joins
+ * its SOCD pair.
  */
 static void apply_press(struct keymap_state *km, enum keymap_pos pos, enum hrm_action decision,
                         struct keymap_reports *out)
 {
     struct keymap_held before = keymap_get_held(km);
+    enum keymap_layer layer = resolve_layer(km, pos);
     struct keymap_held after;
     uint8_t usage;
 
     clear_weak_mods(km);
-    km->holds[pos] = press_action(km, resolve(km, pos), decision);
+    km->holds[pos] = press_action(km, km->layers[layer][pos], decision);
+    if (layer == KEYMAP_SOCD_LAYER) {
+        socd_edge(km, pos, true);
+    }
     usage = km->holds[pos].usage;
     after = keymap_get_held(km);
     if (before.keys[usage / 8] & usage_bit(usage)) {
@@ -172,6 +215,7 @@ static void apply_press(struct keymap_state *km, enum keymap_pos pos, enum hrm_a
 static void apply_release(struct keymap_state *km, enum keymap_pos pos, struct keymap_reports *out)
 {
     km->holds[pos] = (struct keymap_hold){0};
+    socd_edge(km, pos, false);
     out->report[out->count++] = keymap_get_held(km);
 }
 
@@ -239,6 +283,9 @@ static struct keymap_event *waiting_press(struct keymap_state *km, enum keymap_p
 void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
 {
     *km = (struct keymap_state){.layers = layers};
+    for (int i = 0; i < KEYMAP_SOCD_PAIRS; i++) {
+        socd_init(&km->socd[i]);
+    }
 }
 
 struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos, uint16_t depth,
@@ -294,6 +341,9 @@ struct keymap_held keymap_get_held(const struct keymap_state *km)
     for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
         struct keymap_hold hold = km->holds[pos];
 
+        if (socd_loses(km, (enum keymap_pos)pos)) {
+            continue;
+        }
         held.mods |= hold.mods;
         held.mods |= hold.weak_mods;
         if (hold.usage != 0) {

@@ -55,8 +55,16 @@
  * so the next event fits.  Its usage goes down then and stays held until
  * the key's release; later depth samples no longer turn it into a hold.
  *
+ * SOCD pairs.  A press that resolves from KEYMAP_SOCD_LAYER at a
+ * keymap_socd_pairs position joins its pair.  While both keys of a
+ * pair are down, the one pressed first is left out of the report, as
+ * socd.h resolves it.  It comes back when the later key goes up.  A
+ * press of the same position that resolves from another layer is not
+ * cleaned.
+ *
  * Handled: basic and modifier keycodes, KM_S, KM_MO, KM_TG, KM_TH,
- * KM_HRM, and KC_TRNS.  Every other action kind holds nothing yet.
+ * KM_HRM, KC_TRNS, and the SOCD pairs.  Every other action kind holds
+ * nothing yet.
  */
 
 #ifndef KEYMAP_H
@@ -64,6 +72,7 @@
 
 #include "home_row_mod.h"
 #include "keymap_config.h"
+#include "socd.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -158,6 +167,8 @@ struct keymap_event {
  *           undecided tap-hold press whenever any wait.
  * @queued   Events in queue.
  * @toggled  Bit per layer, flipped by each KM_TG press.
+ * @socd     One per keymap_socd_pairs entry: which of its keys are down
+ *           from a press that resolved from KEYMAP_SOCD_LAYER.
  */
 struct keymap_state {
     const uint16_t (*layers)[KEYMAP_KEYS];
@@ -165,6 +176,7 @@ struct keymap_state {
     struct keymap_event queue[KEYMAP_QUEUE_LEN];
     uint8_t queued;
     uint16_t toggled;
+    struct socd_pair socd[KEYMAP_SOCD_PAIRS];
 };
 
 /* ---------------------------------------------------------------------
@@ -237,7 +249,8 @@ struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos
  * Keyboard usages and modifiers held now, as the host last saw them:
  * the last report any call returned.  The modifiers are those of every
  * modifier key down, plus Shift while a KM_S key is the latest press
- * and still down.  Events still waiting are not in it.
+ * and still down.  Events still waiting are not in it, and neither is
+ * a key that lost its SOCD pair.
  */
 struct keymap_held keymap_get_held(const struct keymap_state *km);
 

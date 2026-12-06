@@ -142,10 +142,10 @@ void test_combos_chord_their_named_keys(void)
 
 void test_socd_pairs_are_opposing_gaming_keys(void)
 {
-    TEST_ASSERT_EQUAL_HEX16(KC_W, keymap_layers[L_GAME][keymap_socd_pairs[0].pos_a]);
-    TEST_ASSERT_EQUAL_HEX16(KC_S, keymap_layers[L_GAME][keymap_socd_pairs[0].pos_b]);
-    TEST_ASSERT_EQUAL_HEX16(KC_A, keymap_layers[L_GAME][keymap_socd_pairs[1].pos_a]);
-    TEST_ASSERT_EQUAL_HEX16(KC_D, keymap_layers[L_GAME][keymap_socd_pairs[1].pos_b]);
+    TEST_ASSERT_EQUAL_HEX16(KC_W, keymap_layers[KEYMAP_SOCD_LAYER][keymap_socd_pairs[0].pos_a]);
+    TEST_ASSERT_EQUAL_HEX16(KC_S, keymap_layers[KEYMAP_SOCD_LAYER][keymap_socd_pairs[0].pos_b]);
+    TEST_ASSERT_EQUAL_HEX16(KC_A, keymap_layers[KEYMAP_SOCD_LAYER][keymap_socd_pairs[1].pos_a]);
+    TEST_ASSERT_EQUAL_HEX16(KC_D, keymap_layers[KEYMAP_SOCD_LAYER][keymap_socd_pairs[1].pos_b]);
 }
 
 void test_action_aliases_are_distinct(void)
