@@ -153,9 +153,10 @@ Expected output, about 4 seconds after reset. The log thread waits that long on 
 <inf> hallmark: Hallmark firmware v0.0.1
 <inf> hallmark: Board: SuperMini nRF52840
 <inf> hallmark: Fake scan: types "hallmark " every 5000 ms
+<inf> hid: USB host configured the device
 ```
 
-Each line starts with the timestamp it was logged at, a few milliseconds after boot. Nothing more is logged while the host takes every report. A warning that the report queue is full means the host has stopped polling the keyboard.
+Each line starts with the timestamp it was logged at, a few milliseconds after boot. The last line arrives once the host has configured the board, and it also sends the lines before it to a host that took longer than 4 seconds. Nothing more is logged while the host takes every report. A warning that the report queue is full means the host has stopped polling the keyboard.
 
 Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
