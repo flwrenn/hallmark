@@ -1,0 +1,435 @@
+/*
+ * Unit tests for the pipeline: raw readings in, the reports the host
+ * receives out.
+ *
+ * The tests drive a small layer table built for them, so they do not
+ * break when the real layout changes.  Neighbouring positions rest at
+ * different readings, and set_depth() moves a position that many counts
+ * deeper, so every test also shows that depth is measured from the key's
+ * own rest.
+ * Expected output follows the HID keyboard report layout documented in
+ * keymap.h.
+ */
+
+#include "keymap.h"
+#include "pipeline.h"
+#include "unity.h"
+
+#include <stdbool.h>
+#include <string.h>
+
+/* HID modifier byte bit (HID Usage Tables, keyboard page 0x07). */
+#define HID_MOD_LSFT 0x02
+
+#define NO_KEY 0x00
+
+/* Rest reading of the first position, and how far apart neighbours rest. */
+#define REST_ADC    1000
+#define REST_SPREAD 300
+
+/* Depth of a key held down, past actuation and short of every hold threshold. */
+#define DOWN (PIPELINE_ACTUATION_ADC + 10)
+
+/*
+ * Positions in no keymap_combos chord, so no press waits for a combo,
+ * and the tap-hold key has no keymap_hrm_table entry, so it takes the
+ * keymap's default thresholds.  test_positions_are_in_no_combo checks
+ * both.
+ */
+#define KEY_A    POS_L05
+#define KEY_B    POS_L10
+#define POS_HOLD POS_R01
+
+#define LEN(a) (sizeof(a) / sizeof((a)[0]))
+
+static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
+        [L_BASE] =
+                {
+                        [KEY_A] = KC_A,
+                        [KEY_B] = KC_B,
+                        [POS_HOLD] = KM_HRM(KC_E, KC_LSFT),
+                },
+};
+
+static struct pipeline_state pl;
+
+static uint32_t now_ms;
+static uint16_t raw[KEYMAP_KEYS];
+
+static struct keymap_held sent[64];
+static size_t sent_count;
+
+/* One report as a test writes it: modifier bits and keys, NO_KEY terminated. */
+struct report_spec {
+    uint8_t mods;
+    uint8_t keys[5];
+};
+
+/* --------------------------------------------------------------------- */
+/* Helpers                                                               */
+/* --------------------------------------------------------------------- */
+
+static uint16_t rest_of(enum keymap_pos pos)
+{
+    return (uint16_t)(REST_ADC + REST_SPREAD * (pos % 8));
+}
+
+static void record(const struct keymap_held *report)
+{
+    TEST_ASSERT_TRUE(sent_count < LEN(sent));
+    sent[sent_count++] = *report;
+}
+
+static void set_depth(enum keymap_pos pos, uint16_t d)
+{
+    raw[pos] = (uint16_t)(rest_of(pos) + d);
+}
+
+static void scan(void)
+{
+    now_ms++;
+    pipeline_scan(&pl, raw, now_ms, record);
+}
+
+static void scan_for_ms(uint32_t ms)
+{
+    for (uint32_t i = 0; i < ms; i++) {
+        scan();
+    }
+}
+
+static bool in_a_combo(enum keymap_pos pos)
+{
+    for (size_t i = 0; i < KEYMAP_COMBOS; i++) {
+        for (const enum keymap_pos *p = keymap_combos[i].positions; *p != POS_NONE; p++) {
+            if (*p == pos) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static bool has_hrm_entry(enum keymap_pos pos)
+{
+    for (size_t i = 0; i < KEYMAP_HRM_COUNT; i++) {
+        if (keymap_hrm_table[i].position == pos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void assert_report_keys(struct keymap_held actual, uint8_t mods, const uint8_t *keys)
+{
+    struct keymap_held expected = {0};
+
+    expected.mods = mods;
+    for (; *keys != NO_KEY; keys++) {
+        expected.keys[*keys / 8] |= (uint8_t)(1u << (*keys % 8));
+    }
+    TEST_ASSERT_EQUAL_HEX8(expected.mods, actual.mods);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(expected.keys, actual.keys, KEYMAP_USAGE_BYTES);
+}
+
+static void assert_received(const struct report_spec *expected, size_t count)
+{
+    TEST_ASSERT_EQUAL_size_t(count, sent_count);
+    for (size_t i = 0; i < count; i++) {
+        assert_report_keys(sent[i], expected[i].mods, expected[i].keys);
+    }
+}
+
+static void assert_nothing_received(void)
+{
+    TEST_ASSERT_EQUAL_size_t(0, sent_count);
+}
+
+static void forget(void)
+{
+    sent_count = 0;
+}
+
+void setUp(void)
+{
+    pipeline_init(&pl, test_layers);
+    now_ms = 0;
+    sent_count = 0;
+    for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
+        set_depth((enum keymap_pos)pos, 0);
+    }
+    scan_for_ms(PIPELINE_ZERO_SAMPLES);
+}
+
+void tearDown(void)
+{
+}
+
+/* --------------------------------------------------------------------- */
+/* One key                                                               */
+/* --------------------------------------------------------------------- */
+
+void test_keys_at_rest_report_nothing(void)
+{
+    scan_for_ms(1000);
+    assert_nothing_received();
+}
+
+void test_press_to_actuation_reports_the_key(void)
+{
+    const struct report_spec expected[] = {{0, {KC_A}}};
+
+    set_depth(KEY_A, PIPELINE_ACTUATION_ADC);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+void test_press_short_of_actuation_reports_nothing(void)
+{
+    set_depth(KEY_A, PIPELINE_ACTUATION_ADC - 1);
+    scan_for_ms(10);
+    assert_nothing_received();
+}
+
+void test_key_held_down_reports_once(void)
+{
+    const struct report_spec expected[] = {{0, {KC_A}}};
+
+    set_depth(KEY_A, DOWN);
+    scan_for_ms(1000);
+    assert_received(expected, LEN(expected));
+}
+
+void test_release_reports_the_key_up(void)
+{
+    const struct report_spec expected[] = {{0, {KC_A}}, {0, {NO_KEY}}};
+
+    set_depth(KEY_A, DOWN);
+    scan();
+    set_depth(KEY_A, 0);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+void test_key_resting_above_another_keys_press_stays_up(void)
+{
+    const struct report_spec expected[] = {{0, {KC_A}}};
+
+    TEST_ASSERT_GREATER_THAN_UINT16(rest_of(KEY_A) + DOWN, rest_of(KEY_B));
+    set_depth(KEY_A, DOWN);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+void test_press_during_zeroing_reports_nothing(void)
+{
+    pipeline_init(&pl, test_layers);
+    set_depth(KEY_A, DOWN);
+    scan_for_ms(PIPELINE_ZERO_SAMPLES);
+    assert_nothing_received();
+}
+
+void test_init_forgets_a_key_held_down(void)
+{
+    set_depth(KEY_A, DOWN);
+    scan();
+    forget();
+
+    pipeline_init(&pl, test_layers);
+    set_depth(KEY_A, 0);
+    scan_for_ms(PIPELINE_ZERO_SAMPLES + 10);
+    assert_nothing_received();
+}
+
+/* --------------------------------------------------------------------- */
+/* Rapid trigger                                                         */
+/* --------------------------------------------------------------------- */
+
+void test_reversal_releases_and_presses_again_above_the_release_point(void)
+{
+    const struct report_spec expected[] = {{0, {KC_A}}, {0, {NO_KEY}}, {0, {KC_A}}};
+    const uint16_t deep = 2 * PIPELINE_ACTUATION_ADC;
+
+    set_depth(KEY_A, deep);
+    scan();
+    set_depth(KEY_A, deep - PIPELINE_RT_SENSITIVITY_ADC);
+    scan();
+    set_depth(KEY_A, deep);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+void test_travel_short_of_the_sensitivity_changes_nothing(void)
+{
+    const struct report_spec expected[] = {{0, {KC_A}}};
+    const uint16_t deep = 2 * PIPELINE_ACTUATION_ADC;
+
+    set_depth(KEY_A, deep);
+    scan();
+    set_depth(KEY_A, deep - PIPELINE_RT_SENSITIVITY_ADC + 1);
+    scan();
+    set_depth(KEY_A, deep);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+/* --------------------------------------------------------------------- */
+/* Order within a scan                                                   */
+/* --------------------------------------------------------------------- */
+
+void test_two_presses_in_one_scan_report_in_position_order(void)
+{
+    const struct report_spec expected[] = {{0, {KC_A}}, {0, {KC_A, KC_B}}};
+
+    set_depth(KEY_B, DOWN);
+    set_depth(KEY_A, DOWN);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+/*
+ * b goes up in the scan a goes down.  a has the earlier position, so
+ * feeding the scan in position order alone would show the host a and b
+ * held together.
+ */
+void test_release_is_reported_before_a_press_of_the_same_scan(void)
+{
+    const struct report_spec expected[] = {{0, {NO_KEY}}, {0, {KC_A}}};
+
+    set_depth(KEY_B, DOWN);
+    scan();
+    forget();
+
+    set_depth(KEY_B, 0);
+    set_depth(KEY_A, DOWN);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+/*
+ * With KEYMAP_QUEUE_LEN events waiting, the undecided tap-hold press
+ * among them, one more event makes it a tap.  Taps of one letter fill
+ * the queue, a press or a release per scan.  The tap-hold key reaches
+ * its hold depth in the scan of the last event, so its depth sample has
+ * to go first.
+ */
+void test_depth_decides_a_hold_before_an_event_of_the_same_scan(void)
+{
+    const uint8_t queued = KEYMAP_QUEUE_LEN - 1;
+
+    set_depth(POS_HOLD, DOWN);
+    scan();
+    for (uint8_t i = 0; i < queued; i++) {
+        set_depth(KEY_A, i % 2 == 0 ? DOWN : 0);
+        scan();
+    }
+    assert_nothing_received();
+
+    set_depth(POS_HOLD, KEYMAP_TAP_HOLD_DEPTH_ADC);
+    set_depth(KEY_A, queued % 2 == 0 ? DOWN : 0);
+    scan();
+
+    TEST_ASSERT_EQUAL_size_t(1 + queued + 1, sent_count);
+    assert_report_keys(sent[0], HID_MOD_LSFT, (const uint8_t[]){NO_KEY});
+    for (size_t i = 0; i < sent_count; i++) {
+        TEST_ASSERT_EQUAL_HEX8(HID_MOD_LSFT, sent[i].mods);
+        TEST_ASSERT_BITS_LOW(1u << (KC_E % 8), sent[i].keys[KC_E / 8]);
+    }
+}
+
+/* --------------------------------------------------------------------- */
+/* Tap-hold                                                              */
+/* --------------------------------------------------------------------- */
+
+void test_light_tap_of_a_tap_hold_key_types_its_tap_key(void)
+{
+    const struct report_spec expected[] = {{0, {KC_E}}, {0, {NO_KEY}}};
+
+    set_depth(POS_HOLD, DOWN);
+    scan_for_ms(20);
+    assert_nothing_received();
+
+    set_depth(POS_HOLD, 0);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+void test_tap_hold_key_becomes_a_hold_at_its_depth_threshold(void)
+{
+    const struct report_spec expected[] = {{HID_MOD_LSFT, {NO_KEY}}};
+
+    set_depth(POS_HOLD, DOWN);
+    scan();
+    set_depth(POS_HOLD, KEYMAP_TAP_HOLD_DEPTH_ADC);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+void test_tap_hold_key_becomes_a_hold_after_its_time_threshold(void)
+{
+    const struct report_spec expected[] = {{HID_MOD_LSFT, {NO_KEY}}};
+    const uint32_t threshold_ms = KEYMAP_TAP_HOLD_TIME_MS;
+
+    set_depth(POS_HOLD, DOWN);
+    scan();
+    scan_for_ms(threshold_ms - 1);
+    assert_nothing_received();
+
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+/* --------------------------------------------------------------------- */
+/* Thresholds                                                            */
+/* --------------------------------------------------------------------- */
+
+/* These tests would drive combos and the keymap_hrm_table instead of what they name. */
+void test_positions_are_in_no_combo(void)
+{
+    TEST_ASSERT_FALSE(in_a_combo(KEY_A));
+    TEST_ASSERT_FALSE(in_a_combo(KEY_B));
+    TEST_ASSERT_FALSE(in_a_combo(POS_HOLD));
+    TEST_ASSERT_FALSE(has_hrm_entry(POS_HOLD));
+}
+
+/* A key that actuated at its hold depth would be a hold on every press. */
+void test_actuation_is_shallower_than_every_tap_hold_depth(void)
+{
+    TEST_ASSERT_LESS_THAN_UINT16(KEYMAP_TAP_HOLD_DEPTH_ADC, PIPELINE_ACTUATION_ADC);
+    for (size_t i = 0; i < KEYMAP_HRM_COUNT; i++) {
+        TEST_ASSERT_LESS_THAN_UINT16(keymap_hrm_table[i].depth_threshold_adc,
+                                     PIPELINE_ACTUATION_ADC);
+    }
+}
+
+/* --------------------------------------------------------------------- */
+
+int main(void)
+{
+    UNITY_BEGIN();
+
+    RUN_TEST(test_keys_at_rest_report_nothing);
+    RUN_TEST(test_press_to_actuation_reports_the_key);
+    RUN_TEST(test_press_short_of_actuation_reports_nothing);
+    RUN_TEST(test_key_held_down_reports_once);
+    RUN_TEST(test_release_reports_the_key_up);
+    RUN_TEST(test_key_resting_above_another_keys_press_stays_up);
+    RUN_TEST(test_press_during_zeroing_reports_nothing);
+    RUN_TEST(test_init_forgets_a_key_held_down);
+
+    RUN_TEST(test_reversal_releases_and_presses_again_above_the_release_point);
+    RUN_TEST(test_travel_short_of_the_sensitivity_changes_nothing);
+
+    RUN_TEST(test_two_presses_in_one_scan_report_in_position_order);
+    RUN_TEST(test_release_is_reported_before_a_press_of_the_same_scan);
+    RUN_TEST(test_depth_decides_a_hold_before_an_event_of_the_same_scan);
+
+    RUN_TEST(test_light_tap_of_a_tap_hold_key_types_its_tap_key);
+    RUN_TEST(test_tap_hold_key_becomes_a_hold_at_its_depth_threshold);
+    RUN_TEST(test_tap_hold_key_becomes_a_hold_after_its_time_threshold);
+
+    RUN_TEST(test_positions_are_in_no_combo);
+    RUN_TEST(test_actuation_is_shallower_than_every_tap_hold_depth);
+
+    return UNITY_END();
+}
