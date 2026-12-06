@@ -23,6 +23,9 @@
  *     stack when the host stopped polling.  It cannot be taken back, so
  *     the host receives it late, just before the newest state.  A
  *     shorter pause loses nothing.  The queue is sent in order after it.
+ *   - A bus reset cancels the report in flight, and the USB stack reports
+ *     that as sent.  The host starts again with every key up and next
+ *     hears of the keys when one of them changes.
  *
  * Not handled yet: waking a suspended host, the lock LEDs a host sets,
  * and the idle rate, which is accepted but never repeats a report.

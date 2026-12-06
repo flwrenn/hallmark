@@ -234,6 +234,22 @@ static int add_configuration(void)
     return err;
 }
 
+/*
+ * Console lines written before the host configures the device wait in
+ * the CDC ACM UART's buffer, and only the next write sends them.  This
+ * line is that write, so the boot log reaches a host that took longer
+ * than the log thread's start-up delay, such as one waiting on the
+ * user to allow a new accessory.
+ */
+static void on_usb_msg(struct usbd_context *const ctx, const struct usbd_msg *const msg)
+{
+    ARG_UNUSED(ctx);
+
+    if (msg->type == USBD_MSG_CONFIGURATION && msg->status != 0) {
+        LOG_INF("USB host configured the device");
+    }
+}
+
 int hid_init(void)
 {
     int err;
@@ -248,6 +264,9 @@ int hid_init(void)
     }
     if (err == 0) {
         err = add_configuration();
+    }
+    if (err == 0) {
+        err = usbd_msg_register_cb(&hid_usbd, on_usb_msg);
     }
     if (err == 0) {
         err = usbd_init(&hid_usbd);
