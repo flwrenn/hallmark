@@ -25,16 +25,31 @@
 | Keymap config | Central | Layer arrays, HRM thresholds, hand sets, combos, SOCD pairs, and macros as `const` tables. Vocabulary (layers, positions, keycodes, action encoding) in `keymap_config.h`. | `keymap_config.c` |
 | Packet | All | Inter-half packet: 15 bytes (sync, half id, 6x16-bit positions, CRC-8/SMBUS). Pack, unpack, and a byte-stream parser that resyncs after garbage or a lost sync byte. The Transport module moves the bytes. | `packet.c` |
 | Calibration | Each half | Per-key rest baseline: averaged at boot, then tracked while the key is at rest and held while it is pressed. Turns a reading into depth above rest in ADC counts, so every key shares one set of rapid trigger thresholds. | `calibration.c` |
+| HE Scan | Each half | One half's 18-key scan as data: the order of the MUX addresses, the key on each MUX channel, and each key's keymap position. Turns one scan's samples into a reading per key, flips a sensor whose output falls on a press, and passes each reading through Calibration to get depth. It also plans the averaging. The SAADC oversamples correctly only with one channel enabled, so the three MUX outputs are read either as three oversampled bursts per address or as one three-channel conversion repeated and averaged here. One config field picks, and the driver runs either plan the same way. | `he_scan.c` |
 
 ### Implemented (Zephyr drivers, not host-tested)
 
 | Module | Runs On | Purpose | Source |
 |--------|---------|---------|--------|
 | Transport | All | Phase 1 UART link between halves. Owns one UART through the async API: sends a packed frame by DMA, and receives by DMA into rotating one-packet buffers whose bytes go to the Packet parser, which calls back with each valid packet from the UART interrupt. Restarts reception after a line error and counts frames, rejected candidates, line errors, restarts the driver refused, and refused sends. Built into the firmware but not wired into `main.c` yet; the Stage 3 instrument (`prototyping/stage3-uart/`) is its first user. Planned: BLE (Phase 2). | `transport.c` |
+| HE Scan driver | Each half | Runs the HE Scan plan on the SAADC registers and the MUX address lines: three CD74HC4051 outputs on AIN0, AIN5, and AIN7, and shared address lines on P0.17, P0.20, and P0.22, the Stage 5 assignment in `firmware/app.overlay`. As in the Stage 2 instrument (`prototyping/stage2-mux/`), the address changes in one OUT register write and the settle delay counts from that write. It polls the SAADC with the CPU awake. The PPI chain (#22) is not built. It owns the SAADC, so the Zephyr ADC driver stays off. Built into the firmware but not wired into `main.c` yet. No board has run it. See [HE Scan: not measured](#he-scan-not-measured). | `he_scan_hw.c` |
+
+### HE Scan: not measured
+
+No board has run HE Scan. Host tests cover `he_scan.c`. The driver is compiled and nothing more.
+
+- **Averaging.** The default is 4x bursts on one input at a time. Stage 1 measured that setting's noise on a single input, and Stage 2's scan-time arithmetic models it. A three-channel scan averaged in software has no measurement behind it. Stage 2's result picks. Its answer goes into `averaging` and `samples_log2` in `he_scan_default_config`.
+- **Settle delay and acquisition time.** The defaults, 10 us and 3 us, are placeholders until Stage 2's `settle` sweep.
+- **Scan time.** `he_scan_hw_run()` returns it. Whether 18 keys fit Stage 2's 500 us budget is open (#21).
+- **AIN5 and AIN7.** Stage 2 wires one MUX on AIN0.
+- **Changing the SAADC input between bursts.** The burst plan points SAADC channel 0 at the next MUX output while the SAADC stays enabled. The Stage 2 instrument never changes its input.
+- **Sensor polarity.** `polarity` assumes that the A1304 output rises on a press. Stage 1 with a sensor decides.
+- **Key map.** `he_scan_key_map` is a placeholder until the PCB is routed. A right half whose PCB mirrors the left one needs a map of its own.
+- **Calibration settings.** They are the fixture values from `tests/calibration/`, not tuned ones.
+- **Interrupts.** The driver turns interrupts off for one address step at a time. What that costs the UART link and USB is not measured, and neither is BLE with scanning active.
 
 ### Planned
 
 | Module | Runs On | Purpose |
 |--------|---------|---------|
-| HE Scan | Each half | SAADC + MUX scanning, calibration offsets |
 | Power Manager | Each half | Adaptive scan rate, deep sleep, battery monitoring |
