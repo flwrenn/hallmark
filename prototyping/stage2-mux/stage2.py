@@ -398,7 +398,9 @@ def grade_settle(points, src, dst, info):
     """Each delay runs step src->dst (forward) and dst->src (back). Each reading after a switch
     is compared with the same channel's settled reading from the other step at that delay: the
     reading of the channel it was primed on for STEP_PRIME_US. The SAADC holds its sample at the
-    end of acquisition, so the graded time is the delay plus acq_us."""
+    end of acquisition, so the graded time is the delay plus acq_us. A sweep already settled at
+    its first delay only bounds that time from above, so it is graded only when the bound
+    passes."""
     step = min(abs(float(p.forward["from_mean"]) - float(p.back["from_mean"])) for p in points)
     if step < MIN_STEP_COUNTS:
         return Row("MUX settling", f"channels {src} and {dst} are only {step:.0f} counts apart, "
@@ -415,11 +417,16 @@ def grade_settle(points, src, dst, info):
                    "<5us", ">20us", "FAIL")
     worst = max(fwd, back)
     acq = int(info["acq_us"])
+    result = grade(worst + acq, lambda v: v < 5, lambda v: v > 20)
+    if worst == points[0].settle_us and result != "PASS":
+        return Row("MUX settling", f"settled at the first swept delay ({worst} us), so the {acq} "
+                                   f"us acquisition time sets the {worst + acq} us from switch to "
+                                   "sample, not the MUX; rerun with --acq 3", "<5us", ">20us",
+                   "inconclusive")
     measured = (f"{worst + acq} us from switch to sample: {worst} us programmed delay + {acq} us "
                 f"acquisition (ch{src}->ch{dst} {fwd} us, ch{dst}->ch{src} {back} us delay), "
                 f"{step:.0f}-count step, 1x oversampling")
-    return Row("MUX settling", measured, "<5us", ">20us",
-               grade(worst + acq, lambda v: v < 5, lambda v: v > 20))
+    return Row("MUX settling", measured, "<5us", ">20us", result)
 
 
 def sweep_delays(acq_us):

@@ -76,14 +76,14 @@ class FakeBoard(stage2.Board):
         return self.lines.pop(0)
 
 
-def run(measure, board, **opts):
+def run(measure, board, info=INFO, **opts):
     """Runs one measurement against board and returns its rows by metric and its CSV rows."""
     with tempfile.TemporaryDirectory() as out:
         args = argparse.Namespace(yes=True, seconds=None, out=out, step_n=200, src=None,
                                   dst=None, key=None, near=None)
         vars(args).update(opts)
         with contextlib.redirect_stdout(io.StringIO()):
-            rows = measure(board, INFO, args)
+            rows = measure(board, info, args)
         (name,) = os.listdir(out)
         with open(os.path.join(out, name)) as f:
             table = list(csv.reader(line for line in f if not line.startswith("#")))
@@ -113,21 +113,22 @@ class Scan(unittest.TestCase):
         self.assertEqual(self.grade(scans(500_000, 300_000)).result, "FAIL")
 
 
-def first_order(levels, tau_us):
+def first_order(levels, tau_us, acq_us=ACQ_US):
     """A MUX output that moves from the previous channel's level toward the new one with time
     constant tau_us, sampled at the end of the settle delay plus the acquisition time. The from
     reading is primed for the app's STEP_PRIME_US after the previous step's to channel."""
     def model(src, dst, settle_us):
         tau = tau_us(src, dst) if callable(tau_us) else tau_us
-        left = math.exp(-(settle_us + ACQ_US) / tau)
-        primed = math.exp(-(PRIME_US + ACQ_US) / tau)
+        left = math.exp(-(settle_us + acq_us) / tau)
+        primed = math.exp(-(PRIME_US + acq_us) / tau)
         return (levels[dst] + (levels[src] - levels[dst]) * left,
                 levels[src] + (levels[dst] - levels[src]) * primed)
     return model
 
 
-def settle_row(model, src=0, dst=1):
-    rows, _ = run(stage2.measure_settle, FakeBoard(step=model), src=src, dst=dst)
+def settle_row(model, src=0, dst=1, acq_us=ACQ_US):
+    info = {**INFO, "acq_us": str(acq_us)}
+    rows, _ = run(stage2.measure_settle, FakeBoard(step=model), info, src=src, dst=dst)
     return rows["MUX settling"]
 
 
@@ -157,6 +158,26 @@ class Settle(unittest.TestCase):
         row = settle_row(first_order(self.levels, 2.9))
         self.assertEqual(row.result, "between")
         self.assertTrue(row.measured.startswith("20 us from switch to sample: 17 us programmed"))
+
+    def test_settling_at_the_first_delay_passes_under_the_shortest_acquisition(self):
+        # 800 counts * exp(-3 / 0.3) is under 1 count, so the 0 us delay is already settled.
+        row = settle_row(first_order(self.levels, 0.3))
+        self.assertEqual(row.result, "PASS")
+        self.assertTrue(row.measured.startswith("3 us from switch to sample: 0 us programmed"))
+
+    def test_settling_at_the_first_delay_is_not_graded_under_a_longer_acquisition(self):
+        for acq in (5, 10, 40):
+            with self.subTest(acq=acq):
+                row = settle_row(first_order(self.levels, 0.3, acq), acq_us=acq)
+                self.assertEqual(row.result, "inconclusive")
+                self.assertIn(f"the {acq} us acquisition time", row.measured)
+                self.assertIn("--acq 3", row.measured)
+
+    def test_a_delay_the_sweep_brackets_is_graded_under_a_longer_acquisition(self):
+        # 800 counts * exp(-(s + 10) / 2) <= 1 needs s >= 3.4: a 4 us delay, 14 us to the sample.
+        row = settle_row(first_order(self.levels, 2.0, 10), acq_us=10)
+        self.assertEqual(row.result, "between")
+        self.assertTrue(row.measured.startswith("14 us from switch to sample: 4 us programmed"))
 
     def test_slow_settling_fails(self):
         self.assertEqual(settle_row(first_order(self.levels, 5.0)).result, "FAIL")
