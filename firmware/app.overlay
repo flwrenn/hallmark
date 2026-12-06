@@ -18,3 +18,18 @@
 		mux-ains = <0 5 7>;
 	};
 };
+
+/*
+ * The USB HID keyboard hid.c registers.  in-report-size is
+ * BOOT_REPORT_SIZE (boot_report.h); hid.c fails the build if they differ.
+ */
+
+/ {
+	hid_keyboard: hid_keyboard {
+		compatible = "zephyr,hid-device";
+		label = "Hallmark Keyboard";
+		protocol-code = "keyboard";
+		in-report-size = <8>;
+		in-polling-period-us = <1000>;
+	};
+};
