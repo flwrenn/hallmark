@@ -6,10 +6,12 @@ const {
   PROJECT_ID,
   STATUS_FIELD_ID,
   PR_OPEN_OPTION_ID,
+  BACKLOG_OPTION_ID,
   referencedIssues,
   findProjectItem,
   setFieldValue,
   addPullRequest,
+  addIssue,
 } = require('./project.js');
 
 const item = (projectId, id = 'ITEM') => ({ id, project: { id: projectId } });
@@ -153,4 +155,18 @@ test('addPullRequest sets PR Open again when project automation overwrites it', 
     ['NEW', PR_OPEN_OPTION_ID],
   ]);
   assert.deepEqual(overwritten, ['BACKLOG']);
+});
+
+test('addIssue adds an issue missing from the project and sets it to Backlog', async () => {
+  const github = fakeGithub([added('NEW'), {}]);
+  await addIssue(github, 'ISSUE_NODE');
+  assert.match(github.calls[0].query, /addProjectV2ItemById/);
+  assert.deepEqual(github.calls[0].variables, { projectId: PROJECT_ID, contentId: 'ISSUE_NODE' });
+  assert.deepEqual(statusWrites(github), [['NEW', BACKLOG_OPTION_ID]]);
+});
+
+test('addIssue keeps the Status of an issue that already has one', async () => {
+  const github = fakeGithub([added('OLD', 'IN_PROGRESS')]);
+  await addIssue(github, 'ISSUE_NODE');
+  assert.deepEqual(statusWrites(github), []);
 });

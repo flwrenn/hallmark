@@ -1,0 +1,32 @@
+name: Issue status
+
+on:
+  issues:
+    types: [opened]
+
+jobs:
+  set-issue-status:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Add issue to the project as Backlog
+        if: env.PROJECT_TOKEN != ''
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ env.PROJECT_TOKEN }}
+          script: |
+            const { addIssue } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/project.js`);
+            const issue = context.payload.issue;
+            try {
+              await addIssue(github, issue.node_id);
+              console.log(`Issue #${issue.number} is in the project`);
+            } catch (error) {
+              core.warning(`Failed to add issue #${issue.number} to the project: ${error.message}`);
+            }
