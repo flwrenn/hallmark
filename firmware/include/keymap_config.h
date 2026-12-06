@@ -198,6 +198,9 @@ enum keymap_pos {
 #define KC_RALT 0xE6
 #define KC_RGUI 0xE7
 
+/* The bit of a modifier keycode in the modifier byte of a HID keyboard report. */
+#define KM_MOD_BIT(kc) ((uint8_t)(1u << ((kc) - KC_LCTL)))
+
 /*
  * Actions
  *

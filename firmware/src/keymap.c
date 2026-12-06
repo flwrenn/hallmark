@@ -7,8 +7,6 @@
 
 #include <stddef.h>
 
-#define MOD_BIT(usage) ((uint8_t)(1u << ((usage) - KC_LCTL)))
-
 _Static_assert(KEYMAP_LAYERS <= 16, "layer masks are 16 bits wide");
 _Static_assert(KEYMAP_MAX_REPORTS <= UINT8_MAX, "report counts are 8 bits wide");
 
@@ -92,7 +90,7 @@ static struct keymap_hold usage_hold(uint8_t usage, uint8_t weak_mods)
     struct keymap_hold hold = {.weak_mods = weak_mods};
 
     if (usage >= KC_LCTL && usage <= KC_RGUI) {
-        hold.mods |= MOD_BIT(usage);
+        hold.mods |= KM_MOD_BIT(usage);
     } else if (usage < KC_LCTL) {
         hold.usage = usage;
     }
@@ -116,7 +114,7 @@ static struct keymap_hold press_action(struct keymap_state *km, uint16_t action,
     case KM_KIND_BASIC:
         return usage_hold((uint8_t)action, 0);
     case KM_KIND_S:
-        return usage_hold((uint8_t)action, MOD_BIT(KC_LSFT));
+        return usage_hold((uint8_t)action, KM_MOD_BIT(KC_LSFT));
     case KM_KIND_MO:
         hold.layers = layer_bit(action & ~KM_KIND_MO);
         break;
@@ -133,7 +131,7 @@ static struct keymap_hold press_action(struct keymap_state *km, uint16_t action,
         if (decision != HRM_HOLD) {
             return usage_hold((uint8_t)action, 0);
         }
-        hold.mods = MOD_BIT(KC_LCTL + ((action >> 8) & 0x07));
+        hold.mods = KM_MOD_BIT(KC_LCTL + ((action >> 8) & 0x07));
         break;
     default:
         break;
