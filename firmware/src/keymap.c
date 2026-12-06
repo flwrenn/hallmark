@@ -1,14 +1,22 @@
 /*
- * Keymap implementation -- layer resolution, tap-hold decisions, and
- * the reports the host receives.
+ * Keymap implementation -- layer resolution, combos, tap-hold
+ * decisions, and the reports the host receives.
  */
 
 #include "keymap.h"
 
 #include <stddef.h>
 
+/* What combo_for_oldest returns when the oldest press is a key of its own. */
+#define COMBO_NONE (-1)
+
+/* What combo_for_oldest returns while later presses could still complete a combo. */
+#define COMBO_WAIT (-2)
+
 _Static_assert(KEYMAP_LAYERS <= 16, "layer masks are 16 bits wide");
 _Static_assert(KEYMAP_MAX_REPORTS <= UINT8_MAX, "report counts are 8 bits wide");
+_Static_assert(KEYMAP_KEYS <= 64, "position sets are 64 bits wide");
+_Static_assert(KEYMAP_COMBOS < UINT8_MAX, "combo_of holds a combo index plus 1");
 
 /* --------------------------------------------------------------------- */
 
@@ -24,13 +32,19 @@ static uint16_t layer_bit(unsigned int layer)
     return layer < KEYMAP_LAYERS ? (uint16_t)(1u << layer) : 0;
 }
 
-/* L_BASE, the toggled layers, and every layer a held position keeps active. */
+/* The bit of a position in a set of positions. */
+static uint64_t pos_bit(enum keymap_pos pos)
+{
+    return (uint64_t)1 << pos;
+}
+
+/* L_BASE, the toggled layers, and every layer a hold keeps active. */
 static uint16_t active_layers(const struct keymap_state *km)
 {
     uint16_t active = (uint16_t)(km->toggled | (1u << L_BASE));
 
-    for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
-        active |= km->holds[pos].layers;
+    for (int slot = 0; slot < KEYMAP_HOLDS; slot++) {
+        active |= km->holds[slot].layers;
     }
     return active;
 }
@@ -225,16 +239,16 @@ static bool socd_loses(const struct keymap_state *km, enum keymap_pos pos)
 /* Ends the Shift of every KM_S key still down, so it never shifts a later press. */
 static void clear_weak_mods(struct keymap_state *km)
 {
-    for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
-        km->holds[pos].weak_mods = 0;
+    for (int slot = 0; slot < KEYMAP_HOLDS; slot++) {
+        km->holds[slot].weak_mods = 0;
     }
 }
 
 /* Ends the consumer usage of every key still down, so a consumer key takes over. */
 static void clear_consumer(struct keymap_state *km)
 {
-    for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
-        km->holds[pos].consumer = 0;
+    for (int slot = 0; slot < KEYMAP_HOLDS; slot++) {
+        km->holds[slot].consumer = 0;
     }
 }
 
@@ -247,8 +261,8 @@ static void take_one_shot(struct keymap_state *km, struct keymap_hold *key)
 {
     key->weak_mods |= km->one_shot;
     km->one_shot = 0;
-    for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
-        km->holds[pos].one_shot = 0;
+    for (int slot = 0; slot < KEYMAP_HOLDS; slot++) {
+        km->holds[slot].one_shot = 0;
     }
 }
 
@@ -332,10 +346,18 @@ static void apply_key_press(struct keymap_state *km, enum keymap_pos pos, enum h
     apply_press(km, pos, km->layers[layer][pos], decision, before, out);
 }
 
+/*
+ * A position went up.  It releases its own slot, or, if a combo took
+ * its press, the slot of that combo's output, which the first of the
+ * combo's keys to go up empties.
+ */
 static void apply_release(struct keymap_state *km, enum keymap_pos pos, struct keymap_reports *out)
 {
-    km->one_shot |= km->holds[pos].one_shot;
-    km->holds[pos] = (struct keymap_hold){0};
+    int slot = km->combo_of[pos] != 0 ? KEYMAP_KEYS + km->combo_of[pos] - 1 : (int)pos;
+
+    km->combo_of[pos] = 0;
+    km->one_shot |= km->holds[slot].one_shot;
+    km->holds[slot] = (struct keymap_hold){0};
     socd_edge(km, pos, false);
     out->report[out->count++] = keymap_get_held(km);
 }
@@ -348,40 +370,164 @@ static bool oldest_is_undecided(const struct keymap_state *km)
            oldest->hrm.action == HRM_PENDING;
 }
 
-static void drop_oldest(struct keymap_state *km)
+/* Removes the waiting event at index. */
+static void drop(struct keymap_state *km, int index)
 {
     km->queued--;
-    for (int i = 0; i < km->queued; i++) {
+    for (int i = index; i < km->queued; i++) {
         km->queue[i] = km->queue[i + 1];
     }
 }
 
-/* Applies waiting events, oldest first, up to the first undecided tap-hold press. */
+/* The positions of a combo, as a set. */
+static uint64_t combo_keys(const struct keymap_combo *combo)
+{
+    uint64_t keys = 0;
+
+    for (int i = 0; i < KEYMAP_COMBO_MAX_KEYS && combo->positions[i] != POS_NONE; i++) {
+        keys |= pos_bit(combo->positions[i]);
+    }
+    return keys;
+}
+
+/* The combo made of exactly these positions, else COMBO_NONE. */
+static int combo_of_keys(const struct keymap_state *km, uint64_t keys)
+{
+    for (int i = 0; i < km->combo_count; i++) {
+        if (combo_keys(&km->combos[i]) == keys) {
+            return i;
+        }
+    }
+    return COMBO_NONE;
+}
+
+/* How many combos have all of these positions. */
+static int combos_with_keys(const struct keymap_state *km, uint64_t keys)
+{
+    int count = 0;
+
+    for (int i = 0; i < km->combo_count; i++) {
+        count += (keys & ~combo_keys(&km->combos[i])) == 0;
+    }
+    return count;
+}
+
+/*
+ * Whether the oldest waiting event, a press, starts a combo: the
+ * combo's index, COMBO_NONE when the press is a key of its own, or
+ * COMBO_WAIT while later presses could still complete a combo.  With
+ * closed set, the chord ends where the queue does, so nothing waits.
+ *
+ * The chord is the oldest press and the presses behind it, while some
+ * combo has all of them.  Releases of other positions do not break it,
+ * but a position that went up cannot join it, because its release
+ * would then apply after the combo.  keymap.h lists what closes it.
+ */
+static int combo_for_oldest(const struct keymap_state *km, bool closed)
+{
+    uint32_t start_ms = km->queue[0].hrm.press_start_ms;
+    uint64_t chord = 0;
+    uint64_t released = 0;
+    int combo = COMBO_NONE;
+
+    for (int i = 0; i < km->queued; i++) {
+        const struct keymap_event *event = &km->queue[i];
+        uint64_t key = pos_bit(event->pos);
+
+        if (!event->down && (chord & key)) {
+            return combo;
+        }
+        if (!event->down) {
+            released |= key;
+            continue;
+        }
+        if ((released & key) || event->hrm.press_start_ms - start_ms > KEYMAP_COMBO_TIMEOUT_MS ||
+            combos_with_keys(km, chord | key) == 0) {
+            return combo;
+        }
+        chord |= key;
+        if (combo_of_keys(km, chord) != COMBO_NONE) {
+            combo = combo_of_keys(km, chord);
+        }
+    }
+    if (closed || km->now_ms - start_ms > KEYMAP_COMBO_TIMEOUT_MS) {
+        return combo;
+    }
+    if (combo_of_keys(km, chord) != COMBO_NONE && combos_with_keys(km, chord) == 1) {
+        return combo;
+    }
+    return COMBO_WAIT;
+}
+
+/*
+ * A combo reaches the host in place of its keys.  Their presses, the
+ * first waiting press of each, leave the queue, and each position
+ * remembers the combo until it goes up.
+ */
+static void apply_combo(struct keymap_state *km, int combo, struct keymap_reports *out)
+{
+    uint64_t keys = combo_keys(&km->combos[combo]);
+    int i = 0;
+
+    while (i < km->queued) {
+        const struct keymap_event *event = &km->queue[i];
+
+        if (event->down && (keys & pos_bit(event->pos))) {
+            keys &= ~pos_bit(event->pos);
+            km->combo_of[event->pos] = (uint8_t)(combo + 1);
+            drop(km, i);
+        } else {
+            i++;
+        }
+    }
+    apply_press(km, KEYMAP_KEYS + combo, km->combos[combo].output, HRM_TAP, keymap_get_held(km),
+                out);
+}
+
+/*
+ * Applies waiting events, oldest first, up to the first press that
+ * still waits: on a combo, or on its own tap-hold decision.
+ */
 static void drain(struct keymap_state *km, struct keymap_reports *out)
 {
-    while (km->queued > 0 && !oldest_is_undecided(km)) {
+    while (km->queued > 0) {
         const struct keymap_event *oldest = &km->queue[0];
+        int combo = oldest->down ? combo_for_oldest(km, false) : COMBO_NONE;
 
-        if (oldest->down) {
+        if (combo == COMBO_WAIT || (combo == COMBO_NONE && oldest_is_undecided(km))) {
+            return;
+        }
+        if (combo != COMBO_NONE) {
+            apply_combo(km, combo, out);
+        } else if (oldest->down) {
             apply_key_press(km, oldest->pos, oldest->hrm.action, out);
+            drop(km, 0);
         } else {
             apply_release(km, oldest->pos, out);
+            drop(km, 0);
         }
-        drop_oldest(km);
     }
 }
 
 /*
  * Queues an event behind those waiting and applies what it can.  A
- * queue still full after draining starts with an undecided tap-hold
- * press, which becomes a tap to make room.
+ * queue still full after draining starts with a press that waits.  To
+ * make room its chord closes as it stands: a complete combo applies,
+ * else the press is a key of its own, and a tap if undecided.
  */
 static void push(struct keymap_state *km, struct keymap_event event, struct keymap_reports *out)
 {
     drain(km, out);
     if (km->queued == KEYMAP_QUEUE_LEN) {
-        apply_key_press(km, km->queue[0].pos, HRM_TAP, out);
-        drop_oldest(km);
+        enum hrm_action decision = km->queue[0].hrm.action;
+        int combo = combo_for_oldest(km, true);
+
+        if (combo != COMBO_NONE) {
+            apply_combo(km, combo, out);
+        } else {
+            apply_key_press(km, km->queue[0].pos, decision == HRM_HOLD ? HRM_HOLD : HRM_TAP, out);
+            drop(km, 0);
+        }
         drain(km, out);
     }
     km->queue[km->queued++] = event;
@@ -403,10 +549,20 @@ static struct keymap_event *waiting_press(struct keymap_state *km, enum keymap_p
 
 void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
 {
-    *km = (struct keymap_state){.layers = layers};
+    *km = (struct keymap_state){
+            .layers = layers,
+            .combos = keymap_combos,
+            .combo_count = KEYMAP_COMBOS,
+    };
     for (int i = 0; i < KEYMAP_SOCD_PAIRS; i++) {
         socd_init(&km->socd[i]);
     }
+}
+
+void keymap_set_combos(struct keymap_state *km, const struct keymap_combo *combos, uint8_t count)
+{
+    km->combos = combos;
+    km->combo_count = count < KEYMAP_COMBOS ? count : KEYMAP_COMBOS;
 }
 
 struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos, uint16_t depth,
@@ -418,6 +574,7 @@ struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos,
         struct keymap_event press = {.pos = pos, .down = true};
         struct hrm_config cfg = tap_hold_config(pos);
 
+        km->now_ms = timestamp_ms;
         hrm_press(&press.hrm, timestamp_ms);
         hrm_update(&press.hrm, depth, timestamp_ms, &cfg);
         push(km, press, &out);
@@ -449,6 +606,7 @@ struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos
     if (press != NULL) {
         struct hrm_config cfg = tap_hold_config(pos);
 
+        km->now_ms = timestamp_ms;
         hrm_update(&press->hrm, depth, timestamp_ms, &cfg);
         drain(km, &out);
     }
@@ -459,10 +617,10 @@ struct keymap_held keymap_get_held(const struct keymap_state *km)
 {
     struct keymap_held held = {.mods = km->one_shot};
 
-    for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
-        struct keymap_hold hold = km->holds[pos];
+    for (int slot = 0; slot < KEYMAP_HOLDS; slot++) {
+        struct keymap_hold hold = km->holds[slot];
 
-        if (socd_loses(km, (enum keymap_pos)pos)) {
+        if (slot < KEYMAP_KEYS && socd_loses(km, (enum keymap_pos)slot)) {
             continue;
         }
         held.mods |= hold.mods;
