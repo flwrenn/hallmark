@@ -24,19 +24,11 @@ jobs:
         with:
           github-token: ${{ env.PROJECT_TOKEN }}
           script: |
-            const { findProjectItem, setFieldValue, STATUS_FIELD_ID, PR_OPEN_OPTION_ID } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/project.js`);
+            const { addPullRequest } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/project.js`);
             const pr = context.payload.pull_request;
-            const attempts = 5;
             try {
-              const item = await findProjectItem(github, pr.node_id, { attempts });
-              if (!item) {
-                core.warning(`PR #${pr.number} not in project after ${attempts} attempts. Verify project automation and token permissions.`);
-                return;
-              }
-              await setFieldValue(github, item.id, STATUS_FIELD_ID, {
-                singleSelectOptionId: PR_OPEN_OPTION_ID,
-              });
-              console.log(`PR #${pr.number} -> PR Open`);
+              const overwritten = await addPullRequest(github, pr.node_id);
+              console.log(`PR #${pr.number} -> PR Open. Status options that replaced it during the checks: ${overwritten.join(', ') || 'none'}`);
             } catch (error) {
-              core.warning(`Failed to set PR #${pr.number} to PR Open: ${error.message}`);
+              core.warning(`Failed to add PR #${pr.number} to the project as PR Open: ${error.message}`);
             }
