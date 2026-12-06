@@ -6,7 +6,6 @@ const {
   PROJECT_ID,
   STATUS_FIELD_ID,
   PR_OPEN_OPTION_ID,
-  BACKLOG_OPTION_ID,
   referencedIssues,
   findProjectItem,
   setFieldValue,
@@ -17,9 +16,7 @@ const {
 const item = (projectId, id = 'ITEM') => ({ id, project: { id: projectId } });
 const projectItems = (...items) => ({ node: { projectItems: { nodes: items } } });
 
-const added = (id, optionId) => ({
-  addProjectV2ItemById: { item: { id, fieldValueByName: optionId ? { optionId } : null } },
-});
+const added = (id) => ({ addProjectV2ItemById: { item: { id } } });
 const statusWrites = (github) =>
   github.calls
     .filter((call) => call.variables.fieldId === STATUS_FIELD_ID)
@@ -108,21 +105,15 @@ test('addPullRequest adds a PR missing from the project and sets it to PR Open',
 });
 
 test('addPullRequest sets PR Open on a PR already in the project', async () => {
-  const github = fakeGithub([added('OLD', 'BACKLOG'), {}]);
+  const github = fakeGithub([added('OLD'), {}]);
   await addPullRequest(github, 'PR_NODE');
   assert.deepEqual(statusWrites(github), [['OLD', PR_OPEN_OPTION_ID]]);
 });
 
-test('addIssue adds an issue missing from the project and sets it to Backlog', async () => {
-  const github = fakeGithub([added('NEW'), {}]);
+test('addIssue adds an issue to the project and leaves its Status alone', async () => {
+  const github = fakeGithub([added('NEW')]);
   await addIssue(github, 'ISSUE_NODE');
   assert.match(github.calls[0].query, /addProjectV2ItemById/);
   assert.deepEqual(github.calls[0].variables, { projectId: PROJECT_ID, contentId: 'ISSUE_NODE' });
-  assert.deepEqual(statusWrites(github), [['NEW', BACKLOG_OPTION_ID]]);
-});
-
-test('addIssue keeps the Status of an issue that already has one', async () => {
-  const github = fakeGithub([added('OLD', 'IN_PROGRESS')]);
-  await addIssue(github, 'ISSUE_NODE');
-  assert.deepEqual(statusWrites(github), []);
+  assert.equal(github.calls.length, 1);
 });

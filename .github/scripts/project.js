@@ -10,7 +10,6 @@
 const PROJECT_ID = 'PVT_kwHOBh2HNc4BPjfG';
 const STATUS_FIELD_ID = 'PVTSSF_lAHOBh2HNc4BPjfGzg97gkw';
 const PR_OPEN_OPTION_ID = 'df73e18b';
-const BACKLOG_OPTION_ID = 'f75ad846';
 const END_DATE_FIELD_ID = 'PVTF_lAHOBh2HNc4BPjfGzg97glk';
 
 const CLOSING_KEYWORD = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi;
@@ -27,12 +26,7 @@ const PROJECT_ITEMS_QUERY = `
 const ADD_ITEM_MUTATION = `
   mutation($projectId: ID!, $contentId: ID!) {
     addProjectV2ItemById(input: { projectId: $projectId, contentId: $contentId }) {
-      item {
-        id
-        fieldValueByName(name: "Status") {
-          ... on ProjectV2ItemFieldSingleSelectValue { optionId }
-        }
-      }
+      item { id }
     }
   }`;
 
@@ -66,40 +60,30 @@ async function setFieldValue(github, itemId, fieldId, value) {
   await github.graphql(SET_FIELD_MUTATION, { projectId: PROJECT_ID, itemId, fieldId, value });
 }
 
-// The project item for an issue or PR node, added when the project lacks it.
+// The project item id for an issue or PR node, added when the project lacks it.
 // addProjectV2ItemById returns the existing item for a node already there.
-// `status` is the item's Status option id, or null when it has none.
 async function addProjectItem(github, nodeId) {
   const result = await github.graphql(ADD_ITEM_MUTATION, { projectId: PROJECT_ID, contentId: nodeId });
-  const item = result.addProjectV2ItemById.item;
-  return { id: item.id, status: item.fieldValueByName?.optionId ?? null };
-}
-
-async function setStatus(github, itemId, optionId) {
-  await setFieldValue(github, itemId, STATUS_FIELD_ID, { singleSelectOptionId: optionId });
+  return result.addProjectV2ItemById.item.id;
 }
 
 // Puts an opened PR in the project with Status PR Open.
 async function addPullRequest(github, nodeId) {
-  const item = await addProjectItem(github, nodeId);
-  await setStatus(github, item.id, PR_OPEN_OPTION_ID);
+  const itemId = await addProjectItem(github, nodeId);
+  await setFieldValue(github, itemId, STATUS_FIELD_ID, { singleSelectOptionId: PR_OPEN_OPTION_ID });
 }
 
-// Puts an opened issue in the project with Status Backlog. An issue that
-// already has a Status keeps it, so a run that starts after someone moved the
-// issue does not send it back to Backlog.
+// Puts an opened issue in the project. The project's "Item added to project"
+// workflow sets its Status a few seconds later, so a Status written here
+// would race that write.
 async function addIssue(github, nodeId) {
-  const item = await addProjectItem(github, nodeId);
-  if (item.status === null) {
-    await setStatus(github, item.id, BACKLOG_OPTION_ID);
-  }
+  await addProjectItem(github, nodeId);
 }
 
 module.exports = {
   PROJECT_ID,
   STATUS_FIELD_ID,
   PR_OPEN_OPTION_ID,
-  BACKLOG_OPTION_ID,
   END_DATE_FIELD_ID,
   referencedIssues,
   findProjectItem,
