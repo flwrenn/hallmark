@@ -34,6 +34,7 @@ set(ALGO_SOURCES
     ${FIRMWARE_SRC_DIR}/keymap.c
     ${FIRMWARE_SRC_DIR}/packet.c
     ${FIRMWARE_SRC_DIR}/calibration.c
+    ${FIRMWARE_SRC_DIR}/he_scan.c
 )
 
 if(ALGO_SOURCES)
@@ -59,3 +60,4 @@ add_subdirectory(keymap)
 add_subdirectory(packet)
 add_subdirectory(calibration)
 add_subdirectory(stage3_pattern)
+add_subdirectory(he_scan)
