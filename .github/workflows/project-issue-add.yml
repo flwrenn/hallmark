@@ -1,11 +1,11 @@
-name: Issue status
+name: Issue to project
 
 on:
   issues:
     types: [opened]
 
 jobs:
-  set-issue-status:
+  add-issue:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -16,7 +16,7 @@ jobs:
         with:
           sparse-checkout: .github/scripts
 
-      - name: Add issue to the project as Backlog
+      - name: Add issue to the project
         if: env.PROJECT_TOKEN != ''
         uses: actions/github-script@v7
         with:
