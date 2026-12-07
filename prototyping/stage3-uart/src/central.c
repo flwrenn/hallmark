@@ -166,7 +166,7 @@ bool stage3_role_command(const char *name, const char *arg)
     return false;
 }
 
-/* Prints the link totals and the positions the central decoded last. */
+/* Prints the link totals and the pattern words the central decoded last. */
 void stage3_role_info(void)
 {
     struct transport_stats stats;
@@ -184,9 +184,11 @@ void stage3_role_info(void)
         printk(",last_age_ms=none");
         return;
     }
-    printk(",last_age_ms=%u,half=%d,pos=%u/%u/%u/%u/%u/%u", (uint32_t)(k_uptime_get() - at_ms),
-           frame.half, frame.pos[0], frame.pos[1], frame.pos[2], frame.pos[3], frame.pos[4],
-           frame.pos[5]);
+    printk(",last_age_ms=%u,half=%d,pos=%u", (uint32_t)(k_uptime_get() - at_ms), frame.half,
+           frame.depth[0]);
+    for (int k = 1; k < PKT_KEY_COUNT; k++) {
+        printk("/%u", frame.depth[k]);
+    }
 }
 
 /* Lit while frames arrive. */

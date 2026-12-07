@@ -6,33 +6,53 @@
 
 #include <string.h>
 
-#define PKT_CRC8_POLY  0x07
-#define PKT_HALF_INDEX 1
-#define PKT_POS_INDEX  2
-#define PKT_CRC_INDEX  (PKT_SIZE - 1)
+#define PKT_CRC16_INIT  0xFFFF
+#define PKT_HALF_INDEX  1
+#define PKT_DEPTH_INDEX 2
+#define PKT_CRC_INDEX   (PKT_SIZE - 2)
 
-uint8_t pkt_crc8(const uint8_t *data, size_t len)
+/*
+ * One byte at a time, without a table: the five steps below leave crc as
+ * eight shift-and-XOR rounds of the polynomial 0x1021 would.  tests/packet/
+ * compares it with those rounds.
+ */
+uint16_t pkt_crc16(const uint8_t *data, size_t len)
 {
-    uint8_t crc = 0;
+    uint16_t crc = PKT_CRC16_INIT;
 
     for (size_t i = 0; i < len; i++) {
+        crc = (uint16_t)((crc >> 8) | (crc << 8));
         crc ^= data[i];
-        for (int bit = 0; bit < 8; bit++) {
-            crc = (crc & 0x80) ? (uint8_t)((crc << 1) ^ PKT_CRC8_POLY) : (uint8_t)(crc << 1);
-        }
+        crc ^= (uint16_t)((crc & 0xFF) >> 4);
+        crc ^= (uint16_t)(crc << 12);
+        crc ^= (uint16_t)((crc & 0xFF) << 5);
     }
     return crc;
+}
+
+static uint16_t clamp_depth(uint16_t depth)
+{
+    return depth > PKT_DEPTH_MAX ? PKT_DEPTH_MAX : depth;
 }
 
 void pkt_pack(const struct pkt_frame *frame, uint8_t out[PKT_SIZE])
 {
     out[0] = PKT_SYNC;
     out[PKT_HALF_INDEX] = (uint8_t)frame->half;
-    for (int k = 0; k < PKT_KEY_COUNT; k++) {
-        out[PKT_POS_INDEX + 2 * k] = (uint8_t)(frame->pos[k] & 0xFF);
-        out[PKT_POS_INDEX + 2 * k + 1] = (uint8_t)(frame->pos[k] >> 8);
+    for (int pair = 0; pair < PKT_KEY_COUNT / 2; pair++) {
+        uint16_t first = clamp_depth(frame->depth[2 * pair]);
+        uint16_t second = clamp_depth(frame->depth[2 * pair + 1]);
+        uint8_t *bytes = &out[PKT_DEPTH_INDEX + 3 * pair];
+
+        bytes[0] = (uint8_t)(first & 0xFF);
+        bytes[1] = (uint8_t)((first >> 8) | ((second & 0x0F) << 4));
+        bytes[2] = (uint8_t)(second >> 4);
     }
-    out[PKT_CRC_INDEX] = pkt_crc8(out, PKT_CRC_INDEX);
+
+    uint16_t crc = pkt_crc16(out, PKT_CRC_INDEX);
+
+    out[PKT_CRC_INDEX] = (uint8_t)(crc & 0xFF);
+    out[PKT_CRC_INDEX + 1] = (uint8_t)(crc >> 8);
 }
 
 enum pkt_status pkt_unpack(const uint8_t in[PKT_SIZE], struct pkt_frame *frame)
@@ -40,17 +60,19 @@ enum pkt_status pkt_unpack(const uint8_t in[PKT_SIZE], struct pkt_frame *frame)
     if (in[0] != PKT_SYNC) {
         return PKT_ERR_SYNC;
     }
-    if (pkt_crc8(in, PKT_CRC_INDEX) != in[PKT_CRC_INDEX]) {
+    if (pkt_crc16(in, PKT_CRC_INDEX) != (in[PKT_CRC_INDEX] | (in[PKT_CRC_INDEX + 1] << 8))) {
         return PKT_ERR_CRC;
     }
-    if (in[PKT_HALF_INDEX] != PKT_HALF_LEFT && in[PKT_HALF_INDEX] != PKT_HALF_RIGHT) {
+    if (in[PKT_HALF_INDEX] >= PKT_HALVES) {
         return PKT_ERR_HALF;
     }
 
     frame->half = (enum pkt_half)in[PKT_HALF_INDEX];
-    for (int k = 0; k < PKT_KEY_COUNT; k++) {
-        frame->pos[k] =
-                (uint16_t)(in[PKT_POS_INDEX + 2 * k] | (in[PKT_POS_INDEX + 2 * k + 1] << 8));
+    for (int pair = 0; pair < PKT_KEY_COUNT / 2; pair++) {
+        const uint8_t *bytes = &in[PKT_DEPTH_INDEX + 3 * pair];
+
+        frame->depth[2 * pair] = (uint16_t)(bytes[0] | ((bytes[1] & 0x0F) << 8));
+        frame->depth[2 * pair + 1] = (uint16_t)((bytes[1] >> 4) | (bytes[2] << 4));
     }
     return PKT_OK;
 }
