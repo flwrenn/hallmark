@@ -10,6 +10,7 @@
  */
 
 #include "he_scan.h"
+#include "pipeline.h"
 #include "unity.h"
 
 #include <stddef.h>
@@ -615,6 +616,19 @@ void test_init_restarts_zeroing(void)
 }
 
 /* --------------------------------------------------------------------- */
+/* Tests: the depths the central receives                                */
+/* --------------------------------------------------------------------- */
+
+/*
+ * The half's baseline absorbs a press held inside its rest band
+ * (calibration.h), so a key the pipeline holds down must sit outside it.
+ */
+void test_default_rest_band_is_inside_the_pipelines_release_depth(void)
+{
+    TEST_ASSERT_LESS_OR_EQUAL_UINT16(PIPELINE_RELEASE_ADC, he_scan_default_config.cal.rest_band);
+}
+
+/* --------------------------------------------------------------------- */
 /* Runner                                                                */
 /* --------------------------------------------------------------------- */
 
@@ -657,6 +671,8 @@ int main(void)
     RUN_TEST(test_pressed_key_reports_reading_minus_its_rest_level);
     RUN_TEST(test_software_averaged_press_reports_depth);
     RUN_TEST(test_init_restarts_zeroing);
+
+    RUN_TEST(test_default_rest_band_is_inside_the_pipelines_release_depth);
 
     return UNITY_END();
 }
