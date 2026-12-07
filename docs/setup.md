@@ -77,7 +77,7 @@ export ZEPHYR_BASE=~/.ncs/zephyr
 west build -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd)
 ```
 
-A successful build produces `build/firmware/zephyr/zephyr.uf2` (~130 KB).
+A successful build produces `build/firmware/zephyr/zephyr.uf2` (~140 KB).
 
 To clean and rebuild:
 
@@ -105,9 +105,26 @@ west build -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd)
 
    The board resets as soon as it has the whole image, so `cp` can exit with `could not copy extended attributes ... Device not configured` even after a good flash. Check that the board comes back as described below.
 
-After the reset the board enumerates as USB `1209:0001` (`Hallmark Keyboard`, manufacturer `Hallmark`) with two functions: a keyboard and the serial console. Until `main.c` wires the HE Scan module, a fake scan drives the keyboard. It types `hallmark ` every 5 seconds into whatever window has the keyboard focus, the first time 3 seconds after reset if the host has enumerated the keyboard by then. Open an empty text file before plugging the board in. The blue LED is the charge indicator, and it flickers when no battery is connected.
+After the reset the board enumerates as USB `1209:0001` (`Hallmark Keyboard`, manufacturer `Hallmark`) with three functions: a keyboard, a consumer control that carries the media, brightness, and browser keys, and the serial console. Until `main.c` wires the HE Scan module, a fake scan drives the keyboard. It types `hallmark ` every 5 seconds into whatever window has the keyboard focus, the first time 3 seconds after reset if the host has enumerated the keyboard by then. Open an empty text file before plugging the board in. The blue LED is the charge indicator, and it flickers when no battery is connected.
 
 `1209:0001` is a pid.codes test ID. It is fine on the bench and must be replaced before a board leaves it.
+
+The fake scan presses no consumer key in the default build. Two checks cover the consumer control:
+
+- **The host sees it.** This works with the default build and changes nothing on the host. On macOS:
+
+  ```sh
+  hidutil list | grep -i hallmark
+  ```
+
+  The keyboard is the entry with UsagePage 1 and Usage 6. The consumer control is the entry with UsagePage 12 and Usage 1. `hidutil` prints both columns in decimal.
+- **Its keys arrive.** Build the mute check into a directory of its own and flash `build/firmware-mute/firmware/zephyr/zephyr.uf2`:
+
+  ```sh
+  west build -d build/firmware-mute -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_FAKE_SCAN_MUTE_CHECK=y
+  ```
+
+  After each `hallmark ` the fake scan taps Mute twice, 0.5 seconds apart, so the sound goes off and comes back on every 5 seconds. If a report is lost while the host is away, the two taps can end up one apart and leave the sound muted. Press Mute once to bring it back. The option stays set in a build directory once it is passed, which is why this build has its own.
 
 This behavior is what the code is built to do. It has not been checked on a board yet.
 
@@ -156,7 +173,7 @@ Expected output, about 4 seconds after reset. The log thread waits that long on 
 <inf> hid: USB host configured the device
 ```
 
-Each line starts with the timestamp it was logged at. The first three are logged a few milliseconds after boot. The last is logged when the host configures the board, and again after each bus reset. It also sends the lines before it to a host that took longer than 4 seconds. Nothing else is logged while the host takes every report. A warning that the report queue is full means the host has stopped polling the keyboard.
+Each line starts with the timestamp it was logged at. The first three are logged a few milliseconds after boot. The last is logged when the host configures the board, and again after each bus reset. It also sends the lines before it to a host that took longer than 4 seconds. A build with the mute check logs `types "hallmark " then taps Mute twice` in the third line. Nothing else is logged while the host takes every report. A warning that the report queue is full means states queued faster than the host took them.
 
 Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
