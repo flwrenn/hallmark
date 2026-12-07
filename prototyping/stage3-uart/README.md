@@ -44,10 +44,12 @@ The peripheral can run from a power bank once flashed. Its LED blinks while it s
 
 Each window reports:
 
-- **Lost.** Ticks in the window that did not arrive intact, whatever the cause: dropped on the wire, rejected by the parser, or never sent. This is the Packet loss row. A window that timed out reads `INCOMPLETE` and fails the row. The JSON keeps the `info` reply from before the first window, so after a timeout send `info` again: an `rx_restart_failed` above 0 means reception stopped for good.
+- **Lost.** Ticks in the window that did not arrive intact, whatever the cause: dropped on the wire, rejected by the parser, or never sent. This is the Packet loss row. A window that timed out reads `INCOMPLETE` and fails the row.
 - **Rejected.** Complete candidates the parser threw away for a bad CRC or half id, counted while the command ran.
 - **CRC false passes.** Packets that passed the CRC with a broken pattern. CRC-8 catches every error of up to 3 bits in a packet; a false pass shows up here.
-- **Notes.** UART line errors (overrun, parity, framing, break), packets that repeated or went back in tick order, and ticks the sender skipped because the previous packet was still on the wire.
+- **Notes.** UART line errors (overrun, parity, framing, break), refused UART RX restarts, packets that repeated or went back in tick order, and ticks the sender skipped because the previous packet was still on the wire.
+
+The JSON keeps the initial `INFO` reply and each `RUN` reply. Check `runs[].rx_restart_failed` for restart failures recorded by the end of each run, even if the initial `info.rx_restart_failed` is `0`.
 
 Rejected is not a count of damaged packets. One damaged packet can count more than once, because the parser retries from each sync byte inside a rejected candidate. A packet whose leading sync byte broke usually counts zero times, because the parser skips bytes until it sees a sync byte, so that damage can show up only as lost.
 
@@ -74,9 +76,11 @@ Commands are lines ending in CR, LF, or CR LF. Replies are lines whose first com
 |---|---|---|
 | `info` | both | `INFO,app=stage3-uart,role=,baud=,transport_err=`. The peripheral adds `ticks=,skipped=,last_send_err=,tx_busy=`. The central adds `frames=,rejected=,rx_errors=,rx_restart_failed=,last_age_ms=` and, once a packet has arrived, `half=,pos=` with the six positions it decoded last |
 | `b` | both | `BOOTLOADER`, then a reboot into the UF2 bootloader |
-| `run <packets>` | central | `RUN,packets=,received=,mismatched=,out_of_order=,rejected=,rx_errors=,first_tick=,last_tick=,close_tick=,src_skipped=,max_gap_us=,timed_out=` |
+| `run <packets>` | central | `RUN,packets=,received=,mismatched=,out_of_order=,rejected=,rx_errors=,rx_restart_failed=,first_tick=,last_tick=,close_tick=,src_skipped=,max_gap_us=,timed_out=` |
 
 A window starts at the first intact packet after the command and spans `packets` ticks from there. It closes on its last tick, or on a later tick when the last one was lost; `close_tick` says which. `src_skipped` is the change in the sender's skip count between the first packet and the closing one, so after a lost last tick it may include ticks past the window. `max_gap_us` is the longest time between two counted packets, timed with the 32768 Hz system clock. The central gives up 2 s after the window should have ended and reports `timed_out=1`.
+
+`rejected` and `rx_errors` count events during the command. `rx_restart_failed` is the unsigned total since transport initialization, sampled at the end of the run. The transport does not retry a refused restart, so a nonzero count means reception is off. Later runs report the same failure.
 
 ## Host script tests
 
@@ -84,4 +88,4 @@ A window starts at the first intact packet after the command and spans `packets`
 ~/.ncs/.venv/bin/python -m unittest discover -s prototyping/stage3-uart
 ```
 
-They check the grading against made-up replies and need no board.
+They check measurement output and grading against made-up replies and need no board.
