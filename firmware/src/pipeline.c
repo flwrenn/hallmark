@@ -87,17 +87,28 @@ void pipeline_init(struct pipeline_state *pl, const uint16_t (*layers)[KEYMAP_KE
     keymap_init(&pl->keymap, layers);
 }
 
-void pipeline_scan(struct pipeline_state *pl, const uint16_t raw[KEYMAP_KEYS],
-                   uint32_t timestamp_ms, pipeline_report_cb on_report)
+void pipeline_scan_depth(struct pipeline_state *pl, const uint16_t depth[KEYMAP_KEYS],
+                         uint32_t timestamp_ms, pipeline_report_cb on_report)
 {
     struct scan scan;
 
     for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
-        scan.depth[pos] = cal_update(&pl->cal[pos], raw[pos]);
-        scan.event[pos] = rt_update(&pl->rt[pos], scan.depth[pos]);
+        scan.depth[pos] = depth[pos];
+        scan.event[pos] = rt_update(&pl->rt[pos], depth[pos]);
     }
 
     feed_depths(pl, &scan, timestamp_ms, on_report);
     feed_releases(pl, &scan, on_report);
     feed_presses(pl, &scan, timestamp_ms, on_report);
+}
+
+void pipeline_scan(struct pipeline_state *pl, const uint16_t raw[KEYMAP_KEYS],
+                   uint32_t timestamp_ms, pipeline_report_cb on_report)
+{
+    uint16_t depth[KEYMAP_KEYS];
+
+    for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
+        depth[pos] = cal_update(&pl->cal[pos], raw[pos]);
+    }
+    pipeline_scan_depth(pl, depth, timestamp_ms, on_report);
 }

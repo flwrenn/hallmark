@@ -1,13 +1,21 @@
 /*
- * Pipeline -- one scan of raw readings to the reports the host receives.
+ * Pipeline -- one scan of key depths to the reports the host receives.
  *
  * Pure C module, no RTOS dependencies.  Runs on the central device.  Each
- * scan takes one raw reading per key position and passes it through the
+ * scan takes one value per key position and passes it through the
  * algorithm modules:
  *
  *   raw reading  ──calibration.h──▸    depth above rest
  *   depth        ──rapid_trigger.h──▸  press or release
  *   both         ──keymap.h──▸         reports
+ *
+ * A scan enters at one of two steps, so no reading is calibrated twice:
+ *
+ *   pipeline_scan_depth()  Depths.  Each half calibrates its own keys
+ *                          (he_scan.h) and merge.h joins the two halves,
+ *                          so the real scan enters here.
+ *   pipeline_scan()        Raw readings, calibrated here.  The fake scan
+ *                          enters here, and nothing else should.
  *
  * The keymap is fed in the order keymap.h asks for: a depth sample for
  * every position still down from an earlier scan, then this scan's
@@ -15,7 +23,7 @@
  * enum keymap_pos order.
  *
  * Readings increase as a key is pressed deeper.  The scan source flips
- * the sensor polarity and puts each reading at its key position.
+ * the sensor polarity and puts each value at its key position.
  */
 
 #ifndef PIPELINE_H
@@ -71,7 +79,7 @@ typedef void (*pipeline_report_cb)(const struct keymap_held *report);
  * Pipeline runtime state.  Initialise with pipeline_init() before first
  * use.  Fields are private to pipeline.c.
  *
- * @cal     Rest baseline of each position.
+ * @cal     Rest baseline of each position.  Used by pipeline_scan() only.
  * @rt      Rapid trigger state of each position.
  * @keymap  What every position holds, and the events that wait.
  */
@@ -94,7 +102,19 @@ struct pipeline_state {
 void pipeline_init(struct pipeline_state *pl, const uint16_t (*layers)[KEYMAP_KEYS]);
 
 /**
- * Run one scan.
+ * Run one scan of depths.
+ *
+ * @depth         Depth above rest of each position, in ADC counts, indexed
+ *                by enum keymap_pos.  merge_read() writes it.
+ * @timestamp_ms  When the scan was taken.  Tap-hold keys are timed by it.
+ * @on_report     Called once per report before the function returns.
+ */
+void pipeline_scan_depth(struct pipeline_state *pl, const uint16_t depth[KEYMAP_KEYS],
+                         uint32_t timestamp_ms, pipeline_report_cb on_report);
+
+/**
+ * Run one scan of raw readings: calibrate each one, then run
+ * pipeline_scan_depth() on the depths.
  *
  * Every key reads as up for the first PIPELINE_ZERO_SAMPLES scans, while
  * its baseline is averaged.  Keep the keys at rest that long.
