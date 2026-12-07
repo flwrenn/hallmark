@@ -36,6 +36,7 @@ set(ALGO_SOURCES
     ${FIRMWARE_SRC_DIR}/calibration.c
     ${FIRMWARE_SRC_DIR}/he_scan.c
     ${FIRMWARE_SRC_DIR}/boot_report.c
+    ${FIRMWARE_SRC_DIR}/consumer_report.c
     ${FIRMWARE_SRC_DIR}/pipeline.c
 )
 
@@ -64,5 +65,6 @@ add_subdirectory(calibration)
 add_subdirectory(stage3_pattern)
 add_subdirectory(he_scan)
 add_subdirectory(boot_report)
+add_subdirectory(consumer_report)
 add_subdirectory(pipeline)
 add_subdirectory(fake_scan)
