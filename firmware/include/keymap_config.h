@@ -391,12 +391,20 @@ struct keymap_macro {
     uint16_t usage;
 };
 
+/* The bit of a layer in a set of layers, and the set of every layer. */
+#define KM_LAYER_BIT(l) ((uint16_t)(1u << (l)))
+#define KM_ALL_LAYERS   ((uint16_t)((1u << KEYMAP_LAYERS) - 1))
+
 /*
  * Chord of up to KEYMAP_COMBO_MAX_KEYS positions, POS_NONE terminated.
+ * layers is the set of layers the combo applies on, as KM_LAYER_BIT
+ * bits.  The Keymap module chords it only while the highest active
+ * layer is one of them (keymap.h).
  */
 struct keymap_combo {
     enum keymap_pos positions[KEYMAP_COMBO_MAX_KEYS + 1];
     uint16_t output;
+    uint16_t layers;
 };
 
 /*

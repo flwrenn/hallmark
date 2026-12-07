@@ -137,10 +137,21 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
  *  f+R03  (, with the home row mod key
  */
 static const struct keymap_combo test_combos[] = {
-        {{POS_L04, POS_L05, POS_NONE}, KC_ESC},
-        {{POS_L01, POS_L03, POS_NONE}, KC_TAB},
-        {{POS_L01, POS_L03, POS_L11, POS_NONE}, KC_DEL},
-        {{POS_L12, POS_R03, POS_NONE}, KC_LPRN},
+        {{POS_L04, POS_L05, POS_NONE}, KC_ESC, KM_ALL_LAYERS},
+        {{POS_L01, POS_L03, POS_NONE}, KC_TAB, KM_ALL_LAYERS},
+        {{POS_L01, POS_L03, POS_L11, POS_NONE}, KC_DEL, KM_ALL_LAYERS},
+        {{POS_L12, POS_R03, POS_NONE}, KC_LPRN, KM_ALL_LAYERS},
+};
+
+/*
+ *  c+d  Esc on the base layer only
+ *  a+b  Tab on the Symbols layer only
+ *  e+f  Del on every layer
+ */
+static const struct keymap_combo layer_combos[] = {
+        {{POS_L04, POS_L05, POS_NONE}, KC_ESC, KM_LAYER_BIT(L_BASE)},
+        {{POS_L01, POS_L03, POS_NONE}, KC_TAB, KM_LAYER_BIT(L_SYM)},
+        {{POS_L11, POS_L12, POS_NONE}, KC_DEL, KM_ALL_LAYERS},
 };
 
 static struct keymap_state km;
@@ -328,6 +339,13 @@ static void init_with_test_combos(void)
 {
     keymap_init(&km, test_layers);
     keymap_set_combos(&km, test_combos, LEN(test_combos));
+}
+
+/* Starts the keymap over on the test layers with layer_combos. */
+static void init_with_layer_combos(void)
+{
+    keymap_init(&km, test_layers);
+    keymap_set_combos(&km, layer_combos, LEN(layer_combos));
 }
 
 /* A scan sees a and b go down together, and a later one sees them go up. */
@@ -1595,6 +1613,139 @@ void test_full_queue_closes_a_complete_combo_that_waits_for_a_longer_one(void)
 }
 
 /* --------------------------------------------------------------------- */
+/* Tests: the layers a combo applies on                                  */
+/* --------------------------------------------------------------------- */
+
+/* With Symbols held, c and d are 2 and 3, each sent at its press. */
+void test_combo_does_not_chord_off_its_layers(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_2}}, {0, {KC_2, KC_3}}};
+
+    init_with_layer_combos();
+    key_down(POS_LT2, LIGHT);
+    sent_count = 0;
+
+    key_down(POS_L04, LIGHT);
+    assert_received(expected, 1);
+    key_down(POS_L05, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_combo_chords_on_a_layer_above_base_that_it_names(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_TAB}}};
+
+    init_with_layer_combos();
+    key_down(POS_LT2, LIGHT);
+    sent_count = 0;
+
+    key_down(POS_L01, LIGHT);
+    assert_nothing_received();
+    key_down(POS_L03, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+/* a+b chords on Symbols only, so on the base layer a does not wait for b. */
+void test_key_of_a_combo_of_another_layer_is_sent_at_its_press(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_A}}, {0, {KC_A, KC_B}}};
+
+    init_with_layer_combos();
+    key_down(POS_L01, LIGHT);
+    assert_received(expected, 1);
+    key_down(POS_L03, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+/* On the base layer, with Symbols held, then with Gaming toggled on. */
+void test_combo_on_every_layer_chords_on_each(void)
+{
+    init_with_layer_combos();
+    key_down(POS_L11, LIGHT);
+    key_down(POS_L12, LIGHT);
+    assert_held(0, KC_DEL);
+    key_up(POS_L11);
+    key_up(POS_L12);
+
+    key_down(POS_LT2, LIGHT);
+    key_down(POS_L11, LIGHT);
+    key_down(POS_L12, LIGHT);
+    assert_held(0, KC_DEL);
+    key_up(POS_L11);
+    key_up(POS_L12);
+    key_up(POS_LT2);
+
+    enter_game();
+    key_down(POS_L11, LIGHT);
+    key_down(POS_L12, LIGHT);
+    assert_held(0, KC_DEL);
+}
+
+/*
+ * Navigation is toggled on above Symbols, which LT3 holds.  a+b chords
+ * on Symbols, an active layer, but not on Navigation, the highest one.
+ */
+void test_highest_active_layer_decides_which_combos_chord(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_LEFT}}, {0, {KC_LEFT, KC_B}}};
+
+    init_with_layer_combos();
+    key_tap(POS_LT1);
+    key_down(POS_LT3, LIGHT);
+    sent_count = 0;
+
+    key_down(POS_L01, LIGHT);
+    assert_received(expected, 1);
+    key_down(POS_L03, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+/* c+d went down behind the layer-tap key, which then holds Numeric. */
+void test_chord_behind_a_layer_tap_that_holds_is_off_the_base_layer(void)
+{
+    static const struct report_spec expected[] = {{0, {NO_KEY}}, {0, {KC_C}}, {0, {KC_C, KC_D}}};
+
+    init_with_layer_combos();
+    key_down(POS_R01, LIGHT);
+    key_down(POS_L04, LIGHT);
+    key_down(POS_L05, LIGHT);
+    assert_nothing_received();
+
+    key_depth(POS_R01, BOTTOM);
+    assert_received(expected, LEN(expected));
+}
+
+void test_chord_behind_a_layer_tap_that_taps_is_on_the_base_layer(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_G}}, {0, {KC_G, KC_ESC}}, {0, {KC_ESC}}};
+
+    init_with_layer_combos();
+    key_down(POS_R01, LIGHT);
+    key_down(POS_L04, LIGHT);
+    key_down(POS_L05, LIGHT);
+    assert_nothing_received();
+
+    key_up(POS_R01);
+    assert_received(expected, LEN(expected));
+}
+
+/* Symbols goes up between a and b.  The chord began on Symbols, so it is still Tab. */
+void test_chord_keeps_the_layer_its_first_key_went_down_on(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_TAB}}, {0, {KC_TAB}}};
+
+    init_with_layer_combos();
+    key_down(POS_LT2, LIGHT);
+    sent_count = 0;
+
+    key_down(POS_L01, LIGHT);
+    key_up(POS_LT2);
+    assert_nothing_received();
+    key_down(POS_L03, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+/* --------------------------------------------------------------------- */
 /* Tests: combos of the real layout                                      */
 /* --------------------------------------------------------------------- */
 
@@ -2274,6 +2425,14 @@ int main(void)
     RUN_TEST(test_keys_waiting_on_a_tap_hold_key_chord_by_when_they_went_down);
     RUN_TEST(test_full_queue_makes_a_key_waiting_on_a_combo_a_key_of_its_own);
     RUN_TEST(test_full_queue_closes_a_complete_combo_that_waits_for_a_longer_one);
+    RUN_TEST(test_combo_does_not_chord_off_its_layers);
+    RUN_TEST(test_combo_chords_on_a_layer_above_base_that_it_names);
+    RUN_TEST(test_key_of_a_combo_of_another_layer_is_sent_at_its_press);
+    RUN_TEST(test_combo_on_every_layer_chords_on_each);
+    RUN_TEST(test_highest_active_layer_decides_which_combos_chord);
+    RUN_TEST(test_chord_behind_a_layer_tap_that_holds_is_off_the_base_layer);
+    RUN_TEST(test_chord_behind_a_layer_tap_that_taps_is_on_the_base_layer);
+    RUN_TEST(test_chord_keeps_the_layer_its_first_key_went_down_on);
     RUN_TEST(test_real_layout_combos_send_what_their_comments_say);
     RUN_TEST(test_real_layout_combo_turns_caps_word_on);
     RUN_TEST(test_real_layout_combo_arms_one_shot_hyper);
