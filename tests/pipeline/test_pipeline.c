@@ -380,6 +380,36 @@ void test_tap_hold_key_becomes_a_hold_after_its_time_threshold(void)
 }
 
 /* --------------------------------------------------------------------- */
+/* Depths that are already calibrated                                    */
+/* --------------------------------------------------------------------- */
+
+/*
+ * Through pipeline_scan() this key would never go down: the reading it
+ * holds from the first scan on would become its rest baseline.
+ */
+void test_a_depth_scan_reports_a_key_down_from_the_first_scan(void)
+{
+    const struct report_spec expected[] = {{0, {KC_A}}};
+    uint16_t depth[KEYMAP_KEYS] = {[KEY_A] = PIPELINE_ACTUATION_ADC};
+
+    pipeline_init(&pl, test_layers);
+    pipeline_scan_depth(&pl, depth, 1, record);
+    assert_received(expected, LEN(expected));
+}
+
+void test_a_depth_scan_releases_a_key_whose_depth_returns_to_zero(void)
+{
+    const struct report_spec expected[] = {{0, {KC_A}}, {0, {NO_KEY}}};
+    uint16_t depth[KEYMAP_KEYS] = {[KEY_A] = DOWN};
+
+    pipeline_init(&pl, test_layers);
+    pipeline_scan_depth(&pl, depth, 1, record);
+    depth[KEY_A] = 0;
+    pipeline_scan_depth(&pl, depth, 2, record);
+    assert_received(expected, LEN(expected));
+}
+
+/* --------------------------------------------------------------------- */
 /* Thresholds                                                            */
 /* --------------------------------------------------------------------- */
 
@@ -427,6 +457,9 @@ int main(void)
     RUN_TEST(test_light_tap_of_a_tap_hold_key_types_its_tap_key);
     RUN_TEST(test_tap_hold_key_becomes_a_hold_at_its_depth_threshold);
     RUN_TEST(test_tap_hold_key_becomes_a_hold_after_its_time_threshold);
+
+    RUN_TEST(test_a_depth_scan_reports_a_key_down_from_the_first_scan);
+    RUN_TEST(test_a_depth_scan_releases_a_key_whose_depth_returns_to_zero);
 
     RUN_TEST(test_positions_are_in_no_combo);
     RUN_TEST(test_actuation_is_shallower_than_every_tap_hold_depth);
