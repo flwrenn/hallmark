@@ -1,12 +1,18 @@
-"""Checks stage3.py's grading against made-up RUN replies. No hardware.
+"""Checks Stage 3 measurement output and grading with made-up replies. No hardware.
 
     python3 -m unittest discover -s prototyping/stage3-uart
 """
 
+import io
+import json
 import os
 import sys
+import tempfile
 import types
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
 
 try:
     import serial  # noqa: F401
@@ -67,6 +73,29 @@ class GradeRuns(unittest.TestCase):
     def test_lost_last_tick_warns_about_the_skip_count(self):
         problems = stage3.summarize(run(lost=1, close_tick=5000 + 100000))["problems"]
         self.assertTrue(any("last tick was lost" in p for p in problems))
+
+
+class Measure(unittest.TestCase):
+    def test_timed_out_window_reports_rx_restart_failure_after_info(self):
+        stdout = io.StringIO()
+        with tempfile.TemporaryDirectory() as out, redirect_stdout(stdout):
+            args = types.SimpleNamespace(port="test", packets=100, runs=1, label="test", out=out)
+            with patch.object(stage3.stage6.serial, "Serial", create=True) as serial:
+                serial.return_value.readline.side_effect = [
+                    b"INFO,app=stage3-uart,role=central,transport_err=0,rx_restart_failed=0\n",
+                    b"RUN,packets=100,received=0,mismatched=0,out_of_order=0,rejected=0,"
+                    b"rx_errors=1,rx_restart_failed=1,first_tick=0,last_tick=0,close_tick=0,"
+                    b"src_skipped=0,max_gap_us=0,timed_out=1\n",
+                ]
+                stage3.cmd_measure(args)
+            (path,) = Path(out).glob("*.json")
+            report = json.loads(path.read_text())
+
+        self.assertEqual(report["info"]["rx_restart_failed"], "0")
+        count = report["runs"][0]["rx_restart_failed"]
+        self.assertIs(type(count), int)
+        self.assertEqual(count, 1)
+        self.assertIn("UART RX restart refused (1 total, reception is off)", stdout.getvalue())
 
 
 class FindCentral(unittest.TestCase):
