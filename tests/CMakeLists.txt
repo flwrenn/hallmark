@@ -38,6 +38,7 @@ set(ALGO_SOURCES
     ${FIRMWARE_SRC_DIR}/boot_report.c
     ${FIRMWARE_SRC_DIR}/consumer_report.c
     ${FIRMWARE_SRC_DIR}/pipeline.c
+    ${FIRMWARE_SRC_DIR}/merge.c
 )
 
 if(ALGO_SOURCES)
@@ -67,4 +68,5 @@ add_subdirectory(he_scan)
 add_subdirectory(boot_report)
 add_subdirectory(consumer_report)
 add_subdirectory(pipeline)
+add_subdirectory(merge)
 add_subdirectory(fake_scan)
