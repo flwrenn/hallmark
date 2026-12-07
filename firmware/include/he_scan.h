@@ -112,6 +112,7 @@ enum he_scan_key {
 _Static_assert(HE_SCAN_KEYS == HE_SCAN_STEPS * HE_SCAN_MUXES,
                "every address step reads one key per MUX");
 _Static_assert(HE_SCAN_KEYS == KEYMAP_HAND_KEYS, "one key per keymap position on a half");
+_Static_assert(HE_SCAN_KEYS == PKT_KEY_COUNT, "a packet carries one depth per key");
 
 /* ---------------------------------------------------------------------
  * Types
@@ -223,11 +224,6 @@ uint16_t he_scan_plan_samples(const struct he_scan_plan *plan);
  * Key wired to channel of MUX mux, or HE_SCAN_KEY_NONE.
  */
 enum he_scan_key he_scan_key_at(uint8_t mux, uint8_t channel);
-
-/**
- * Keymap position of key on half.
- */
-enum keymap_pos he_scan_key_pos(enum pkt_half half, enum he_scan_key key);
 
 /**
  * Start (or restart) every key in CAL_ZEROING.

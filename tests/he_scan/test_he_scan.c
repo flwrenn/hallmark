@@ -336,60 +336,6 @@ void test_key_map_entries_resolve_to_the_keys_the_comment_names(void)
 }
 
 /* --------------------------------------------------------------------- */
-/* Tests: keymap positions                                               */
-/* --------------------------------------------------------------------- */
-
-void test_left_half_keys_map_to_left_positions(void)
-{
-    TEST_ASSERT_EQUAL_INT(POS_L01, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K01));
-    TEST_ASSERT_EQUAL_INT(POS_L02, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K02));
-    TEST_ASSERT_EQUAL_INT(POS_L03, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K03));
-    TEST_ASSERT_EQUAL_INT(POS_L04, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K04));
-    TEST_ASSERT_EQUAL_INT(POS_L05, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K05));
-
-    TEST_ASSERT_EQUAL_INT(POS_L06, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K06));
-    TEST_ASSERT_EQUAL_INT(POS_L07, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K07));
-    TEST_ASSERT_EQUAL_INT(POS_L08, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K08));
-    TEST_ASSERT_EQUAL_INT(POS_L09, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K09));
-    TEST_ASSERT_EQUAL_INT(POS_L10, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K10));
-
-    TEST_ASSERT_EQUAL_INT(POS_L11, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K11));
-    TEST_ASSERT_EQUAL_INT(POS_L12, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K12));
-    TEST_ASSERT_EQUAL_INT(POS_L13, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K13));
-    TEST_ASSERT_EQUAL_INT(POS_L14, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K14));
-    TEST_ASSERT_EQUAL_INT(POS_L15, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_K15));
-
-    TEST_ASSERT_EQUAL_INT(POS_LT1, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_T1));
-    TEST_ASSERT_EQUAL_INT(POS_LT2, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_T2));
-    TEST_ASSERT_EQUAL_INT(POS_LT3, he_scan_key_pos(PKT_HALF_LEFT, HE_SCAN_T3));
-}
-
-void test_right_half_keys_map_to_right_positions(void)
-{
-    TEST_ASSERT_EQUAL_INT(POS_R01, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K01));
-    TEST_ASSERT_EQUAL_INT(POS_R02, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K02));
-    TEST_ASSERT_EQUAL_INT(POS_R03, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K03));
-    TEST_ASSERT_EQUAL_INT(POS_R04, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K04));
-    TEST_ASSERT_EQUAL_INT(POS_R05, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K05));
-
-    TEST_ASSERT_EQUAL_INT(POS_R06, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K06));
-    TEST_ASSERT_EQUAL_INT(POS_R07, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K07));
-    TEST_ASSERT_EQUAL_INT(POS_R08, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K08));
-    TEST_ASSERT_EQUAL_INT(POS_R09, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K09));
-    TEST_ASSERT_EQUAL_INT(POS_R10, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K10));
-
-    TEST_ASSERT_EQUAL_INT(POS_R11, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K11));
-    TEST_ASSERT_EQUAL_INT(POS_R12, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K12));
-    TEST_ASSERT_EQUAL_INT(POS_R13, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K13));
-    TEST_ASSERT_EQUAL_INT(POS_R14, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K14));
-    TEST_ASSERT_EQUAL_INT(POS_R15, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_K15));
-
-    TEST_ASSERT_EQUAL_INT(POS_RT1, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_T1));
-    TEST_ASSERT_EQUAL_INT(POS_RT2, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_T2));
-    TEST_ASSERT_EQUAL_INT(POS_RT3, he_scan_key_pos(PKT_HALF_RIGHT, HE_SCAN_T3));
-}
-
-/* --------------------------------------------------------------------- */
 /* Tests: readings, burst                                                */
 /* --------------------------------------------------------------------- */
 
@@ -691,9 +637,6 @@ int main(void)
     RUN_TEST(test_scan_reaches_every_key_exactly_once);
     RUN_TEST(test_unscanned_channels_hold_no_key);
     RUN_TEST(test_key_map_entries_resolve_to_the_keys_the_comment_names);
-
-    RUN_TEST(test_left_half_keys_map_to_left_positions);
-    RUN_TEST(test_right_half_keys_map_to_right_positions);
 
     RUN_TEST(test_burst_frame_puts_each_sample_on_its_own_key);
     RUN_TEST(test_burst_frame_sample_seven_is_step_two_of_mux_one);

@@ -136,14 +136,6 @@ enum he_scan_key he_scan_key_at(uint8_t mux, uint8_t channel)
     return (enum he_scan_key)he_scan_key_map[mux * HE_SCAN_MUX_CHANNELS + channel];
 }
 
-/*
- * keymap_config.c lists each half's positions in enum he_scan_key order.
- */
-enum keymap_pos he_scan_key_pos(enum pkt_half half, enum he_scan_key key)
-{
-    return half == PKT_HALF_RIGHT ? keymap_right_hand[key] : keymap_left_hand[key];
-}
-
 /* ---------------------------------------------------------------------
  * Scan
  * ------------------------------------------------------------------ */
