@@ -53,6 +53,9 @@ def summarize(run):
         problems.append(f"{run['out_of_order']} packets repeated or went back in tick order")
     if run["rx_errors"]:
         problems.append(f"{run['rx_errors']} UART line errors")
+    restart_failed = run.get("rx_restart_failed", 0)
+    if restart_failed:
+        problems.append(f"UART RX restart refused ({restart_failed} total, reception is off)")
     if complete and run["src_skipped"]:
         problems.append(f"the sender skipped {run['src_skipped']} ticks itself")
     if complete and run["close_tick"] != run["first_tick"] + run["packets"] - 1:

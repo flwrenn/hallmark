@@ -121,9 +121,9 @@ int stage3_role_start(const struct device *uart)
 }
 
 /*
- * The parser's and the UART's counters are totals, so the run reports what
- * they gained while it ran, including the moments before the first tick and
- * after the last.
+ * Rejected candidates and UART line errors are counted while the command
+ * runs, including before the first tick and after the last. A refused RX
+ * restart leaves reception off, so report the total even on later runs.
  */
 static void cmd_run(const char *arg)
 {
@@ -149,11 +149,12 @@ static void cmd_run(const char *arg)
     transport_stats_get(&after);
 
     printk("RUN,packets=%u,received=%u,mismatched=%u,out_of_order=%u,rejected=%u,rx_errors=%u,"
-           "first_tick=%u,last_tick=%u,close_tick=%u,src_skipped=%u,max_gap_us=%u,timed_out=%d\n",
+           "rx_restart_failed=%u,first_tick=%u,last_tick=%u,close_tick=%u,src_skipped=%u,"
+           "max_gap_us=%u,timed_out=%d\n",
            w.packets, w.received, w.mismatched, w.out_of_order, after.rejected - before.rejected,
-           after.rx_errors - before.rx_errors, w.first_tick, w.last_tick, w.close_tick,
-           (uint16_t)(w.close_skipped - w.first_skipped), k_cyc_to_us_floor32(w.max_gap_cycles),
-           w.active);
+           after.rx_errors - before.rx_errors, after.rx_restart_failed, w.first_tick, w.last_tick,
+           w.close_tick, (uint16_t)(w.close_skipped - w.first_skipped),
+           k_cyc_to_us_floor32(w.max_gap_cycles), w.active);
 }
 
 bool stage3_role_command(const char *name, const char *arg)
