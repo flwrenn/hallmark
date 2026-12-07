@@ -2,12 +2,11 @@
 
 Wireless Hall Effect 36-key split keyboard. Analog sensing, rapid trigger, depth-based home row mods, 1ms LLPM wireless.
 
-**Status:** Prototyping paused (blocked by faulty soldering iron; cannot melt lead-free solder)
+**Status:** `dev` has the firmware path from key readings to USB keyboard reports. A fake scan supplies the readings. This firmware has never run on a board.
 
 ## Current Blockers
 
-- Faulty soldering iron cannot melt lead-free solder, blocking SMD-to-DIP adapter assembly.
-- Prototyping is paused until the iron is repaired/replaced or soldering capability is restored.
+- The faulty soldering iron still cannot melt lead-free solder. SMD-to-DIP adapter assembly and the bench stages that need those adapters remain blocked.
 
 ## Specs
 
