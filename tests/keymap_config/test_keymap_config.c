@@ -140,6 +140,46 @@ void test_combos_chord_their_named_keys(void)
     }
 }
 
+void test_combos_apply_on_layers_that_exist(void)
+{
+    for (size_t i = 0; i < KEYMAP_COMBOS; i++) {
+        TEST_ASSERT_NOT_EQUAL_HEX16(0, keymap_combos[i].layers);
+        TEST_ASSERT_EQUAL_HEX16(0, keymap_combos[i].layers & ~KM_ALL_LAYERS);
+    }
+}
+
+/* A toggle that did not chord on its own layer would leave no way out of that layer. */
+void test_layer_toggle_combos_apply_on_the_layer_they_toggle(void)
+{
+    size_t toggles = 0;
+
+    for (size_t i = 0; i < KEYMAP_COMBOS; i++) {
+        uint16_t output = keymap_combos[i].output;
+
+        if (KM_KIND(output) == KM_KIND_TG) {
+            toggles++;
+            TEST_ASSERT_BITS_HIGH(KM_LAYER_BIT(output & ~KM_KIND_TG), keymap_combos[i].layers);
+        }
+    }
+    TEST_ASSERT_EQUAL_size_t(4, toggles);
+}
+
+/* A SOCD key that waited on a chord, or went into one, would not reach its pair in time. */
+void test_no_combo_of_the_socd_layer_has_a_socd_key(void)
+{
+    for (size_t i = 0; i < KEYMAP_COMBOS; i++) {
+        if (!(keymap_combos[i].layers & KM_LAYER_BIT(KEYMAP_SOCD_LAYER))) {
+            continue;
+        }
+        for (const enum keymap_pos *pos = keymap_combos[i].positions; *pos != POS_NONE; pos++) {
+            for (size_t pair = 0; pair < KEYMAP_SOCD_PAIRS; pair++) {
+                TEST_ASSERT_NOT_EQUAL_INT(keymap_socd_pairs[pair].pos_a, *pos);
+                TEST_ASSERT_NOT_EQUAL_INT(keymap_socd_pairs[pair].pos_b, *pos);
+            }
+        }
+    }
+}
+
 void test_socd_pairs_are_opposing_gaming_keys(void)
 {
     TEST_ASSERT_EQUAL_HEX16(KC_W, keymap_layers[KEYMAP_SOCD_LAYER][keymap_socd_pairs[0].pos_a]);
@@ -307,6 +347,9 @@ int main(void)
     RUN_TEST(test_hrm_table_splits_evenly_across_hands);
     RUN_TEST(test_hand_sets_partition_all_keys);
     RUN_TEST(test_combos_chord_their_named_keys);
+    RUN_TEST(test_combos_apply_on_layers_that_exist);
+    RUN_TEST(test_layer_toggle_combos_apply_on_the_layer_they_toggle);
+    RUN_TEST(test_no_combo_of_the_socd_layer_has_a_socd_key);
     RUN_TEST(test_socd_pairs_are_opposing_gaming_keys);
     RUN_TEST(test_macros_do_what_their_aliases_name);
     RUN_TEST(test_action_aliases_are_distinct);

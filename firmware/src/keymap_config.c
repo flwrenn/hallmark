@@ -185,10 +185,25 @@ _Static_assert(KEYMAP_LEN(keymap_right_hand) == KEYMAP_HAND_KEYS, "KEYMAP_HAND_K
  * Combos
  *
  * Chord timeout: KEYMAP_COMBO_TIMEOUT_MS.  The last field of an entry
- * is the set of layers the combo applies on (keymap.h).
+ * is the set of layers the combo applies on: it chords only while the
+ * highest active layer is one of them (keymap.h).  To change one
+ * combo, write its own set there, such as
+ * KM_LAYER_BIT(L_BASE) | KM_LAYER_BIT(L_NOMOD).
+ *
+ * The letter combos apply on the base layer only.  Their positions are
+ * W, A, S, D and the keys around them on the Gaming layers, where a
+ * chord would defeat the SOCD pairs and make each key wait out the
+ * timeout.  Symbols, Navigation, Numeric, Nomods, and Origin get none
+ * either, though Nomods and Origin are letter layouts: add a layer to
+ * KEYMAP_LETTER_LAYERS to give it all of them.
+ *
+ * The layer toggles apply on every layer, because the same thumbs are
+ * the way out of the layer they toggle.  A thumb pressed alone
+ * therefore still waits out the chord on every layer, Ctrl and Space
+ * on the Gaming layers included.
  * ---------------------------------------------------------------- */
 
-#define KEYMAP_LETTER_LAYERS KM_ALL_LAYERS
+#define KEYMAP_LETTER_LAYERS KM_LAYER_BIT(L_BASE)
 #define KEYMAP_TOGGLE_LAYERS KM_ALL_LAYERS
 
 const struct keymap_combo keymap_combos[] = {
