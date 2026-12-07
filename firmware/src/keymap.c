@@ -49,6 +49,18 @@ static uint16_t active_layers(const struct keymap_state *km)
     return active;
 }
 
+/* The highest active layer, as its KM_LAYER_BIT.  L_BASE is always active. */
+static uint16_t highest_layer_bit(const struct keymap_state *km)
+{
+    uint16_t active = active_layers(km);
+    uint16_t bit = KM_LAYER_BIT(KEYMAP_LAYERS - 1);
+
+    while (!(active & bit)) {
+        bit >>= 1;
+    }
+    return bit;
+}
+
 /* The highest active layer whose entry for pos is not KC_TRNS, else L_BASE. */
 static enum keymap_layer resolve_layer(const struct keymap_state *km, enum keymap_pos pos)
 {
@@ -390,24 +402,24 @@ static uint64_t combo_keys(const struct keymap_combo *combo)
     return keys;
 }
 
-/* The combo made of exactly these positions, else COMBO_NONE. */
-static int combo_of_keys(const struct keymap_state *km, uint64_t keys)
+/* The combo of exactly these positions that applies on the layer of bit top, else COMBO_NONE. */
+static int combo_of_keys(const struct keymap_state *km, uint16_t top, uint64_t keys)
 {
     for (int i = 0; i < km->combo_count; i++) {
-        if (combo_keys(&km->combos[i]) == keys) {
+        if ((km->combos[i].layers & top) && combo_keys(&km->combos[i]) == keys) {
             return i;
         }
     }
     return COMBO_NONE;
 }
 
-/* How many combos have all of these positions. */
-static int combos_with_keys(const struct keymap_state *km, uint64_t keys)
+/* How many combos that apply on the layer of bit top have all of these positions. */
+static int combos_with_keys(const struct keymap_state *km, uint16_t top, uint64_t keys)
 {
     int count = 0;
 
     for (int i = 0; i < km->combo_count; i++) {
-        count += (keys & ~combo_keys(&km->combos[i])) == 0;
+        count += (km->combos[i].layers & top) && (keys & ~combo_keys(&km->combos[i])) == 0;
     }
     return count;
 }
@@ -422,10 +434,15 @@ static int combos_with_keys(const struct keymap_state *km, uint64_t keys)
  * combo has all of them.  Releases of other positions do not break it,
  * but a position that went up cannot join it, because its release
  * would then apply after the combo.  keymap.h lists what closes it.
+ *
+ * Only the combos of the highest active layer count.  Every event
+ * ahead of the oldest press has applied, so that is the highest layer
+ * active when the press went down.
  */
 static int combo_for_oldest(const struct keymap_state *km, bool closed)
 {
     uint32_t start_ms = km->queue[0].hrm.press_start_ms;
+    uint16_t top = highest_layer_bit(km);
     uint64_t chord = 0;
     uint64_t released = 0;
     int combo = COMBO_NONE;
@@ -442,18 +459,18 @@ static int combo_for_oldest(const struct keymap_state *km, bool closed)
             continue;
         }
         if ((released & key) || event->hrm.press_start_ms - start_ms > KEYMAP_COMBO_TIMEOUT_MS ||
-            combos_with_keys(km, chord | key) == 0) {
+            combos_with_keys(km, top, chord | key) == 0) {
             return combo;
         }
         chord |= key;
-        if (combo_of_keys(km, chord) != COMBO_NONE) {
-            combo = combo_of_keys(km, chord);
+        if (combo_of_keys(km, top, chord) != COMBO_NONE) {
+            combo = combo_of_keys(km, top, chord);
         }
     }
     if (closed || km->now_ms - start_ms > KEYMAP_COMBO_TIMEOUT_MS) {
         return combo;
     }
-    if (combo_of_keys(km, chord) != COMBO_NONE && combos_with_keys(km, chord) == 1) {
+    if (combo_of_keys(km, top, chord) != COMBO_NONE && combos_with_keys(km, top, chord) == 1) {
         return combo;
     }
     return COMBO_WAIT;

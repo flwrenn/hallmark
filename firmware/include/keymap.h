@@ -64,12 +64,16 @@
  * keys goes up.  The output is not resolved through the layers, and a
  * tap-hold action as an output is its tap.
  *
- * Combos apply on every layer, because keymap_combos has no layer
- * field (issue #120).  On L_GAME that defeats the SOCD pairs: W and S
- * within the window send the f+s combo's Tab, and W, A, S, and D each
- * wait up to the window when pressed alone.
+ * A combo applies on the layers its entry names.  It chords only
+ * while the highest active layer is one of them, whatever layers are
+ * active below it and whatever layer its positions resolve from.  The
+ * layers are those held when the chord's first key went down, as for
+ * a press behind a tap-hold key, and a layer key that goes up before
+ * the chord closes does not change them.  The combos of other layers
+ * do not exist for that chord: a press of a position in no combo of
+ * the highest active layer does not wait.
  *
- * A press of a combo position therefore waits, like a key behind an
+ * A press of a position in such a combo waits, like a key behind an
  * undecided tap-hold key, while a combo could still form.  The chord
  * is that press and the presses after it, as long as some combo has
  * all of them.  It closes at the first of:

@@ -184,42 +184,46 @@ _Static_assert(KEYMAP_LEN(keymap_right_hand) == KEYMAP_HAND_KEYS, "KEYMAP_HAND_K
 /* -------------------------------------------------------------------
  * Combos
  *
- * Chord timeout: KEYMAP_COMBO_TIMEOUT_MS.
+ * Chord timeout: KEYMAP_COMBO_TIMEOUT_MS.  The last field of an entry
+ * is the set of layers the combo applies on (keymap.h).
  * ---------------------------------------------------------------- */
+
+#define KEYMAP_LETTER_LAYERS KM_ALL_LAYERS
+#define KEYMAP_TOGGLE_LAYERS KM_ALL_LAYERS
 
 const struct keymap_combo keymap_combos[] = {
 
         /* -- Editing (vertical: top + home) -- */
-        {{POS_L02, POS_L07, POS_NONE}, KC_ESC},  /* w+r  */
-        {{POS_L03, POS_L08, POS_NONE}, KC_TAB},  /* f+s  */
-        {{POS_R03, POS_R08, POS_NONE}, KC_DEL},  /* u+e  */
-        {{POS_R04, POS_R09, POS_NONE}, CW_TOGG}, /* y+i  -> Caps Word */
+        {{POS_L02, POS_L07, POS_NONE}, KC_ESC, KEYMAP_LETTER_LAYERS},  /* w+r  */
+        {{POS_L03, POS_L08, POS_NONE}, KC_TAB, KEYMAP_LETTER_LAYERS},  /* f+s  */
+        {{POS_R03, POS_R08, POS_NONE}, KC_DEL, KEYMAP_LETTER_LAYERS},  /* u+e  */
+        {{POS_R04, POS_R09, POS_NONE}, CW_TOGG, KEYMAP_LETTER_LAYERS}, /* y+i  -> Caps Word */
 
         /* -- Brackets (vertical: home + bottom) -- */
-        {{POS_L07, POS_L12, POS_NONE}, KC_LBRC}, /* r+x  -> [  */
-        {{POS_L08, POS_L13, POS_NONE}, KC_LPRN}, /* s+c  -> (  */
-        {{POS_L09, POS_L14, POS_NONE}, KC_LCBR}, /* t+d  -> {  */
-        {{POS_R07, POS_R12, POS_NONE}, KC_RCBR}, /* n+h  -> }  */
-        {{POS_R08, POS_R13, POS_NONE}, KC_RPRN}, /* e+,  -> )  */
-        {{POS_R09, POS_R14, POS_NONE}, KC_RBRC}, /* i+.  -> ]  */
+        {{POS_L07, POS_L12, POS_NONE}, KC_LBRC, KEYMAP_LETTER_LAYERS}, /* r+x  -> [  */
+        {{POS_L08, POS_L13, POS_NONE}, KC_LPRN, KEYMAP_LETTER_LAYERS}, /* s+c  -> (  */
+        {{POS_L09, POS_L14, POS_NONE}, KC_LCBR, KEYMAP_LETTER_LAYERS}, /* t+d  -> {  */
+        {{POS_R07, POS_R12, POS_NONE}, KC_RCBR, KEYMAP_LETTER_LAYERS}, /* n+h  -> }  */
+        {{POS_R08, POS_R13, POS_NONE}, KC_RPRN, KEYMAP_LETTER_LAYERS}, /* e+,  -> )  */
+        {{POS_R09, POS_R14, POS_NONE}, KC_RBRC, KEYMAP_LETTER_LAYERS}, /* i+.  -> ]  */
 
         /* -- Displaced keys (vertical) -- */
-        {{POS_R02, POS_R07, POS_NONE}, KC_BSLS}, /* l+n  -> \  */
-        {{POS_L01, POS_L06, POS_NONE}, KC_GRV},  /* q+a  -> `  */
-        {{POS_R05, POS_R10, POS_NONE}, KC_TILD}, /* '+o  -> ~  */
-        {{POS_L04, POS_L09, POS_NONE}, OS_HYPR}, /* p+t  -> Hyper */
+        {{POS_R02, POS_R07, POS_NONE}, KC_BSLS, KEYMAP_LETTER_LAYERS}, /* l+n  -> \  */
+        {{POS_L01, POS_L06, POS_NONE}, KC_GRV, KEYMAP_LETTER_LAYERS},  /* q+a  -> `  */
+        {{POS_R05, POS_R10, POS_NONE}, KC_TILD, KEYMAP_LETTER_LAYERS}, /* '+o  -> ~  */
+        {{POS_L04, POS_L09, POS_NONE}, OS_HYPR, KEYMAP_LETTER_LAYERS}, /* p+t  -> Hyper */
 
         /* -- Programming shortcuts (horizontal) -- */
-        {{POS_R13, POS_R14, POS_NONE}, KC_MINS}, /* ,+.  -> -  */
-        {{POS_R14, POS_R15, POS_NONE}, KC_EQL},  /* .+;  -> =  */
-        {{POS_R12, POS_R13, POS_NONE}, KC_UNDS}, /* h+,  -> _  */
-        {{POS_L12, POS_L13, POS_NONE}, KC_CAPS}, /* x+c  -> Caps Lock */
+        {{POS_R13, POS_R14, POS_NONE}, KC_MINS, KEYMAP_LETTER_LAYERS}, /* ,+.  -> -  */
+        {{POS_R14, POS_R15, POS_NONE}, KC_EQL, KEYMAP_LETTER_LAYERS},  /* .+;  -> =  */
+        {{POS_R12, POS_R13, POS_NONE}, KC_UNDS, KEYMAP_LETTER_LAYERS}, /* h+,  -> _  */
+        {{POS_L12, POS_L13, POS_NONE}, KC_CAPS, KEYMAP_LETTER_LAYERS}, /* x+c  -> Caps Lock */
 
-        /* -- Layer toggles -- */
-        {{POS_LT1, POS_LT2, POS_LT3, POS_NONE}, KM_TG(L_GAME)},    /* all L thumbs -> Gaming  */
-        {{POS_RT1, POS_RT2, POS_RT3, POS_NONE}, KM_TG(L_GAMEALT)}, /* all R thumbs -> Game Alt */
-        {{POS_LT1, POS_RT3, POS_NONE}, KM_TG(L_NOMOD)},            /* outer thumbs -> Nomods  */
-        {{POS_LT1, POS_LT2, POS_RT2, POS_RT3, POS_NONE}, KM_TG(L_ORIGIN)}, /* 4 thumbs -> Origin */
+        /* -- Layer toggles: all L thumbs, all R thumbs, outer thumbs, 4 thumbs -- */
+        {{POS_LT1, POS_LT2, POS_LT3, POS_NONE}, KM_TG(L_GAME), KEYMAP_TOGGLE_LAYERS},
+        {{POS_RT1, POS_RT2, POS_RT3, POS_NONE}, KM_TG(L_GAMEALT), KEYMAP_TOGGLE_LAYERS},
+        {{POS_LT1, POS_RT3, POS_NONE}, KM_TG(L_NOMOD), KEYMAP_TOGGLE_LAYERS},
+        {{POS_LT1, POS_LT2, POS_RT2, POS_RT3, POS_NONE}, KM_TG(L_ORIGIN), KEYMAP_TOGGLE_LAYERS},
 };
 
 _Static_assert(KEYMAP_LEN(keymap_combos) == KEYMAP_COMBOS, "KEYMAP_COMBOS");
