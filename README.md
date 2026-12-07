@@ -2,7 +2,7 @@
 
 Wireless Hall Effect 36-key split keyboard. Analog sensing, rapid trigger, depth-based home row mods, 1ms LLPM wireless.
 
-**Status:** `dev` has the firmware path from key readings to USB keyboard reports. A fake scan supplies the readings. This firmware has never run on a board.
+**Status:** `dev` has the firmware path from key readings to USB keyboard reports. A fake scan supplies the readings. This path has never run on a board.
 
 ## Current Blockers
 
