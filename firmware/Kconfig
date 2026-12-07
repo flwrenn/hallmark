@@ -1,0 +1,10 @@
+config FAKE_SCAN_MUTE_CHECK
+	bool "Fake scan taps Mute twice after each \"hallmark \""
+	help
+	  The fake scan holds the Navigation layer key and taps Mute twice,
+	  half a second apart, after each "hallmark " it types.  The sound of
+	  the host goes off and comes back on, which shows on a bench that the
+	  consumer control report reaches the host.  Leave it off for a build
+	  that should only type.
+
+source "Kconfig.zephyr"

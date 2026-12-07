@@ -6,15 +6,24 @@
  * the firmware runs before a sensor is wired.  main.c calls
  * fake_scan_read() where the real scan goes.
  *
- * Every FAKE_SCAN_PERIOD_MS it taps, one key at a time, the positions
- * that spell "hallmark " on the base layer of keymap_layers.  Each period
- * starts with FAKE_SCAN_LEAD_IN_MS of every key at rest, which leaves
- * time for the baselines to zero and for the host to enumerate the
- * keyboard.
+ * Every FAKE_SCAN_PERIOD_MS it plays a script, one step each
+ * FAKE_SCAN_SLOT_MS.  A step taps one key at the start of its slot, holds
+ * one key down for the whole slot, or both.  Each period starts with
+ * FAKE_SCAN_LEAD_IN_MS of every key at rest, which leaves time for the
+ * baselines to zero and for the host to enumerate the keyboard.
  *
- * Each key rests at a reading of its own, as real sensors do.  A tap
- * moves it FAKE_SCAN_TAP_DEPTH_ADC deeper, which is past actuation and
- * short of the depth that turns a home row key into a modifier.
+ * FAKE_SCAN_TYPING taps, one key at a time, the positions that spell
+ * "hallmark " on the base layer of keymap_layers.
+ *
+ * FAKE_SCAN_TYPING_AND_MUTE then holds the Navigation layer key and
+ * taps Mute on that layer twice, 500 ms apart.  It is the bench check of
+ * the consumer control report.  Mute twice is the one consumer key that
+ * leaves the host as it was, whatever state it was in.
+ *
+ * Each key rests at a reading of its own, as real sensors do.  A key
+ * that is down reads FAKE_SCAN_TAP_DEPTH_ADC deeper, which is past
+ * actuation and short of the depth that turns a home row key into a
+ * modifier.
  */
 
 #ifndef FAKE_SCAN_H
@@ -38,11 +47,19 @@
 #define FAKE_SCAN_REST_ADC      1000
 #define FAKE_SCAN_REST_STEP_ADC 10
 
+/* What a period plays. */
+enum fake_scan_script {
+    FAKE_SCAN_TYPING,          /* Types "hallmark " */
+    FAKE_SCAN_TYPING_AND_MUTE, /* Types "hallmark ", then taps Mute twice */
+};
+
 /**
  * Write the readings of the scan taken at timestamp_ms into raw, one per
  * position, indexed by enum keymap_pos.  Readings increase as a key is
  * pressed deeper.
+ *
+ * @script  What each period plays.  Pass the same one on every call.
  */
-void fake_scan_read(uint32_t timestamp_ms, uint16_t raw[KEYMAP_KEYS]);
+void fake_scan_read(enum fake_scan_script script, uint32_t timestamp_ms, uint16_t raw[KEYMAP_KEYS]);
 
 #endif /* FAKE_SCAN_H */
