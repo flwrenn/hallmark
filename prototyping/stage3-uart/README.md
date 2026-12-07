@@ -1,10 +1,10 @@
 # Stage 3 UART instrument
 
-A Zephyr app and a host script that measure the Stage 3 packet loss row in [prototyping/README.md](../README.md#stage-3-uart-over-trrs). The app is a measurement instrument, not keyboard firmware, so it lives outside `firmware/`. It sends and receives through the firmware's own modules: `firmware/src/packet.c` frames each 15-byte packet, and `firmware/src/transport.c` moves it over UART0 at 1 Mbaud with the async UART API and DMA.
+A Zephyr app and a host script that measure the Stage 3 packet loss row in [prototyping/README.md](../README.md#stage-3-uart-over-trrs). The app is a measurement instrument, not keyboard firmware, so it lives outside `firmware/`. It sends and receives through the firmware's own modules: `firmware/src/packet.c` frames each 31-byte packet, and `firmware/src/transport.c` moves it over UART0 at 1 Mbaud with the async UART API and DMA.
 
 The role is fixed per build:
 
-- The peripheral sends one packet per millisecond from power-up, on an absolute schedule. It has no sensors, so the six positions carry a test pattern: the tick number, the count of earlier ticks it could not send, and three check words derived from the two (`src/stage3_pattern.h`).
+- The peripheral sends one packet per millisecond from power-up, on an absolute schedule. It has no sensors, so the packet's 18 key depths carry a test pattern: the tick number, the count of earlier ticks it could not send, and thirteen check words derived from the two (`src/stage3_pattern.h`).
 - The central feeds every received byte to the packet parser. On a `run` command it counts a window of consecutive ticks: how many arrived intact, how many candidates the parser rejected, and how many packets passed the CRC with a broken pattern.
 
 ## Wiring
@@ -46,7 +46,7 @@ Each window reports:
 
 - **Lost.** Ticks in the window that did not arrive intact, whatever the cause: dropped on the wire, rejected by the parser, or never sent. This is the Packet loss row. A window that timed out reads `INCOMPLETE` and fails the row.
 - **Rejected.** Complete candidates the parser threw away for a bad CRC or half id, counted while the command ran.
-- **CRC false passes.** Packets that passed the CRC with a broken pattern. CRC-8 catches every error of up to 3 bits in a packet; a false pass shows up here.
+- **CRC false passes.** Packets that passed the CRC with a broken pattern. CRC-16 catches every error of up to 3 bits in a packet; a false pass shows up here.
 - **Notes.** UART line errors (overrun, parity, framing, break), refused UART RX restarts, packets that repeated or went back in tick order, and ticks the sender skipped because the previous packet was still on the wire.
 
 The JSON keeps the initial `INFO` reply and each `RUN` reply. Check `runs[].rx_restart_failed` for restart failures recorded by the end of each run, even if the initial `info.rx_restart_failed` is `0`.
@@ -62,7 +62,7 @@ The two boards share no clock, so the central cannot time a packet from the peri
 - A GPIO the peripheral raises at the tick and one the central raises on decode, timed with a logic analyzer.
 - An echo: the central sends a packet over the return wire, the peripheral sends it back, and half the round trip is the one-way time. The transport already runs both directions.
 
-The parts known on paper (inferred, not measured): a packet takes 150 us on the wire (15 bytes of 10 bits at 1 Mbaud). Each receive buffer holds one packet, so on an aligned stream the driver reports a packet as its last byte lands. After a lost byte it waits for the 100 us idle timeout, which the driver checks with the 32768 Hz system timer and so fires about 120 us after the last byte. The scan time comes from Stage 2.
+The parts known on paper (inferred, not measured): a packet takes 310 us on the wire (31 bytes of 10 bits at 1 Mbaud). Each receive buffer holds one packet, so on an aligned stream the driver reports a packet as its last byte lands. After a lost byte it waits for the 100 us idle timeout, which the driver checks with the 32768 Hz system timer and so fires about 120 us after the last byte. The scan time comes from Stage 2.
 
 ### Not checked: the peripheral off with the cable in
 
@@ -74,7 +74,7 @@ Commands are lines ending in CR, LF, or CR LF. Replies are lines whose first com
 
 | Command | Role | Reply |
 |---|---|---|
-| `info` | both | `INFO,app=stage3-uart,role=,baud=,transport_err=`. The peripheral adds `ticks=,skipped=,last_send_err=,tx_busy=`. The central adds `frames=,rejected=,rx_errors=,rx_restart_failed=,last_age_ms=` and, once a packet has arrived, `half=,pos=` with the six positions it decoded last |
+| `info` | both | `INFO,app=stage3-uart,role=,baud=,transport_err=`. The peripheral adds `ticks=,skipped=,last_send_err=,tx_busy=`. The central adds `frames=,rejected=,rx_errors=,rx_restart_failed=,last_age_ms=` and, once a packet has arrived, `half=,pos=` with the 18 pattern words it decoded last |
 | `b` | both | `BOOTLOADER`, then a reboot into the UF2 bootloader |
 | `run <packets>` | central | `RUN,packets=,received=,mismatched=,out_of_order=,rejected=,rx_errors=,rx_restart_failed=,first_tick=,last_tick=,close_tick=,src_skipped=,max_gap_us=,timed_out=` |
 

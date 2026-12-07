@@ -112,7 +112,7 @@ Space 2-3 switches at 19.05mm center-to-center for crosstalk test.
 [SuperMini #1 - Peripheral] -- TX/RX -- TRRS -- RX/TX -- [SuperMini #2 - Central] -- USB
 ```
 
-**Firmware:** Peripheral scans 6 keys, packs into 15-byte packet (sync + half id + 6x16bit + CRC-8), sends at 1Mbaud. Central receives, validates, outputs USB HID.
+**Firmware:** Peripheral packs its 18 key depths into a 31-byte packet (sync + half id + 18x12bit + CRC-16), sends at 1Mbaud. Central receives, validates, outputs USB HID.
 
 **Instrument:** [stage3-uart/](stage3-uart/) runs the firmware's Packet and Transport modules with the role fixed per build. The peripheral sends a test-pattern packet at 1 kHz over UART0 (TX D1, RX D0), and the central counts lost packets, parser rejects, and CRC false passes. Its `stage3.py` flashes both boards and prints the packet loss row. End-to-end latency needs a shared timing reference the instrument does not have yet; its README says what would measure it.
 
