@@ -30,7 +30,7 @@ int main(void)
     int err = hid_init();
 
     if (err != 0) {
-        LOG_ERR("USB HID keyboard failed to start: %d", err);
+        LOG_ERR("USB HID failed to start: %d", err);
         return err;
     }
     pipeline_init(&pipeline, keymap_layers);
