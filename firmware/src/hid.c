@@ -239,6 +239,10 @@ static void on_set_protocol(const struct device *dev, const uint8_t proto)
 /*
  * The host took the report in flight on the interface of dev.  A bus
  * reset that cancels the report ends here too.
+ *
+ * The semaphore is given after the lock is released.  That is safe only
+ * because the USB stack's thread is cooperative: the sender cannot run
+ * between the two, submit the next report, and take this give for it.
  */
 static void on_report_done(const struct device *dev, const uint8_t *const report)
 {
