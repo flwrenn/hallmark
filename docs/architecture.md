@@ -25,4 +25,4 @@ nRF52840                                nRF52840
                            PC
 ```
 
-Each half scans + calibrates + transmits raw positions. All logic (rapid trigger, HRM, SOCD, keymap, HID) runs on the central device.
+Each half scans + calibrates + transmits each key's depth above rest. The central merges the two halves into one 36-key scan, and all logic (rapid trigger, HRM, SOCD, keymap, HID) runs there.
