@@ -20,8 +20,13 @@
 };
 
 /*
- * The USB HID keyboard hid.c registers.  in-report-size is
- * BOOT_REPORT_SIZE (boot_report.h); hid.c fails the build if they differ.
+ * The two USB HID interfaces hid.c registers by node label: the boot
+ * keyboard and the consumer control, which carries the media, brightness,
+ * and browser keys.  The consumer control has no protocol-code, because
+ * it is not a boot device.  Each in-report-size is the size of that
+ * interface's report, BOOT_REPORT_SIZE (boot_report.h) and
+ * CONSUMER_REPORT_SIZE (consumer_report.h); hid.c fails the build if
+ * either differs.
  */
 
 / {
@@ -30,6 +35,13 @@
 		label = "Hallmark Keyboard";
 		protocol-code = "keyboard";
 		in-report-size = <8>;
+		in-polling-period-us = <1000>;
+	};
+
+	hid_consumer: hid_consumer {
+		compatible = "zephyr,hid-device";
+		label = "Hallmark Consumer Control";
+		in-report-size = <2>;
 		in-polling-period-us = <1000>;
 	};
 };

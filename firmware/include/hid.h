@@ -1,20 +1,38 @@
 /*
- * HID -- presents a USB HID keyboard and sends it the Keymap's reports.
+ * HID -- presents a USB HID keyboard and consumer control, and sends
+ * them the Keymap's reports.
  *
  * Zephyr module, so the host tests do not compile it.  It owns the USB
- * device, whose one configuration holds the keyboard and, on a board
- * whose console is a CDC ACM UART, that UART beside it.  The board's own
- * console set-up (CONFIG_CDC_ACM_SERIAL_INITIALIZE_AT_BOOT) must be off,
- * because it would claim the USB device for the console alone.
+ * device, whose one configuration holds two HID interfaces and, on a
+ * board whose console is a CDC ACM UART, that UART beside them:
  *
- * The devicetree needs one zephyr,hid-device node with protocol-code
- * "keyboard" and an in-report-size of BOOT_REPORT_SIZE.
+ *   keyboard          the boot keyboard report boot_report.h packs
+ *   consumer control  the consumer report consumer_report.h packs: one
+ *                     media, brightness, or browser key
  *
- * hid_send() queues a report and returns.  A thread hands the queue to
- * the host in order, one report each time the host polls:
+ * They are two interfaces so that neither report needs a report ID.
+ * The keyboard report stays the bare boot report a BIOS reads.
  *
- *   - A host that listens receives every report.  A burst longer than
- *     the queue loses its oldest reports, so the host can miss a key but
+ * The board's own console set-up
+ * (CONFIG_CDC_ACM_SERIAL_INITIALIZE_AT_BOOT) must be off, because it
+ * would claim the USB device for the console alone.
+ *
+ * The devicetree needs two zephyr,hid-device nodes: hid_keyboard, with
+ * protocol-code "keyboard" and an in-report-size of BOOT_REPORT_SIZE,
+ * and hid_consumer, with no protocol-code and an in-report-size of
+ * CONSUMER_REPORT_SIZE.
+ *
+ * hid_send() queues what the keymap holds and returns.  A thread takes
+ * the queue in order.  An interface is sent a report only when it
+ * differs from the last one the host took there, so a layer key sends
+ * nothing and a consumer key sends no keyboard report.  The thread
+ * waits for the host to take each report before it hands over the next,
+ * on either interface, so keyboard and consumer keys reach the host in
+ * the order the keymap produced them.  When one state changes both, the
+ * keyboard report goes first.
+ *
+ *   - A host that listens receives every change.  A burst longer than
+ *     the queue loses its oldest states, so the host can miss a key but
  *     always ends on the newest state.
  *   - A host that is away (not enumerated yet, suspended, or not polling
  *     for more than 100 ms) does not receive what is typed meanwhile.
@@ -23,10 +41,14 @@
  *     stack when the host stopped polling.  It cannot be taken back, so
  *     the host receives it late, just before the newest state.  A
  *     shorter pause loses nothing.  The queue is sent in order after it.
+ *   - A host that polls one interface only, as a BIOS polls the
+ *     keyboard, keeps that interface.  The first report for the other
+ *     one holds the thread for 100 ms.  After that the unpolled
+ *     interface is away, as above, and no longer waited for.
  *   - A bus reset cancels the report in flight, and the USB stack reports
  *     that as sent, so it may not be sent again.  The host starts again
- *     with every key up, and the next report it takes brings it up to
- *     date.
+ *     with every key up, and the next change on that interface brings
+ *     it up to date.
  *
  * Not handled yet: waking a suspended host, the lock LEDs a host sets,
  * and the idle rate, which is accepted but never repeats a report.
@@ -38,17 +60,18 @@
 #include "keymap.h"
 
 /**
- * Register the keyboard and start the USB device.  Call once, before
- * hid_send().  On a board whose console is a CDC ACM UART, the console
- * has no output until this returns.
+ * Register the keyboard and the consumer control, and start the USB
+ * device.  Call once, before hid_send().  On a board whose console is a
+ * CDC ACM UART, the console has no output until this returns.
  *
- * Returns 0, -ENODEV when the HID device is not ready, or the USB
- * stack's error.
+ * Returns 0, -ENODEV when a HID device is not ready, or the USB stack's
+ * error.
  */
 int hid_init(void);
 
 /**
- * Queue the report for *held.  Never blocks.  Call from one thread only.
+ * Queue the reports for *held, one per interface.  Never blocks.  Call
+ * from one thread only.
  */
 void hid_send(const struct keymap_held *held);
 

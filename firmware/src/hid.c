@@ -5,6 +5,7 @@
 #include "hid.h"
 
 #include "boot_report.h"
+#include "consumer_report.h"
 
 #include <zephyr/device.h>
 #include <zephyr/kernel.h>
@@ -26,25 +27,67 @@ LOG_MODULE_REGISTER(hid, LOG_LEVEL_INF);
 /* As the board's console set-up asked for.  bMaxPower counts in 2 mA units. */
 #define HID_USB_MAX_POWER_MA 250
 
-/* Reports that wait for the host. */
+/* States that wait for the host. */
 #define HID_QUEUE_LEN 32
 
 #define HID_RETRY_MS 20
 
 /*
- * A host polls every millisecond.  One that takes this long over a report
- * was away while later reports queued up.
+ * A host polls every millisecond.  One that has not taken a report after
+ * this long is away, or does not poll that interface at all.
  */
 #define HID_STALL_MS 100
 
 #define HID_SENDER_STACK_SIZE 1024
 #define HID_SENDER_PRIORITY   K_PRIO_PREEMPT(0)
 
-static const struct device *const hid_dev = DEVICE_DT_GET_ONE(zephyr_hid_device);
+/* The consumer page of the HID Usage Tables, and its Consumer Control usage. */
+#define HID_CONSUMER_PAGE    0x0C
+#define HID_CONSUMER_CONTROL 0x01
 
-BUILD_ASSERT(DT_PROP(DT_COMPAT_GET_ANY_STATUS_OKAY(zephyr_hid_device), in_report_size) ==
-                     BOOT_REPORT_SIZE,
-             "in-report-size of the zephyr,hid-device node must equal BOOT_REPORT_SIZE");
+enum hid_iface_id {
+    HID_IFACE_KEYBOARD,
+    HID_IFACE_CONSUMER,
+    HID_IFACE_COUNT,
+};
+
+/* The longest report of any interface. */
+#define HID_REPORT_MAX BOOT_REPORT_SIZE
+
+/* One report per interface: what the keymap held at one moment. */
+struct hid_state {
+    uint8_t report[HID_IFACE_COUNT][HID_REPORT_MAX];
+};
+
+/*
+ * One HID interface of the USB device.
+ *
+ * @dev        The device of its zephyr,hid-device node.
+ * @desc       Its report descriptor.
+ * @desc_size  Bytes in desc.
+ * @ops        The requests from the host it answers.
+ * @tx         The buffer the USB stack sends its report from.
+ * @size       Bytes in its report.
+ * @taken      Given when the host takes the report in flight.
+ */
+struct hid_iface {
+    const struct device *dev;
+    const uint8_t *desc;
+    uint16_t desc_size;
+    const struct hid_device_ops *ops;
+    uint8_t *tx;
+    uint8_t size;
+    struct k_sem *taken;
+};
+
+BUILD_ASSERT(DT_PROP(DT_NODELABEL(hid_keyboard), in_report_size) == BOOT_REPORT_SIZE,
+             "in-report-size of the hid_keyboard node must equal BOOT_REPORT_SIZE");
+BUILD_ASSERT(DT_PROP(DT_NODELABEL(hid_consumer), in_report_size) == CONSUMER_REPORT_SIZE,
+             "in-report-size of the hid_consumer node must equal CONSUMER_REPORT_SIZE");
+BUILD_ASSERT(CONSUMER_REPORT_SIZE <= HID_REPORT_MAX,
+             "HID_REPORT_MAX must be the longest report of any interface");
+BUILD_ASSERT(CONSUMER_REPORT_USAGE_MAX <= INT16_MAX,
+             "a two-byte Logical Maximum is signed, so it cannot declare a higher usage");
 BUILD_ASSERT(!IS_ENABLED(CONFIG_CDC_ACM_SERIAL_INITIALIZE_AT_BOOT),
              "the board's console set-up would claim the USB device before hid_init()");
 
@@ -53,7 +96,26 @@ BUILD_ASSERT(!IS_ENABLED(CONFIG_CDC_ACM_SERIAL_INITIALIZE_AT_BOOT),
  * report boot_report.h packs, with key usages up to 0x65, and one output
  * byte for the lock LEDs.
  */
-static const uint8_t hid_report_desc[] = HID_KEYBOARD_REPORT_DESC();
+static const uint8_t hid_keyboard_desc[] = HID_KEYBOARD_REPORT_DESC();
+
+/*
+ * The CONSUMER_REPORT_SIZE byte input report consumer_report.h packs: one
+ * usage of the consumer page, from 0 for none to CONSUMER_REPORT_USAGE_MAX.
+ */
+static const uint8_t hid_consumer_desc[] = {
+        HID_USAGE_PAGE(HID_CONSUMER_PAGE),
+        HID_USAGE(HID_CONSUMER_CONTROL),
+        HID_COLLECTION(HID_COLLECTION_APPLICATION),
+        HID_LOGICAL_MIN8(0),
+        HID_LOGICAL_MAX16(CONSUMER_REPORT_USAGE_MAX & 0xFF, CONSUMER_REPORT_USAGE_MAX >> 8),
+        HID_USAGE_MIN8(0),
+        HID_USAGE_MAX16(CONSUMER_REPORT_USAGE_MAX & 0xFF, CONSUMER_REPORT_USAGE_MAX >> 8),
+        HID_REPORT_SIZE(CONSUMER_REPORT_SIZE * 8),
+        HID_REPORT_COUNT(1),
+        /* HID_INPUT(Data,Ary,Abs) */
+        HID_INPUT(0x00),
+        HID_END_COLLECTION,
+};
 
 USBD_DEVICE_DEFINE(hid_usbd, DEVICE_DT_GET(DT_NODELABEL(zephyr_udc0)), HID_USB_VID, HID_USB_PID);
 
@@ -65,36 +127,82 @@ USBD_DESC_CONFIG_DEFINE(hid_config_desc, "Keyboard");
 
 USBD_CONFIGURATION_DEFINE(hid_config, 0, HID_USB_MAX_POWER_MA / 2, &hid_config_desc);
 
-K_MSGQ_DEFINE(hid_queue, BOOT_REPORT_SIZE, HID_QUEUE_LEN, 1);
+K_MSGQ_DEFINE(hid_queue, sizeof(struct hid_state), HID_QUEUE_LEN, 1);
 
-UDC_STATIC_BUF_DEFINE(hid_tx_report, BOOT_REPORT_SIZE);
+UDC_STATIC_BUF_DEFINE(hid_keyboard_tx, BOOT_REPORT_SIZE);
+UDC_STATIC_BUF_DEFINE(hid_consumer_tx, CONSUMER_REPORT_SIZE);
 
-/* The last report the host took, for its Get Report request. */
-static uint8_t hid_host_report[BOOT_REPORT_SIZE];
-static struct k_spinlock hid_host_report_lock;
+K_SEM_DEFINE(hid_keyboard_taken, 0, 1);
+K_SEM_DEFINE(hid_consumer_taken, 0, 1);
+
+/* Defined below the requests they list, which look interfaces up in hid_ifaces. */
+static const struct hid_device_ops hid_keyboard_ops;
+static const struct hid_device_ops hid_consumer_ops;
+
+static const struct hid_iface hid_ifaces[] = {
+        [HID_IFACE_KEYBOARD] =
+                {
+                        .dev = DEVICE_DT_GET(DT_NODELABEL(hid_keyboard)),
+                        .desc = hid_keyboard_desc,
+                        .desc_size = sizeof(hid_keyboard_desc),
+                        .ops = &hid_keyboard_ops,
+                        .tx = hid_keyboard_tx,
+                        .size = BOOT_REPORT_SIZE,
+                        .taken = &hid_keyboard_taken,
+                },
+        [HID_IFACE_CONSUMER] =
+                {
+                        .dev = DEVICE_DT_GET(DT_NODELABEL(hid_consumer)),
+                        .desc = hid_consumer_desc,
+                        .desc_size = sizeof(hid_consumer_desc),
+                        .ops = &hid_consumer_ops,
+                        .tx = hid_consumer_tx,
+                        .size = CONSUMER_REPORT_SIZE,
+                        .taken = &hid_consumer_taken,
+                },
+};
+
+BUILD_ASSERT(ARRAY_SIZE(hid_ifaces) == HID_IFACE_COUNT, "hid_ifaces must list every interface");
+
+/*
+ * What the sender thread and the USB stack's thread share, for each
+ * interface, under hid_lock: the last report the host took, which also
+ * answers its Get Report request, and whether a report is with the USB
+ * stack that the host has not taken yet.
+ */
+static struct hid_state hid_host;
+static bool hid_in_flight[HID_IFACE_COUNT];
+static struct k_spinlock hid_lock;
 
 /* ---------------------------------------------------------------------
  * Requests from the host.  Each runs on the USB stack's thread.
  * ------------------------------------------------------------------ */
 
+static enum hid_iface_id iface_of(const struct device *dev)
+{
+    return dev == hid_ifaces[HID_IFACE_CONSUMER].dev ? HID_IFACE_CONSUMER : HID_IFACE_KEYBOARD;
+}
+
 static int on_get_report(const struct device *dev, const uint8_t type, const uint8_t id,
                          const uint16_t len, uint8_t *const buf)
 {
-    ARG_UNUSED(dev);
+    const enum hid_iface_id iface_id = iface_of(dev);
+    const uint8_t size = hid_ifaces[iface_id].size;
+
     ARG_UNUSED(id);
 
-    if (type != HID_REPORT_TYPE_INPUT || len < BOOT_REPORT_SIZE) {
+    if (type != HID_REPORT_TYPE_INPUT || len < size) {
         return -ENOTSUP;
     }
-    K_SPINLOCK(&hid_host_report_lock) {
-        memcpy(buf, hid_host_report, BOOT_REPORT_SIZE);
+    K_SPINLOCK(&hid_lock) {
+        memcpy(buf, hid_host.report[iface_id], size);
     }
-    return BOOT_REPORT_SIZE;
+    return size;
 }
 
 /*
- * The only report a host sets is the lock LED byte.  The board has no
- * lock LEDs, so the byte is accepted and dropped.
+ * The only report a host sets is the lock LED byte of the keyboard.  The
+ * board has no lock LEDs, so the byte is accepted and dropped.
  */
 static int on_set_report(const struct device *dev, const uint8_t type, const uint8_t id,
                          const uint16_t len, const uint8_t *const buf)
@@ -119,8 +227,8 @@ static void on_set_idle(const struct device *dev, const uint8_t id, const uint32
 }
 
 /*
- * The protocol changes nothing.  The input report has the boot layout
- * in report protocol too.
+ * The protocol changes nothing.  The keyboard's input report has the
+ * boot layout in report protocol too.
  */
 static void on_set_protocol(const struct device *dev, const uint8_t proto)
 {
@@ -128,64 +236,144 @@ static void on_set_protocol(const struct device *dev, const uint8_t proto)
     ARG_UNUSED(proto);
 }
 
-static const struct hid_device_ops hid_ops = {
+/*
+ * The host took the report in flight on the interface of dev.  A bus
+ * reset that cancels the report ends here too.
+ */
+static void on_report_done(const struct device *dev, const uint8_t *const report)
+{
+    const enum hid_iface_id id = iface_of(dev);
+
+    K_SPINLOCK(&hid_lock) {
+        memcpy(hid_host.report[id], report, hid_ifaces[id].size);
+        hid_in_flight[id] = false;
+    }
+    k_sem_give(hid_ifaces[id].taken);
+}
+
+static const struct hid_device_ops hid_keyboard_ops = {
         .get_report = on_get_report,
         .set_report = on_set_report,
         .set_idle = on_set_idle,
         .set_protocol = on_set_protocol,
+        .input_report_done = on_report_done,
+};
+
+/*
+ * No set_report, because the interface has no output report, and no
+ * set_protocol, because it is not a boot interface.
+ */
+static const struct hid_device_ops hid_consumer_ops = {
+        .get_report = on_get_report,
+        .set_idle = on_set_idle,
+        .input_report_done = on_report_done,
 };
 
 /* ---------------------------------------------------------------------
  * Sender thread
  * ------------------------------------------------------------------ */
 
-/*
- * Hands hid_tx_report to the host and waits until the host has taken it.
- * The USB stack refuses the report at once while the keyboard is not
- * configured or the bus is suspended.
- *
- * Returns false when the host did not take it, or took HID_STALL_MS over
- * it.  The reports that queued up behind a stall were typed at a host
- * that was away, so they are dropped down to the newest, which is left
- * in hid_tx_report as the state still to send.  The stalled report
- * itself cannot be taken back, and the host receives it late.
- */
-static bool deliver(void)
-{
-    int64_t start_ms = k_uptime_get();
+/* What an interface still needs before its host has the report wanted there. */
+enum hid_need {
+    HID_NEED_NOTHING, /* The host took that report last */
+    HID_NEED_SUBMIT,  /* The host took another report last */
+    HID_NEED_WAIT,    /* An earlier report is in flight, and it cannot be taken back */
+};
 
-    if (hid_device_submit_report(hid_dev, BOOT_REPORT_SIZE, hid_tx_report) != 0) {
-        return false;
+static enum hid_need need_of(enum hid_iface_id id, const struct hid_state *want)
+{
+    enum hid_need need = HID_NEED_NOTHING;
+
+    K_SPINLOCK(&hid_lock) {
+        if (hid_in_flight[id]) {
+            need = HID_NEED_WAIT;
+        } else if (memcmp(want->report[id], hid_host.report[id], hid_ifaces[id].size) != 0) {
+            need = HID_NEED_SUBMIT;
+        }
     }
-    K_SPINLOCK(&hid_host_report_lock) {
-        memcpy(hid_host_report, hid_tx_report, BOOT_REPORT_SIZE);
+    return need;
+}
+
+static void set_in_flight(enum hid_iface_id id, bool in_flight)
+{
+    K_SPINLOCK(&hid_lock) {
+        hid_in_flight[id] = in_flight;
     }
-    if (k_uptime_delta(&start_ms) <= HID_STALL_MS) {
-        return true;
-    }
-    while (k_msgq_get(&hid_queue, hid_tx_report, K_NO_WAIT) == 0) {
-    }
-    return false;
 }
 
 /*
- * Sends the queue in order.  After a report the host missed, the wait
- * for the next one times out every HID_RETRY_MS.  A timeout leaves
- * hid_tx_report as it was, so the missed report is offered again, and a
- * newer report replaces it.  Either way the host next receives the
- * newest state it has not seen.
+ * Hands the report of *want for interface id to the USB stack and waits
+ * up to HID_STALL_MS for the host to take it.  Call only while no report
+ * is in flight there.  The USB stack refuses the report at once while
+ * the device is not configured or the bus is suspended.
+ *
+ * Returns false when the report was refused, or when the host has not
+ * taken it yet.  It then stays in flight, and the host receives it when
+ * it next polls the interface.
+ */
+static bool submit(enum hid_iface_id id, const struct hid_state *want)
+{
+    const struct hid_iface *iface = &hid_ifaces[id];
+
+    memcpy(iface->tx, want->report[id], iface->size);
+    k_sem_reset(iface->taken);
+    set_in_flight(id, true);
+    if (hid_device_submit_report(iface->dev, iface->size, iface->tx) != 0) {
+        set_in_flight(id, false);
+        return false;
+    }
+    return k_sem_take(iface->taken, K_MSEC(HID_STALL_MS)) == 0;
+}
+
+/*
+ * Brings the host up to *want.  Each interface whose host last took
+ * another report is handed its report, the keyboard first.  The call
+ * waits for the host to take one report before it hands over the next,
+ * so a host that polls both interfaces never takes a later report before
+ * an earlier one.
+ *
+ * An interface the host does not poll must not hold up the other one: a
+ * BIOS polls only the keyboard.  After HID_STALL_MS the report stays in
+ * flight and the call moves on.  Until the host takes that report, the
+ * interface is skipped.
+ *
+ * Returns true when the host has every report of *want.
+ */
+static bool deliver(const struct hid_state *want)
+{
+    bool settled = true;
+
+    for (enum hid_iface_id id = 0; id < HID_IFACE_COUNT; id++) {
+        enum hid_need need = need_of(id, want);
+
+        if (need == HID_NEED_WAIT || (need == HID_NEED_SUBMIT && !submit(id, want))) {
+            settled = false;
+        }
+    }
+    return settled;
+}
+
+/*
+ * Takes the queue in order.  want is the newest state taken from it.
+ * While the host lacks a report of want, the wait for the next state
+ * times out every HID_RETRY_MS.  A timeout leaves want as it was, so
+ * the reports the host lacks are offered again, and a newer state
+ * replaces it.  An interface that was away therefore next receives the
+ * newest state, not what was typed meanwhile, and no interface receives
+ * a report it already has.
  */
 static void sender(void *p1, void *p2, void *p3)
 {
-    bool missed = false;
+    struct hid_state want = {0};
+    bool settled = true;
 
     ARG_UNUSED(p1);
     ARG_UNUSED(p2);
     ARG_UNUSED(p3);
 
     for (;;) {
-        k_msgq_get(&hid_queue, hid_tx_report, missed ? K_MSEC(HID_RETRY_MS) : K_FOREVER);
-        missed = !deliver();
+        k_msgq_get(&hid_queue, &want, settled ? K_FOREVER : K_MSEC(HID_RETRY_MS));
+        settled = deliver(&want);
     }
 }
 
@@ -250,15 +438,28 @@ static void on_usb_msg(struct usbd_context *const ctx, const struct usbd_msg *co
     }
 }
 
+/*
+ * Gives each HID device its report descriptor and the requests it
+ * answers.  The USB stack takes them only before it is initialised.
+ */
+static int register_ifaces(void)
+{
+    int err = 0;
+
+    for (enum hid_iface_id id = 0; id < HID_IFACE_COUNT && err == 0; id++) {
+        const struct hid_iface *iface = &hid_ifaces[id];
+
+        err = device_is_ready(iface->dev)
+                      ? hid_device_register(iface->dev, iface->desc, iface->desc_size, iface->ops)
+                      : -ENODEV;
+    }
+    return err;
+}
+
 int hid_init(void)
 {
-    int err;
+    int err = register_ifaces();
 
-    if (!device_is_ready(hid_dev)) {
-        return -ENODEV;
-    }
-
-    err = hid_device_register(hid_dev, hid_report_desc, sizeof(hid_report_desc), &hid_ops);
     if (err == 0) {
         err = add_descriptors();
     }
@@ -279,13 +480,14 @@ int hid_init(void)
 
 void hid_send(const struct keymap_held *held)
 {
-    uint8_t report[BOOT_REPORT_SIZE];
-    uint8_t oldest[BOOT_REPORT_SIZE];
+    struct hid_state state = {0};
+    struct hid_state oldest;
 
-    boot_report_pack(held, report);
-    while (k_msgq_put(&hid_queue, report, K_NO_WAIT) != 0) {
-        if (k_msgq_get(&hid_queue, oldest, K_NO_WAIT) == 0) {
-            LOG_WRN("report queue full, dropped the oldest report");
+    boot_report_pack(held, state.report[HID_IFACE_KEYBOARD]);
+    consumer_report_pack(held, state.report[HID_IFACE_CONSUMER]);
+    while (k_msgq_put(&hid_queue, &state, K_NO_WAIT) != 0) {
+        if (k_msgq_get(&hid_queue, &oldest, K_NO_WAIT) == 0) {
+            LOG_WRN("report queue full, dropped the oldest state");
         }
     }
 }
