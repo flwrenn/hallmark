@@ -16,7 +16,9 @@
 _Static_assert(KEYMAP_LAYERS <= 16, "layer masks are 16 bits wide");
 _Static_assert(KEYMAP_MAX_REPORTS <= UINT8_MAX, "report counts are 8 bits wide");
 _Static_assert(KEYMAP_KEYS <= 64, "position sets are 64 bits wide");
-_Static_assert(KEYMAP_COMBOS < UINT8_MAX, "combo_of holds a combo index plus 1");
+_Static_assert(KEYMAP_COMBO_SLOTS < UINT8_MAX, "combo_of holds a combo index plus 1");
+_Static_assert(KEYMAP_COMBOS <= KEYMAP_COMBO_SLOTS, "keymap_combos fits the combo slots");
+_Static_assert(KEYMAP_SOCD_PAIRS <= KEYMAP_SOCD_SLOTS, "keymap_socd_pairs fits the SOCD slots");
 
 /* --------------------------------------------------------------------- */
 
@@ -213,19 +215,27 @@ static struct keymap_hold press_action(struct keymap_state *km, uint16_t action,
     return hold;
 }
 
-/* Tells the SOCD pair of pos, if it has one, that pos went down or up. */
-static void socd_edge(struct keymap_state *km, enum keymap_pos pos, bool down)
+/*
+ * Tells the SOCD pairs of pos whose layer is in layers that pos went
+ * down or up.  A release names every layer: it changes nothing in a
+ * pair the press did not join.
+ */
+static void socd_edge(struct keymap_state *km, enum keymap_pos pos, uint16_t layers, bool down)
 {
-    for (int i = 0; i < KEYMAP_SOCD_PAIRS; i++) {
+    for (int i = 0; i < km->socd_count; i++) {
+        const struct keymap_socd_pair *keys = &km->socd_pairs[i];
         struct socd_pair *pair = &km->socd[i];
 
-        if (pos == keymap_socd_pairs[i].pos_a && down) {
+        if (!(layers & KM_LAYER_BIT(keys->layer))) {
+            continue;
+        }
+        if (pos == keys->pos_a && down) {
             socd_press_a(pair);
-        } else if (pos == keymap_socd_pairs[i].pos_a) {
+        } else if (pos == keys->pos_a) {
             socd_release_a(pair);
-        } else if (pos == keymap_socd_pairs[i].pos_b && down) {
+        } else if (pos == keys->pos_b && down) {
             socd_press_b(pair);
-        } else if (pos == keymap_socd_pairs[i].pos_b) {
+        } else if (pos == keys->pos_b) {
             socd_release_b(pair);
         }
     }
@@ -234,14 +244,14 @@ static void socd_edge(struct keymap_state *km, enum keymap_pos pos, bool down)
 /* True while pos is down in a SOCD pair whose other key was pressed later and is still down. */
 static bool socd_loses(const struct keymap_state *km, enum keymap_pos pos)
 {
-    for (int i = 0; i < KEYMAP_SOCD_PAIRS; i++) {
+    for (int i = 0; i < km->socd_count; i++) {
         const struct socd_pair *pair = &km->socd[i];
         struct socd_result won = socd_resolve(pair);
 
-        if (pos == keymap_socd_pairs[i].pos_a && pair->a_active && !won.a_output) {
+        if (pos == km->socd_pairs[i].pos_a && pair->a_active && !won.a_output) {
             return true;
         }
-        if (pos == keymap_socd_pairs[i].pos_b && pair->b_active && !won.b_output) {
+        if (pos == km->socd_pairs[i].pos_b && pair->b_active && !won.b_output) {
             return true;
         }
     }
@@ -343,8 +353,8 @@ static void apply_press(struct keymap_state *km, int slot, uint16_t action,
 
 /*
  * The press of a position reaches the host with the action the active
- * layers give it.  A press that resolves from KEYMAP_SOCD_LAYER joins
- * its SOCD pair.
+ * layers give it.  It joins each SOCD pair of the layer it resolves
+ * from.
  */
 static void apply_key_press(struct keymap_state *km, enum keymap_pos pos, enum hrm_action decision,
                             struct keymap_reports *out)
@@ -352,9 +362,7 @@ static void apply_key_press(struct keymap_state *km, enum keymap_pos pos, enum h
     struct keymap_held before = keymap_get_held(km);
     enum keymap_layer layer = resolve_layer(km, pos);
 
-    if (layer == KEYMAP_SOCD_LAYER) {
-        socd_edge(km, pos, true);
-    }
+    socd_edge(km, pos, KM_LAYER_BIT(layer), true);
     apply_press(km, pos, km->layers[layer][pos], decision, before, out);
 }
 
@@ -370,7 +378,7 @@ static void apply_release(struct keymap_state *km, enum keymap_pos pos, struct k
     km->combo_of[pos] = 0;
     km->one_shot |= km->holds[slot].one_shot;
     km->holds[slot] = (struct keymap_hold){0};
-    socd_edge(km, pos, false);
+    socd_edge(km, pos, KM_ALL_LAYERS, false);
     out->report[out->count++] = keymap_get_held(km);
 }
 
@@ -570,8 +578,10 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
             .layers = layers,
             .combos = keymap_combos,
             .combo_count = KEYMAP_COMBOS,
+            .socd_pairs = keymap_socd_pairs,
+            .socd_count = KEYMAP_SOCD_PAIRS,
     };
-    for (int i = 0; i < KEYMAP_SOCD_PAIRS; i++) {
+    for (int i = 0; i < KEYMAP_SOCD_SLOTS; i++) {
         socd_init(&km->socd[i]);
     }
 }
@@ -579,7 +589,13 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
 void keymap_set_combos(struct keymap_state *km, const struct keymap_combo *combos, uint8_t count)
 {
     km->combos = combos;
-    km->combo_count = count < KEYMAP_COMBOS ? count : KEYMAP_COMBOS;
+    km->combo_count = count < KEYMAP_COMBO_SLOTS ? count : KEYMAP_COMBO_SLOTS;
+}
+
+void keymap_set_socd(struct keymap_state *km, const struct keymap_socd_pair *pairs, uint8_t count)
+{
+    km->socd_pairs = pairs;
+    km->socd_count = count < KEYMAP_SOCD_SLOTS ? count : KEYMAP_SOCD_SLOTS;
 }
 
 struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos, uint16_t depth,
