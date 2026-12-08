@@ -23,8 +23,8 @@
 #define DOWN (PIPELINE_ACTUATION_ADC + 10)
 
 /*
- * One plain key on each half, in no keymap_combos chord, so no press
- * waits for a combo.  test_positions_are_in_no_combo checks it.
+ * One plain key on each half, in no keymap_combos chord of the base
+ * layer, so no press waits for a combo.  test_positions_are_in_no_combo checks it.
  */
 #define LEFT_POS  POS_L05
 #define LEFT_KEY  HE_SCAN_K05
@@ -164,6 +164,9 @@ static void assert_received(const struct report_spec *expected, size_t count)
 static bool in_a_combo(enum keymap_pos pos)
 {
     for (size_t i = 0; i < KEYMAP_COMBOS; i++) {
+        if (!(keymap_combos[i].layers & KM_LAYER_BIT(L_BASE))) {
+            continue;
+        }
         for (const enum keymap_pos *p = keymap_combos[i].positions; *p != POS_NONE; p++) {
             if (*p == pos) {
                 return true;
