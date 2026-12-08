@@ -2,7 +2,7 @@
  * Keymap configuration for Hallmark.
  *
  * 36-key Chocofi split keyboard. Colemak-DH base, SCAG home row mods,
- * 9 layers, 22 combos, 2 SOCD pairs.
+ * 4 layers, no combos, no SOCD pairs.
  *
  * This header holds the vocabulary: layers, positions, keycodes,
  * action encoding, and the table types.  The tables themselves are
@@ -28,11 +28,6 @@ enum keymap_layer {
     L_SYM,
     L_NAV,
     L_NUM,
-    L_GAME,
-    L_GAMENUM,
-    L_GAMEALT,
-    L_NOMOD,
-    L_ORIGIN,
     KEYMAP_LAYERS,
 };
 
@@ -333,10 +328,9 @@ enum keymap_pos {
 #define HM_6 KM_HRM(KC_6, KC_RSFT)
 
 /* Layer action aliases */
-#define MO_NAV  KM_MO(L_NAV)
-#define MO_SYM  KM_MO(L_SYM)
-#define MO_NUM  KM_MO(L_NUM)
-#define MO_GNUM KM_TH(KC_G, L_GAMENUM)
+#define MO_NAV KM_MO(L_NAV)
+#define MO_SYM KM_MO(L_SYM)
+#define MO_NUM KM_MO(L_NUM)
 
 /* -------------------------------------------------------------------
  * Configuration tables  (defined in firmware/src/keymap_config.c)
@@ -344,9 +338,9 @@ enum keymap_pos {
 
 #define KEYMAP_HRM_COUNT      8
 #define KEYMAP_HAND_KEYS      18
-#define KEYMAP_COMBOS         22
+#define KEYMAP_COMBOS         0
 #define KEYMAP_COMBO_MAX_KEYS 4
-#define KEYMAP_SOCD_PAIRS     2
+#define KEYMAP_SOCD_PAIRS     0
 #define KEYMAP_MACROS         14
 
 /*
@@ -363,8 +357,8 @@ struct keymap_hrm {
 
 /*
  * Thresholds for a KM_TH or KM_HRM key at a position keymap_hrm_table
- * does not list, such as the G/NUM thumb on the Gaming layer.  2.0mm at
- * the ~147 counts/mm keymap_config.c assumes; tuned during Stage 4.
+ * does not list.  2.0mm at the ~147 counts/mm keymap_config.c assumes;
+ * tuned during Stage 4.
  */
 #define KEYMAP_TAP_HOLD_DEPTH_ADC 294
 #define KEYMAP_TAP_HOLD_TIME_MS   200
