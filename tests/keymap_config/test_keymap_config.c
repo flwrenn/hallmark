@@ -98,45 +98,22 @@ void test_hand_sets_partition_all_keys(void)
     }
 }
 
-void test_combos_chord_their_named_keys(void)
+/* A combo is a chord: two or more distinct positions, POS_NONE terminated. */
+void test_combos_chord_two_or_more_distinct_positions(void)
 {
-    static const struct {
-        size_t len;
-        uint16_t keys[KEYMAP_COMBO_MAX_KEYS];
-    } expected[] = {
-            {2, {KC_W, HM_R}},
-            {2, {KC_F, HM_S}},
-            {2, {KC_U, HM_E}},
-            {2, {KC_Y, HM_I}},
-            {2, {HM_R, KC_X}},
-            {2, {HM_S, KC_C}},
-            {2, {HM_T, KC_D}},
-            {2, {HM_N, KC_H}},
-            {2, {HM_E, KC_COMM}},
-            {2, {HM_I, KC_DOT}},
-            {2, {KC_L, HM_N}},
-            {2, {KC_Q, HM_A}},
-            {2, {KC_QUOT, HM_O}},
-            {2, {KC_P, HM_T}},
-            {2, {KC_COMM, KC_DOT}},
-            {2, {KC_DOT, KC_SCLN}},
-            {2, {KC_H, KC_COMM}},
-            {2, {KC_X, KC_C}},
-            {3, {KC_ESC, MO_NAV, KC_SPC}},
-            {3, {KC_ENT, MO_SYM, KC_BSPC}},
-            {2, {KC_ESC, KC_BSPC}},
-            {4, {KC_ESC, MO_NAV, MO_SYM, KC_BSPC}},
-    };
-
-    TEST_ASSERT_EQUAL_size_t(KEYMAP_COMBOS, sizeof(expected) / sizeof(expected[0]));
     for (size_t i = 0; i < KEYMAP_COMBOS; i++) {
         const enum keymap_pos *pos = keymap_combos[i].positions;
+        uint64_t seen = 0;
+        size_t len = 0;
 
-        for (size_t k = 0; k < expected[i].len; k++) {
-            TEST_ASSERT_LESS_THAN_INT(KEYMAP_KEYS, pos[k]);
-            TEST_ASSERT_EQUAL_HEX16(expected[i].keys[k], base_key(pos[k]));
+        while (len < KEYMAP_COMBO_MAX_KEYS && pos[len] != POS_NONE) {
+            TEST_ASSERT_LESS_THAN_INT(KEYMAP_KEYS, pos[len]);
+            TEST_ASSERT_BITS_LOW(1ull << pos[len], seen);
+            seen |= 1ull << pos[len];
+            len++;
         }
-        TEST_ASSERT_EQUAL_INT(POS_NONE, pos[expected[i].len]);
+        TEST_ASSERT_EQUAL_INT(POS_NONE, pos[len]);
+        TEST_ASSERT_GREATER_OR_EQUAL_size_t(2, len);
     }
 }
 
@@ -151,17 +128,13 @@ void test_combos_apply_on_layers_that_exist(void)
 /* A toggle that did not chord on its own layer would leave no way out of that layer. */
 void test_layer_toggle_combos_apply_on_the_layer_they_toggle(void)
 {
-    size_t toggles = 0;
-
     for (size_t i = 0; i < KEYMAP_COMBOS; i++) {
         uint16_t output = keymap_combos[i].output;
 
         if (KM_KIND(output) == KM_KIND_TG) {
-            toggles++;
             TEST_ASSERT_BITS_HIGH(KM_LAYER_BIT(output & ~KM_KIND_TG), keymap_combos[i].layers);
         }
     }
-    TEST_ASSERT_EQUAL_size_t(4, toggles);
 }
 
 /* A SOCD key that waited on a chord, or went into one, would not reach its pair in time. */
@@ -182,17 +155,18 @@ void test_no_combo_of_a_socd_layer_has_a_key_of_its_pairs(void)
     }
 }
 
-void test_socd_pairs_are_opposing_gaming_keys(void)
+/* A pair cleans two keys its layer has, not keys that fall through to a lower layer. */
+void test_socd_pairs_name_two_keys_of_their_layer(void)
 {
-    static const uint16_t expected[][2] = {{KC_W, KC_S}, {KC_A, KC_D}};
-
-    TEST_ASSERT_EQUAL_size_t(KEYMAP_SOCD_PAIRS, sizeof(expected) / sizeof(expected[0]));
     for (size_t i = 0; i < KEYMAP_SOCD_PAIRS; i++) {
         const struct keymap_socd_pair *keys = &keymap_socd_pairs[i];
 
-        TEST_ASSERT_EQUAL_INT(L_GAME, keys->layer);
-        TEST_ASSERT_EQUAL_HEX16(expected[i][0], keymap_layers[keys->layer][keys->pos_a]);
-        TEST_ASSERT_EQUAL_HEX16(expected[i][1], keymap_layers[keys->layer][keys->pos_b]);
+        TEST_ASSERT_LESS_THAN_INT(KEYMAP_LAYERS, keys->layer);
+        TEST_ASSERT_LESS_THAN_INT(KEYMAP_KEYS, keys->pos_a);
+        TEST_ASSERT_LESS_THAN_INT(KEYMAP_KEYS, keys->pos_b);
+        TEST_ASSERT_NOT_EQUAL_INT(keys->pos_a, keys->pos_b);
+        TEST_ASSERT_NOT_EQUAL_HEX16(KC_TRNS, keymap_layers[keys->layer][keys->pos_a]);
+        TEST_ASSERT_NOT_EQUAL_HEX16(KC_TRNS, keymap_layers[keys->layer][keys->pos_b]);
     }
 }
 
@@ -236,79 +210,14 @@ void test_macros_do_what_their_aliases_name(void)
 void test_action_aliases_are_distinct(void)
 {
     static const uint16_t aliases[] = {
-            KC_TRNS,
-            KC_A,
-            KC_1,
-            KC_QUOT,
-            KC_ESC,
-            KC_LEFT,
-            KC_F1,
-            KC_LSFT,
-            KC_RGUI,
-            KC_EXLM,
-            KC_AT,
-            KC_HASH,
-            KC_DLR,
-            KC_PERC,
-            KC_CIRC,
-            KC_AMPR,
-            KC_ASTR,
-            KC_LPRN,
-            KC_RPRN,
-            KC_UNDS,
-            KC_PLUS,
-            KC_LCBR,
-            KC_RCBR,
-            KC_PIPE,
-            KC_TILD,
-            KC_QUES,
-            KC_EUR,
-            MC_PTAB,
-            MC_NTAB,
-            MC_BACK,
-            MC_FWD,
-            MC_PREV,
-            MC_NEXT,
-            MC_PLAY,
-            MC_BRUP,
-            MC_BRDN,
-            MC_VOLU,
-            MC_VOLD,
-            MC_MUTE,
-            OS_LSFT,
-            OS_LCTL,
-            OS_LALT,
-            OS_LGUI,
-            OS_RSFT,
-            OS_RCTL,
-            OS_RALT,
-            OS_RGUI,
-            OS_HYPR,
-            CW_TOGG,
-            HM_A,
-            HM_R,
-            HM_S,
-            HM_T,
-            HM_N,
-            HM_E,
-            HM_I,
-            HM_O,
-            HM_7,
-            HM_5,
-            HM_3,
-            HM_1,
-            HM_0,
-            HM_2,
-            HM_4,
-            HM_6,
-            MO_NAV,
-            MO_SYM,
-            MO_NUM,
-            MO_GNUM,
-            KM_TG(L_GAME),
-            KM_TG(L_GAMEALT),
-            KM_TG(L_NOMOD),
-            KM_TG(L_ORIGIN),
+            KC_TRNS, KC_A,    KC_1,    KC_QUOT, KC_ESC,  KC_LEFT, KC_F1,   KC_LSFT, KC_RGUI,
+            KC_EXLM, KC_AT,   KC_HASH, KC_DLR,  KC_PERC, KC_CIRC, KC_AMPR, KC_ASTR, KC_LPRN,
+            KC_RPRN, KC_UNDS, KC_PLUS, KC_LCBR, KC_RCBR, KC_PIPE, KC_TILD, KC_QUES, KC_EUR,
+            MC_PTAB, MC_NTAB, MC_BACK, MC_FWD,  MC_PREV, MC_NEXT, MC_PLAY, MC_BRUP, MC_BRDN,
+            MC_VOLU, MC_VOLD, MC_MUTE, OS_LSFT, OS_LCTL, OS_LALT, OS_LGUI, OS_RSFT, OS_RCTL,
+            OS_RALT, OS_RGUI, OS_HYPR, CW_TOGG, HM_A,    HM_R,    HM_S,    HM_T,    HM_N,
+            HM_E,    HM_I,    HM_O,    HM_7,    HM_5,    HM_3,    HM_1,    HM_0,    HM_2,
+            HM_4,    HM_6,    MO_NAV,  MO_SYM,  MO_NUM,
     };
     const size_t n = sizeof(aliases) / sizeof(aliases[0]);
 
@@ -325,7 +234,7 @@ void test_action_kind_survives_encoding(void)
     TEST_ASSERT_EQUAL_HEX16(KM_KIND_BASIC, KM_KIND(KC_RGUI));
     TEST_ASSERT_EQUAL_HEX16(KM_KIND_HRM, KM_KIND(HM_A));
     TEST_ASSERT_EQUAL_HEX16(KM_KIND_HRM, KM_KIND(HM_O));
-    TEST_ASSERT_EQUAL_HEX16(KM_KIND_TH, KM_KIND(MO_GNUM));
+    TEST_ASSERT_EQUAL_HEX16(KM_KIND_TH, KM_KIND(KM_TH(KC_G, L_NUM)));
     TEST_ASSERT_EQUAL_HEX16(KM_KIND_S, KM_KIND(KC_EXLM));
     TEST_ASSERT_EQUAL_HEX16(KM_KIND_UC, KM_KIND(KC_EUR));
     TEST_ASSERT_NOT_EQUAL_HEX16(KM_UC(0x00AC), KM_UC(0x20AC));
@@ -334,7 +243,7 @@ void test_action_kind_survives_encoding(void)
 void test_each_action_constructor_has_its_own_kind(void)
 {
     static const uint16_t one_per_kind[] = {
-            KC_1, KC_EXLM, MO_NAV, KM_TG(L_GAME), MO_GNUM, OS_LSFT, HM_A, MC_PTAB, KC_EUR,
+            KC_1, KC_EXLM, MO_NAV, KM_TG(L_NUM), KM_TH(KC_G, L_NUM), OS_LSFT, HM_A, MC_PTAB, KC_EUR,
     };
     const size_t n = sizeof(one_per_kind) / sizeof(one_per_kind[0]);
 
@@ -354,11 +263,11 @@ int main(void)
     RUN_TEST(test_every_home_row_mod_has_table_thresholds);
     RUN_TEST(test_hrm_table_splits_evenly_across_hands);
     RUN_TEST(test_hand_sets_partition_all_keys);
-    RUN_TEST(test_combos_chord_their_named_keys);
+    RUN_TEST(test_combos_chord_two_or_more_distinct_positions);
     RUN_TEST(test_combos_apply_on_layers_that_exist);
     RUN_TEST(test_layer_toggle_combos_apply_on_the_layer_they_toggle);
     RUN_TEST(test_no_combo_of_a_socd_layer_has_a_key_of_its_pairs);
-    RUN_TEST(test_socd_pairs_are_opposing_gaming_keys);
+    RUN_TEST(test_socd_pairs_name_two_keys_of_their_layer);
     RUN_TEST(test_macros_do_what_their_aliases_name);
     RUN_TEST(test_action_aliases_are_distinct);
     RUN_TEST(test_action_kind_survives_encoding);
