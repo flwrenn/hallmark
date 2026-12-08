@@ -31,10 +31,10 @@
 #define DOWN (PIPELINE_ACTUATION_ADC + 10)
 
 /*
- * Positions in no keymap_combos chord, so no press waits for a combo,
- * and the tap-hold key has no keymap_hrm_table entry, so it takes the
- * keymap's default thresholds.  test_positions_are_in_no_combo checks
- * both.
+ * Positions in no keymap_combos chord of the base layer, so no press
+ * waits for a combo, and the tap-hold key has no keymap_hrm_table
+ * entry, so it takes the keymap's default thresholds.
+ * test_positions_are_in_no_combo checks both.
  */
 #define KEY_A    POS_L05
 #define KEY_B    POS_L10
@@ -101,6 +101,9 @@ static void scan_for_ms(uint32_t ms)
 static bool in_a_combo(enum keymap_pos pos)
 {
     for (size_t i = 0; i < KEYMAP_COMBOS; i++) {
+        if (!(keymap_combos[i].layers & KM_LAYER_BIT(L_BASE))) {
+            continue;
+        }
         for (const enum keymap_pos *p = keymap_combos[i].positions; *p != POS_NONE; p++) {
             if (*p == pos) {
                 return true;

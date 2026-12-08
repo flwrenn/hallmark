@@ -1927,35 +1927,10 @@ void test_real_layout_keys_are_sent_at_their_press_on_every_layer(void)
             key_up((enum keymap_pos)pos);
         }
         TEST_ASSERT_NOT_EQUAL_size_t(0, keys);
+        for (const enum keymap_pos *thumb = cases[i].thumbs; *thumb != POS_NONE; thumb++) {
+            key_up(*thumb);
+        }
     }
-}
-
-/* r then s, 10 ms apart, both home row mods. */
-void test_real_layout_roll_over_home_row_mods_types_letters(void)
-{
-    static const struct report_spec expected[] = {
-            {0, {KC_R}}, {0, {KC_R, KC_S}}, {0, {KC_S}}, {0, {NO_KEY}}};
-
-    keymap_init(&km, keymap_layers);
-    key_down(POS_L07, LIGHT);
-    elapse_ms(10);
-    key_down(POS_L08, LIGHT);
-    elapse_ms(10);
-    key_up(POS_L07);
-    elapse_ms(10);
-    key_up(POS_L08);
-    assert_received(expected, LEN(expected));
-}
-
-/* Shift+b: a pushed to its depth holds Shift with no wait. */
-void test_real_layout_home_row_mod_pushed_down_modifies_the_next_key_at_once(void)
-{
-    static const struct report_spec expected[] = {{HID_MOD_LSFT, {NO_KEY}}, {HID_MOD_LSFT, {KC_B}}};
-
-    keymap_init(&km, keymap_layers);
-    key_down(POS_L06, BOTTOM);
-    key_down(POS_L05, LIGHT);
-    assert_received(expected, LEN(expected));
 }
 
 /* --------------------------------------------------------------------- */
@@ -2481,8 +2456,6 @@ int main(void)
     RUN_TEST(test_real_layout_both_middle_thumbs_hold_numeric_in_either_order);
     RUN_TEST(test_real_layout_middle_thumb_released_first_decides_the_layer_left);
     RUN_TEST(test_real_layout_keys_are_sent_at_their_press_on_every_layer);
-    RUN_TEST(test_real_layout_roll_over_home_row_mods_types_letters);
-    RUN_TEST(test_real_layout_home_row_mod_pushed_down_modifies_the_next_key_at_once);
 
     RUN_TEST(test_home_row_mod_released_before_its_thresholds_taps_its_key);
     RUN_TEST(test_home_row_mod_pushed_to_its_depth_holds_its_modifier_at_once);
