@@ -14,7 +14,7 @@
  *
  * Every test starts with no combos, so that no press waits on a chord.
  * Combo tests turn on test_combos, or the real keymap_combos together
- * with the real layout.
+ * with the real layout.  SOCD tests turn on test_socd_pairs.
  */
 
 #include "keymap.h"
@@ -69,12 +69,12 @@
  *         R12 volume up  R13 mute  R15 volume up again
  *         LT1 TG(NAV)  LT2 MO(SYM)  LT3 MO(SYM)
  *         RT1 Ent      RT2 Ent      RT3 MO(NAV)
- *         R11 TG(GAME)
+ *         R11 TG(NUM)
  *  sym:   L01 1  L04 2  L05 3  L11 OS(LCtl)  L12 Unicode
  *         L13 -  L14 _  L15 Bks  R12 Del
  *  nav:   L01 Left  L02 one-shot Hyper  L05 Up  LT2 Spc
- *  num:   L01 4, named only by R01's KM_TH
- *  game:  the keymap_socd_pairs positions: L03 w  L08 s  L07 a  L09 d
+ *  num:   L01 4, and the test_socd_pairs positions: L03 w  L08 s
+ *         L07 a  L09 d
  */
 static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
         [L_BASE] =
@@ -96,7 +96,7 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                         [POS_LT1] = KM_TG(L_NAV),   [POS_LT2] = KM_MO(L_SYM),
                         [POS_LT3] = KM_MO(L_SYM),   [POS_RT1] = KC_ENT,
                         [POS_RT2] = KC_ENT,         [POS_RT3] = KM_MO(L_NAV),
-                        [POS_R11] = KM_TG(L_GAME),
+                        [POS_R11] = KM_TG(L_NUM),
                 },
         [L_SYM] =
                 {
@@ -120,9 +120,6 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
         [L_NUM] =
                 {
                         [POS_L01] = KC_4,
-                },
-        [L_GAME] =
-                {
                         [POS_L03] = KC_W,
                         [POS_L08] = KC_S,
                         [POS_L07] = KC_A,
@@ -152,6 +149,12 @@ static const struct keymap_combo layer_combos[] = {
         {{POS_L04, POS_L05, POS_NONE}, KC_ESC, KM_LAYER_BIT(L_BASE)},
         {{POS_L01, POS_L03, POS_NONE}, KC_TAB, KM_LAYER_BIT(L_SYM)},
         {{POS_L11, POS_L12, POS_NONE}, KC_DEL, KM_ALL_LAYERS},
+};
+
+/* w / s and a / d on the Numeric layer. */
+static const struct keymap_socd_pair test_socd_pairs[] = {
+        {POS_L03, POS_L08, L_NUM},
+        {POS_L07, POS_L09, L_NUM},
 };
 
 static struct keymap_state km;
@@ -311,8 +314,8 @@ static void assert_nothing_received(void)
     TEST_ASSERT_EQUAL_size_t(0, sent_count);
 }
 
-/* Toggles the Gaming layer on and forgets the reports that took. */
-static void enter_game(void)
+/* Toggles the Numeric layer on and forgets the reports that took. */
+static void enter_num(void)
 {
     key_down(POS_R11, LIGHT);
     key_up(POS_R11);
@@ -346,6 +349,13 @@ static void init_with_layer_combos(void)
 {
     keymap_init(&km, test_layers);
     keymap_set_combos(&km, layer_combos, LEN(layer_combos));
+}
+
+/* Starts the keymap over on the test layers with test_socd_pairs. */
+static void init_with_test_socd(void)
+{
+    init_without_combos(test_layers);
+    keymap_set_socd(&km, test_socd_pairs, LEN(test_socd_pairs));
 }
 
 /* A scan sees a and b go down together, and a later one sees them go up. */
@@ -779,7 +789,8 @@ void test_socd_later_key_of_a_pair_replaces_the_earlier_one(void)
 {
     static const struct report_spec expected[] = {{0, {KC_A}}, {0, {KC_D}}};
 
-    enter_game();
+    init_with_test_socd();
+    enter_num();
     key_down(POS_L07, LIGHT);
     key_down(POS_L09, LIGHT);
     assert_received(expected, LEN(expected));
@@ -790,7 +801,8 @@ void test_socd_earlier_key_comes_back_when_the_later_one_goes_up(void)
     static const struct report_spec expected[] = {
             {0, {KC_D}}, {0, {KC_A}}, {0, {KC_D}}, {0, {NO_KEY}}};
 
-    enter_game();
+    init_with_test_socd();
+    enter_num();
     key_down(POS_L09, LIGHT);
     key_down(POS_L07, LIGHT);
     key_up(POS_L07);
@@ -803,7 +815,8 @@ void test_socd_earlier_key_released_while_replaced_stays_up(void)
     static const struct report_spec expected[] = {
             {0, {KC_W}}, {0, {KC_S}}, {0, {KC_S}}, {0, {NO_KEY}}};
 
-    enter_game();
+    init_with_test_socd();
+    enter_num();
     key_down(POS_L03, LIGHT);
     key_down(POS_L08, LIGHT);
     key_up(POS_L03);
@@ -817,7 +830,8 @@ void test_socd_pairs_are_cleaned_apart(void)
     static const uint8_t forward_right[] = {KC_W, KC_D, NO_KEY};
     static const uint8_t back_right[] = {KC_S, KC_D, NO_KEY};
 
-    enter_game();
+    init_with_test_socd();
+    enter_num();
     key_down(POS_L03, LIGHT);
     key_down(POS_L07, LIGHT);
     assert_held_keys(0, forward_left);
@@ -827,9 +841,36 @@ void test_socd_pairs_are_cleaned_apart(void)
     assert_held_keys(0, back_right);
 }
 
-/* Off the Gaming layer the pair positions are b, Shift, Alt, and GUI. */
+/* One pair on Symbols, one on Numeric: 2 replaces 1 under Symbols, d replaces a under Numeric. */
+void test_each_socd_pair_is_cleaned_on_the_layer_it_names(void)
+{
+    static const struct keymap_socd_pair pairs[] = {
+            {POS_L01, POS_L04, L_SYM},
+            {POS_L07, POS_L09, L_NUM},
+    };
+    static const struct report_spec on_sym[] = {{0, {NO_KEY}}, {0, {KC_1}}, {0, {KC_2}}};
+    static const struct report_spec on_num[] = {{0, {KC_A}}, {0, {KC_D}}};
+
+    init_without_combos(test_layers);
+    keymap_set_socd(&km, pairs, LEN(pairs));
+    key_down(POS_LT2, LIGHT);
+    key_down(POS_L01, LIGHT);
+    key_down(POS_L04, LIGHT);
+    assert_received(on_sym, LEN(on_sym));
+    key_up(POS_L04);
+    key_up(POS_L01);
+    key_up(POS_LT2);
+
+    enter_num();
+    key_down(POS_L07, LIGHT);
+    key_down(POS_L09, LIGHT);
+    assert_received(on_num, LEN(on_num));
+}
+
+/* Off the Numeric layer the pair positions are b, Shift, Alt, and GUI. */
 void test_socd_leaves_other_layers_alone(void)
 {
+    init_with_test_socd();
     key_down(POS_L07, LIGHT);
     key_down(POS_L09, LIGHT);
     key_down(POS_L03, LIGHT);
@@ -837,13 +878,14 @@ void test_socd_leaves_other_layers_alone(void)
     assert_held(HID_MOD_LSFT | HID_MOD_LGUI | HID_MOD_LALT, KC_B);
 }
 
-/* b went down on base, so the s that the Gaming layer puts opposite it does not replace it. */
+/* b went down on base, so the s that the Numeric layer puts opposite it does not replace it. */
 void test_socd_ignores_a_key_pressed_from_another_layer(void)
 {
     static const uint8_t both[] = {KC_B, KC_S, NO_KEY};
 
+    init_with_test_socd();
     key_down(POS_L03, LIGHT);
-    enter_game();
+    enter_num();
     key_down(POS_L08, LIGHT);
     assert_held_keys(0, both);
     key_up(POS_L08);
@@ -855,7 +897,8 @@ void test_socd_keys_waiting_on_a_tap_hold_key_are_cleaned_in_order(void)
     static const struct report_spec expected[] = {
             {0, {KC_G}}, {0, {KC_G, KC_A}}, {0, {KC_G, KC_D}}, {0, {KC_D}}};
 
-    enter_game();
+    init_with_test_socd();
+    enter_num();
     key_down(POS_R01, LIGHT);
     key_down(POS_L07, LIGHT);
     key_down(POS_L09, LIGHT);
@@ -1677,7 +1720,7 @@ void test_key_of_a_combo_of_another_layer_is_sent_at_its_press(void)
     assert_received(expected, LEN(expected));
 }
 
-/* On the base layer, with Symbols held, then with Gaming toggled on. */
+/* On the base layer, with Symbols held, then with Numeric toggled on. */
 void test_combo_on_every_layer_chords_on_each(void)
 {
     init_with_layer_combos();
@@ -1695,7 +1738,7 @@ void test_combo_on_every_layer_chords_on_each(void)
     key_up(POS_L12);
     key_up(POS_LT2);
 
-    enter_game();
+    enter_num();
     key_down(POS_L11, LIGHT);
     key_down(POS_L12, LIGHT);
     assert_held(0, KC_DEL);
@@ -2496,6 +2539,7 @@ int main(void)
     RUN_TEST(test_socd_earlier_key_comes_back_when_the_later_one_goes_up);
     RUN_TEST(test_socd_earlier_key_released_while_replaced_stays_up);
     RUN_TEST(test_socd_pairs_are_cleaned_apart);
+    RUN_TEST(test_each_socd_pair_is_cleaned_on_the_layer_it_names);
     RUN_TEST(test_socd_leaves_other_layers_alone);
     RUN_TEST(test_socd_ignores_a_key_pressed_from_another_layer);
     RUN_TEST(test_socd_keys_waiting_on_a_tap_hold_key_are_cleaned_in_order);
