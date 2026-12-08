@@ -319,8 +319,8 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
  * it is for a layer table whose positions keymap_combos was not
  * written for, such as a test's.
  *
- * @combos  count chords, no two with the same positions.  Must outlive
- *          the state.  Ignored when count is 0.
+ * @combos  count chords, no two with the same positions on a shared
+ *          layer.  Must outlive the state.  Ignored when count is 0.
  * @count   Chords to use.  Those past KEYMAP_COMBO_SLOTS are ignored.
  */
 void keymap_set_combos(struct keymap_state *km, const struct keymap_combo *combos, uint8_t count);
