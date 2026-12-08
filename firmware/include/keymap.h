@@ -97,12 +97,12 @@
  * its depth alone holds only once its chord closes, at the latest
  * one sample past KEYMAP_COMBO_TIMEOUT_MS after it went down.
  *
- * SOCD pairs.  A press that resolves from KEYMAP_SOCD_LAYER at a
- * keymap_socd_pairs position joins its pair.  While both keys of a
- * pair are down, the one pressed first is left out of the report, as
- * socd.h resolves it.  It comes back when the later key goes up.  A
- * press of the same position that resolves from another layer is not
- * cleaned.
+ * SOCD pairs.  A press at a position of a keymap_socd_pairs entry
+ * joins that pair when it resolves from the layer the entry names.
+ * While both keys of a pair are down, the one pressed first is left out
+ * of the report, as socd.h resolves it.  It comes back when the later
+ * key goes up.  A press of the same position that resolves from another
+ * layer is not cleaned.
  *
  * Macros.  A KM_MACRO key does what keymap_macros says for its id.  A
  * KEYMAP_MACRO_KEY holds its usage and, as a KM_S key holds its Shift,
@@ -166,8 +166,16 @@
 /* Most key events, the undecided tap-hold press included, that wait. */
 #define KEYMAP_QUEUE_LEN 8
 
+/*
+ * Most combos and SOCD pairs the keymap takes, from keymap_combos and
+ * keymap_socd_pairs or from a table keymap_set_combos or
+ * keymap_set_socd passes.
+ */
+#define KEYMAP_COMBO_SLOTS 32
+#define KEYMAP_SOCD_SLOTS  4
+
 /* Hold slots: one per position, then one per combo. */
-#define KEYMAP_HOLDS (KEYMAP_KEYS + KEYMAP_COMBOS)
+#define KEYMAP_HOLDS (KEYMAP_KEYS + KEYMAP_COMBO_SLOTS)
 
 /*
  * Most reports one call yields: every waiting event and the new one,
@@ -257,7 +265,8 @@ struct keymap_event {
  * use.  Fields are private to keymap.c.
  *
  * @layers   Layer arrays, indexed [layer][position].
- * @combos   combo_count chords, the first KEYMAP_COMBOS at most.
+ * @combos   combo_count chords, KEYMAP_COMBO_SLOTS at most.
+ * @socd_pairs  socd_count pairs, KEYMAP_SOCD_SLOTS at most.
  * @holds    What each position holds, then what each combo's output
  *           holds: combo i is slot KEYMAP_KEYS + i.
  * @combo_of For a position whose press a combo took, that combo's
@@ -268,8 +277,8 @@ struct keymap_event {
  * @queued   Events in queue.
  * @now_ms   Latest timestamp any call passed.
  * @toggled  Bit per layer, flipped by each KM_TG press.
- * @socd     One per keymap_socd_pairs entry: which of its keys are down
- *           from a press that resolved from KEYMAP_SOCD_LAYER.
+ * @socd     One per entry of socd_pairs: which of its keys are down
+ *           from a press that resolved from the entry's layer.
  * @one_shot Armed one-shot modifier bits, held until the next key.
  * @caps_word  true while Caps Word is on.
  */
@@ -277,13 +286,15 @@ struct keymap_state {
     const uint16_t (*layers)[KEYMAP_KEYS];
     const struct keymap_combo *combos;
     uint8_t combo_count;
+    const struct keymap_socd_pair *socd_pairs;
+    uint8_t socd_count;
     struct keymap_hold holds[KEYMAP_HOLDS];
     uint8_t combo_of[KEYMAP_KEYS];
     struct keymap_event queue[KEYMAP_QUEUE_LEN];
     uint8_t queued;
     uint32_t now_ms;
     uint16_t toggled;
-    struct socd_pair socd[KEYMAP_SOCD_PAIRS];
+    struct socd_pair socd[KEYMAP_SOCD_SLOTS];
     uint8_t one_shot;
     bool caps_word;
 };
@@ -294,8 +305,8 @@ struct keymap_state {
 
 /**
  * Initialise (or reset) the keymap: every position up, no layer
- * toggled, so only L_BASE is active, no event waiting, and the combos
- * of keymap_combos.
+ * toggled, so only L_BASE is active, no event waiting, the combos of
+ * keymap_combos, and the SOCD pairs of keymap_socd_pairs.
  *
  * @layers  KEYMAP_LAYERS layer arrays of KEYMAP_KEYS actions each.
  *          The firmware passes keymap_layers.  Must outlive the state.
@@ -310,9 +321,21 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
  *
  * @combos  count chords, no two with the same positions.  Must outlive
  *          the state.  Ignored when count is 0.
- * @count   Chords to use.  Those past KEYMAP_COMBOS are ignored.
+ * @count   Chords to use.  Those past KEYMAP_COMBO_SLOTS are ignored.
  */
 void keymap_set_combos(struct keymap_state *km, const struct keymap_combo *combos, uint8_t count);
+
+/**
+ * Replace the SOCD pairs keymap_init set.  Call it right after
+ * keymap_init, before any key event.  The firmware does not call it:
+ * it is for a layer table whose positions keymap_socd_pairs was not
+ * written for, such as a test's.
+ *
+ * @pairs  count pairs.  Must outlive the state.  Ignored when count
+ *         is 0.
+ * @count  Pairs to use.  Those past KEYMAP_SOCD_SLOTS are ignored.
+ */
+void keymap_set_socd(struct keymap_state *km, const struct keymap_socd_pair *pairs, uint8_t count);
 
 /**
  * A position went down at timestamp_ms, already depth ADC counts above

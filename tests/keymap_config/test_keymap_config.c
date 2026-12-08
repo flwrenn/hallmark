@@ -165,16 +165,18 @@ void test_layer_toggle_combos_apply_on_the_layer_they_toggle(void)
 }
 
 /* A SOCD key that waited on a chord, or went into one, would not reach its pair in time. */
-void test_no_combo_of_the_socd_layer_has_a_socd_key(void)
+void test_no_combo_of_a_socd_layer_has_a_key_of_its_pairs(void)
 {
-    for (size_t i = 0; i < KEYMAP_COMBOS; i++) {
-        if (!(keymap_combos[i].layers & KM_LAYER_BIT(KEYMAP_SOCD_LAYER))) {
-            continue;
-        }
-        for (const enum keymap_pos *pos = keymap_combos[i].positions; *pos != POS_NONE; pos++) {
-            for (size_t pair = 0; pair < KEYMAP_SOCD_PAIRS; pair++) {
-                TEST_ASSERT_NOT_EQUAL_INT(keymap_socd_pairs[pair].pos_a, *pos);
-                TEST_ASSERT_NOT_EQUAL_INT(keymap_socd_pairs[pair].pos_b, *pos);
+    for (size_t pair = 0; pair < KEYMAP_SOCD_PAIRS; pair++) {
+        const struct keymap_socd_pair *keys = &keymap_socd_pairs[pair];
+
+        for (size_t i = 0; i < KEYMAP_COMBOS; i++) {
+            if (!(keymap_combos[i].layers & KM_LAYER_BIT(keys->layer))) {
+                continue;
+            }
+            for (const enum keymap_pos *pos = keymap_combos[i].positions; *pos != POS_NONE; pos++) {
+                TEST_ASSERT_NOT_EQUAL_INT(keys->pos_a, *pos);
+                TEST_ASSERT_NOT_EQUAL_INT(keys->pos_b, *pos);
             }
         }
     }
@@ -182,10 +184,16 @@ void test_no_combo_of_the_socd_layer_has_a_socd_key(void)
 
 void test_socd_pairs_are_opposing_gaming_keys(void)
 {
-    TEST_ASSERT_EQUAL_HEX16(KC_W, keymap_layers[KEYMAP_SOCD_LAYER][keymap_socd_pairs[0].pos_a]);
-    TEST_ASSERT_EQUAL_HEX16(KC_S, keymap_layers[KEYMAP_SOCD_LAYER][keymap_socd_pairs[0].pos_b]);
-    TEST_ASSERT_EQUAL_HEX16(KC_A, keymap_layers[KEYMAP_SOCD_LAYER][keymap_socd_pairs[1].pos_a]);
-    TEST_ASSERT_EQUAL_HEX16(KC_D, keymap_layers[KEYMAP_SOCD_LAYER][keymap_socd_pairs[1].pos_b]);
+    static const uint16_t expected[][2] = {{KC_W, KC_S}, {KC_A, KC_D}};
+
+    TEST_ASSERT_EQUAL_size_t(KEYMAP_SOCD_PAIRS, sizeof(expected) / sizeof(expected[0]));
+    for (size_t i = 0; i < KEYMAP_SOCD_PAIRS; i++) {
+        const struct keymap_socd_pair *keys = &keymap_socd_pairs[i];
+
+        TEST_ASSERT_EQUAL_INT(L_GAME, keys->layer);
+        TEST_ASSERT_EQUAL_HEX16(expected[i][0], keymap_layers[keys->layer][keys->pos_a]);
+        TEST_ASSERT_EQUAL_HEX16(expected[i][1], keymap_layers[keys->layer][keys->pos_b]);
+    }
 }
 
 void test_macros_do_what_their_aliases_name(void)
@@ -349,7 +357,7 @@ int main(void)
     RUN_TEST(test_combos_chord_their_named_keys);
     RUN_TEST(test_combos_apply_on_layers_that_exist);
     RUN_TEST(test_layer_toggle_combos_apply_on_the_layer_they_toggle);
-    RUN_TEST(test_no_combo_of_the_socd_layer_has_a_socd_key);
+    RUN_TEST(test_no_combo_of_a_socd_layer_has_a_key_of_its_pairs);
     RUN_TEST(test_socd_pairs_are_opposing_gaming_keys);
     RUN_TEST(test_macros_do_what_their_aliases_name);
     RUN_TEST(test_action_aliases_are_distinct);

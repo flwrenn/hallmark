@@ -244,14 +244,16 @@ const struct keymap_combo keymap_combos[] = {
 _Static_assert(KEYMAP_LEN(keymap_combos) == KEYMAP_COMBOS, "KEYMAP_COMBOS");
 
 /* -------------------------------------------------------------------
- * SOCD pairs  (gaming layer only)
+ * SOCD pairs
  *
- * Resolution: last-input-wins.
+ * Resolution: last-input-wins.  The last field of an entry is the layer
+ * the pair applies on: a key joins its pair only when its press
+ * resolves from that layer (keymap.h).
  * ---------------------------------------------------------------- */
 
 const struct keymap_socd_pair keymap_socd_pairs[] = {
-        {POS_L03, POS_L08}, /* W / S  (vertical)   */
-        {POS_L07, POS_L09}, /* A / D  (horizontal) */
+        {POS_L03, POS_L08, L_GAME}, /* W / S  (vertical)   */
+        {POS_L07, POS_L09, L_GAME}, /* A / D  (horizontal) */
 };
 
 _Static_assert(KEYMAP_LEN(keymap_socd_pairs) == KEYMAP_SOCD_PAIRS, "KEYMAP_SOCD_PAIRS");

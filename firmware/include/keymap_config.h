@@ -414,18 +414,15 @@ struct keymap_combo {
 #define KEYMAP_COMBO_TIMEOUT_MS 50
 
 /*
- * Opposing key pair fed to one struct socd_pair (socd.h).
+ * Opposing key pair fed to one struct socd_pair (socd.h).  layer is the
+ * layer the pair applies on: the Keymap module cleans a pair key only
+ * when its press resolves from that layer (keymap.h).
  */
 struct keymap_socd_pair {
     enum keymap_pos pos_a;
     enum keymap_pos pos_b;
+    enum keymap_layer layer;
 };
-
-/*
- * The layer keymap_socd_pairs applies to.  The Keymap module cleans a
- * pair key only when its press resolves from this layer.
- */
-#define KEYMAP_SOCD_LAYER L_GAME
 
 extern const uint16_t keymap_layers[KEYMAP_LAYERS][KEYMAP_KEYS];
 extern const struct keymap_hrm keymap_hrm_table[];
