@@ -21,6 +21,15 @@
  *              LT1  LT2  LT3    RT1  RT2  RT3
  *
  * ___ in the per-layer diagrams is KC_TRNS.
+ *
+ * Hold the middle left thumb (LT2) for Navigation, the middle right
+ * thumb (RT2) for Symbols, and both for Numeric.  The thumb pressed
+ * second resolves on the first one's layer, where it is NUM.  Each
+ * thumb holds the layer it pressed until it goes up, so the order the
+ * thumbs go up decides the layer left:
+ *
+ *   second thumb up first    the first thumb's layer
+ *   first thumb up first     Numeric, until the second goes up too
  * ---------------------------------------------------------------- */
 
 const uint16_t keymap_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
@@ -37,31 +46,31 @@ const uint16_t keymap_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                     HM_I,    HM_O,   KC_Z,    KC_X,   KC_C,   KC_D,   KC_V,   KC_K,   KC_H,
                     KC_COMM, KC_DOT, KC_SCLN, KC_ESC, MO_NAV, KC_SPC, KC_ENT, MO_SYM, KC_BSPC},
 
-        /* Layer 1: Symbols
+        /* Layer 1: Symbols  (hold RT2)
          *
          *   Esc   [     {     (     ~          ^     )     }     ]     `
          *   -     *     =     _     $          EUR   Gos   Aos   Cos   Sos
          *   +     |     @     /     %          #     \     &     ?     !
-         *               NUM   ___   ___        ___   ___   ___
+         *               ___   NUM   ___        ___   ___   ___
          */
         [L_SYM] = {KC_ESC,  KC_LBRC, KC_LCBR, KC_LPRN, KC_TILD, KC_CIRC, KC_RPRN, KC_RCBR, KC_RBRC,
                    KC_GRV,  KC_MINS, KC_ASTR, KC_EQL,  KC_UNDS, KC_DLR,  KC_EUR,  OS_RGUI, OS_RALT,
                    OS_RCTL, OS_RSFT, KC_PLUS, KC_PIPE, KC_AT,   KC_SLSH, KC_PERC, KC_HASH, KC_BSLS,
-                   KC_AMPR, KC_QUES, KC_EXLM, MO_NUM,  KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS},
+                   KC_AMPR, KC_QUES, KC_EXLM, KC_TRNS, MO_NUM,  KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS},
 
-        /* Layer 2: Navigation
+        /* Layer 2: Navigation  (hold LT2)
          *
          *   Tab   PTb   NTb   Vo-   Vo+        Bck   Fwd   Hom   End   Del
          *   Sos   Cos   Aos   Gos   Mut        <     v     ^     >     Bks
          *   Br-   Br+   Prv   Nxt   Ply        Cap   PgD   PgU   Ins   Ent
-         *               ___   ___   ___        NUM   ___   ___
+         *               ___   ___   ___        ___   NUM   ___
          */
         [L_NAV] = {KC_TAB,  MC_PTAB, MC_NTAB, MC_VOLD, MC_VOLU, MC_BACK, MC_FWD,  KC_HOME, KC_END,
                    KC_DEL,  OS_LSFT, OS_LCTL, OS_LALT, OS_LGUI, MC_MUTE, KC_LEFT, KC_DOWN, KC_UP,
                    KC_RGHT, KC_BSPC, MC_BRDN, MC_BRUP, MC_PREV, MC_NEXT, MC_PLAY, KC_CAPS, KC_PGDN,
-                   KC_PGUP, KC_INS,  KC_ENT,  KC_TRNS, KC_TRNS, KC_TRNS, MO_NUM,  KC_TRNS, KC_TRNS},
+                   KC_PGUP, KC_INS,  KC_ENT,  KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, MO_NUM,  KC_TRNS},
 
-        /* Layer 3: Numeric
+        /* Layer 3: Numeric  (hold LT2 and RT2)
          *
          *   F10   F11   ___   ___   ___        ___   ___   ___   ___   ___
          *   7/S   5/C   3/A   1/G   9          8     0/G   2/A   4/C   6/S
@@ -72,69 +81,6 @@ const uint16_t keymap_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                    KC_TRNS, HM_7,   HM_5,    HM_3,    HM_1,    KC_9,    KC_8,    HM_0,    HM_2,
                    HM_4,    HM_6,   KC_F7,   KC_F5,   KC_F3,   KC_F1,   KC_F9,   KC_F8,   KC_F12,
                    KC_F2,   KC_F4,  KC_F6,   KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS},
-
-        /* Layer 4: Gaming
-         *
-         *   Tab   Q     W     E     R          ___   ___   ___   ___   ___
-         *   Esc   A     S     D     F          ___   ___   ___   ___   ___
-         *   LSf   Z     X     C     V          ___   ___   ___   ___   ___
-         *               LCt   G/NUM Spc        ___   ___   ___
-         */
-        [L_GAME] = {KC_TAB,  KC_Q,    KC_W,    KC_E,    KC_R,    KC_TRNS, KC_TRNS, KC_TRNS,
-                    KC_TRNS, KC_TRNS, KC_ESC,  KC_A,    KC_S,    KC_D,    KC_F,    KC_TRNS,
-                    KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_LSFT, KC_Z,    KC_X,    KC_C,
-                    KC_V,    KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_LCTL, MO_GNUM,
-                    KC_SPC,  KC_TRNS, KC_TRNS, KC_TRNS},
-
-        /* Layer 5: Gaming Numbers  (hold LT2 from Gaming layer)
-         *
-         *   1     2     3     4     5          ___   ___   ___   ___   ___
-         *   6     7     8     9     0          ___   ___   ___   ___   ___
-         *   F1    F2    F3    F4    F5         ___   ___   ___   ___   ___
-         *               ___   ___   ___        ___   ___   ___
-         */
-        [L_GAMENUM] = {KC_1,    KC_2,    KC_3,    KC_4,    KC_5,    KC_TRNS, KC_TRNS, KC_TRNS,
-                       KC_TRNS, KC_TRNS, KC_6,    KC_7,    KC_8,    KC_9,    KC_0,    KC_TRNS,
-                       KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_F1,   KC_F2,   KC_F3,   KC_F4,
-                       KC_F5,   KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS,
-                       KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS},
-
-        /* Layer 6: Gaming Alt
-         *
-         *   1     2     W     3     4          6     ___   ___   ___   ___
-         *   Q     A     S     D     E          T     B     V     Y     Esc
-         *   Tab   5     ___   F     G          P     ___   ___   ___   ___
-         *               Ctl   Sft   Spc        ___   ___   ___
-         */
-        [L_GAMEALT] = {KC_1,    KC_2,    KC_W,    KC_3,    KC_4,    KC_6,    KC_TRNS, KC_TRNS,
-                       KC_TRNS, KC_TRNS, KC_Q,    KC_A,    KC_S,    KC_D,    KC_E,    KC_T,
-                       KC_B,    KC_V,    KC_Y,    KC_ESC,  KC_TAB,  KC_5,    KC_TRNS, KC_F,
-                       KC_G,    KC_P,    KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_LCTL, KC_LSFT,
-                       KC_SPC,  KC_TRNS, KC_TRNS, KC_TRNS},
-
-        /* Layer 7: Nomods
-         *
-         *   q     w     f     p     b          j     l     u     y     '
-         *   a     r     s     t     g          m     n     e     i     o
-         *   z     x     c     d     v          k     h     ,     .     ;
-         *               Esc   NAV   Spc        Ent   SYM   Bks
-         */
-        [L_NOMOD] = {KC_Q,    KC_W,   KC_F,    KC_P,   KC_B,   KC_J,   KC_L,   KC_U,   KC_Y,
-                     KC_QUOT, KC_A,   KC_R,    KC_S,   KC_T,   KC_G,   KC_M,   KC_N,   KC_E,
-                     KC_I,    KC_O,   KC_Z,    KC_X,   KC_C,   KC_D,   KC_V,   KC_K,   KC_H,
-                     KC_COMM, KC_DOT, KC_SCLN, KC_ESC, MO_NAV, KC_SPC, KC_ENT, MO_SYM, KC_BSPC},
-
-        /* Layer 8: Origin (QWERTY)
-         *
-         *   q     w     e     r     t          y     u     i     o     p
-         *   a     s     d     f     g          h     j     k     l     ;
-         *   z     x     c     v     b          n     m     ,     .     /
-         *               Esc   NAV   Spc        Ent   SYM   Bks
-         */
-        [L_ORIGIN] = {KC_Q,    KC_W,    KC_E,    KC_R,   KC_T,   KC_Y,   KC_U,   KC_I,   KC_O,
-                      KC_P,    KC_A,    KC_S,    KC_D,   KC_F,   KC_G,   KC_H,   KC_J,   KC_K,
-                      KC_L,    KC_SCLN, KC_Z,    KC_X,   KC_C,   KC_V,   KC_B,   KC_N,   KC_M,
-                      KC_COMM, KC_DOT,  KC_SLSH, KC_ESC, MO_NAV, KC_SPC, KC_ENT, MO_SYM, KC_BSPC},
 };
 
 /* -------------------------------------------------------------------
@@ -184,77 +130,29 @@ _Static_assert(KEYMAP_LEN(keymap_right_hand) == KEYMAP_HAND_KEYS, "KEYMAP_HAND_K
 /* -------------------------------------------------------------------
  * Combos
  *
- * Chord timeout: KEYMAP_COMBO_TIMEOUT_MS.  The last field of an entry
- * is the set of layers the combo applies on: it chords only while the
- * highest active layer is one of them (keymap.h).  To change one
- * combo, write its own set there, such as
- * KM_LAYER_BIT(L_BASE) | KM_LAYER_BIT(L_NOMOD).
+ * None by default.  A row is
  *
- * The letter combos apply on the base layer only.  Their positions are
- * W, A, S, D and the keys around them on the Gaming layers, where a
- * chord would defeat the SOCD pairs and make each key wait out the
- * timeout.  Symbols, Navigation, Numeric, Nomods, and Origin get none
- * either, though Nomods and Origin are letter layouts: add a layer to
- * KEYMAP_LETTER_LAYERS to give it all of them.
+ *   {{positions..., POS_NONE}, output, layers},
  *
- * The layer toggles apply on every layer, because the same thumbs are
- * the way out of the layer they toggle.  A thumb pressed alone
- * therefore still waits out the chord on every layer, Ctrl and Space
- * on the Gaming layers included.
+ * with up to KEYMAP_COMBO_MAX_KEYS positions.  layers is the set of
+ * layers the combo applies on, as KM_LAYER_BIT bits: it chords only
+ * while the highest active layer is one of them (keymap.h).  Chord
+ * timeout: KEYMAP_COMBO_TIMEOUT_MS.  KEYMAP_COMBOS counts the rows.
  * ---------------------------------------------------------------- */
 
-#define KEYMAP_LETTER_LAYERS KM_LAYER_BIT(L_BASE)
-#define KEYMAP_TOGGLE_LAYERS KM_ALL_LAYERS
-
-const struct keymap_combo keymap_combos[] = {
-
-        /* -- Editing (vertical: top + home) -- */
-        {{POS_L02, POS_L07, POS_NONE}, KC_ESC, KEYMAP_LETTER_LAYERS},  /* w+r  */
-        {{POS_L03, POS_L08, POS_NONE}, KC_TAB, KEYMAP_LETTER_LAYERS},  /* f+s  */
-        {{POS_R03, POS_R08, POS_NONE}, KC_DEL, KEYMAP_LETTER_LAYERS},  /* u+e  */
-        {{POS_R04, POS_R09, POS_NONE}, CW_TOGG, KEYMAP_LETTER_LAYERS}, /* y+i  -> Caps Word */
-
-        /* -- Brackets (vertical: home + bottom) -- */
-        {{POS_L07, POS_L12, POS_NONE}, KC_LBRC, KEYMAP_LETTER_LAYERS}, /* r+x  -> [  */
-        {{POS_L08, POS_L13, POS_NONE}, KC_LPRN, KEYMAP_LETTER_LAYERS}, /* s+c  -> (  */
-        {{POS_L09, POS_L14, POS_NONE}, KC_LCBR, KEYMAP_LETTER_LAYERS}, /* t+d  -> {  */
-        {{POS_R07, POS_R12, POS_NONE}, KC_RCBR, KEYMAP_LETTER_LAYERS}, /* n+h  -> }  */
-        {{POS_R08, POS_R13, POS_NONE}, KC_RPRN, KEYMAP_LETTER_LAYERS}, /* e+,  -> )  */
-        {{POS_R09, POS_R14, POS_NONE}, KC_RBRC, KEYMAP_LETTER_LAYERS}, /* i+.  -> ]  */
-
-        /* -- Displaced keys (vertical) -- */
-        {{POS_R02, POS_R07, POS_NONE}, KC_BSLS, KEYMAP_LETTER_LAYERS}, /* l+n  -> \  */
-        {{POS_L01, POS_L06, POS_NONE}, KC_GRV, KEYMAP_LETTER_LAYERS},  /* q+a  -> `  */
-        {{POS_R05, POS_R10, POS_NONE}, KC_TILD, KEYMAP_LETTER_LAYERS}, /* '+o  -> ~  */
-        {{POS_L04, POS_L09, POS_NONE}, OS_HYPR, KEYMAP_LETTER_LAYERS}, /* p+t  -> Hyper */
-
-        /* -- Programming shortcuts (horizontal) -- */
-        {{POS_R13, POS_R14, POS_NONE}, KC_MINS, KEYMAP_LETTER_LAYERS}, /* ,+.  -> -  */
-        {{POS_R14, POS_R15, POS_NONE}, KC_EQL, KEYMAP_LETTER_LAYERS},  /* .+;  -> =  */
-        {{POS_R12, POS_R13, POS_NONE}, KC_UNDS, KEYMAP_LETTER_LAYERS}, /* h+,  -> _  */
-        {{POS_L12, POS_L13, POS_NONE}, KC_CAPS, KEYMAP_LETTER_LAYERS}, /* x+c  -> Caps Lock */
-
-        /* -- Layer toggles: all L thumbs, all R thumbs, outer thumbs, 4 thumbs -- */
-        {{POS_LT1, POS_LT2, POS_LT3, POS_NONE}, KM_TG(L_GAME), KEYMAP_TOGGLE_LAYERS},
-        {{POS_RT1, POS_RT2, POS_RT3, POS_NONE}, KM_TG(L_GAMEALT), KEYMAP_TOGGLE_LAYERS},
-        {{POS_LT1, POS_RT3, POS_NONE}, KM_TG(L_NOMOD), KEYMAP_TOGGLE_LAYERS},
-        {{POS_LT1, POS_LT2, POS_RT2, POS_RT3, POS_NONE}, KM_TG(L_ORIGIN), KEYMAP_TOGGLE_LAYERS},
-};
+const struct keymap_combo keymap_combos[] = {};
 
 _Static_assert(KEYMAP_LEN(keymap_combos) == KEYMAP_COMBOS, "KEYMAP_COMBOS");
 
 /* -------------------------------------------------------------------
  * SOCD pairs
  *
- * Resolution: last-input-wins.  The last field of an entry is the layer
- * the pair applies on: a key joins its pair only when its press
- * resolves from that layer (keymap.h).
+ * None by default.  A row is {pos_a, pos_b, layer}: a key joins its
+ * pair only when its press resolves from layer (keymap.h).
+ * Resolution: last-input-wins.  KEYMAP_SOCD_PAIRS counts the rows.
  * ---------------------------------------------------------------- */
 
-const struct keymap_socd_pair keymap_socd_pairs[] = {
-        {POS_L03, POS_L08, L_GAME}, /* W / S  (vertical)   */
-        {POS_L07, POS_L09, L_GAME}, /* A / D  (horizontal) */
-};
+const struct keymap_socd_pair keymap_socd_pairs[] = {};
 
 _Static_assert(KEYMAP_LEN(keymap_socd_pairs) == KEYMAP_SOCD_PAIRS, "KEYMAP_SOCD_PAIRS");
 

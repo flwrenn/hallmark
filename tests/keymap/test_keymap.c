@@ -13,8 +13,9 @@
  * the host received, in order.
  *
  * Every test starts with no combos, so that no press waits on a chord.
- * Combo tests turn on test_combos, or the real keymap_combos together
- * with the real layout.  SOCD tests turn on test_socd_pairs.
+ * Combo tests turn on test_combos or layer_combos, and SOCD tests
+ * test_socd_pairs.  Real-layout tests start with keymap_init alone, so
+ * they run with the real combos and SOCD pairs.
  */
 
 #include "keymap.h"
@@ -365,26 +366,6 @@ static void chord_tap(enum keymap_pos a, enum keymap_pos b)
     key_down(b, LIGHT);
     key_up(a);
     key_up(b);
-}
-
-/* Taps the thumbs, POS_NONE terminated, together.  They stay down past the chord timeout. */
-static void thumbs_tap(const enum keymap_pos *thumbs)
-{
-    for (const enum keymap_pos *pos = thumbs; *pos != POS_NONE; pos++) {
-        key_down(*pos, LIGHT);
-    }
-    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
-    for (const enum keymap_pos *pos = thumbs; *pos != POS_NONE; pos++) {
-        key_up(*pos);
-    }
-}
-
-/* Starts over on the real layout with one layer toggled on, and forgets the reports that took. */
-static void real_layout_toggled(const enum keymap_pos *thumbs)
-{
-    keymap_init(&km, keymap_layers);
-    thumbs_tap(thumbs);
-    sent_count = 0;
 }
 
 /* The keymap_hrm_table entry for pos. */
@@ -1809,150 +1790,148 @@ void test_chord_keeps_the_layer_its_first_key_went_down_on(void)
 }
 
 /* --------------------------------------------------------------------- */
-/* Tests: combos of the real layout                                      */
+/* Tests: the real layout                                                */
 /* --------------------------------------------------------------------- */
 
-void test_real_layout_combos_send_what_their_comments_say(void)
+/*
+ * Presses q's position alone, past any chord it could start, and checks
+ * what it sends: q, Esc, Tab, or F10 by layer.
+ */
+static void assert_probe_sends(uint8_t key)
 {
-    static const struct {
-        enum keymap_pos a;
-        enum keymap_pos b;
-        uint8_t mods;
-        uint8_t key;
-    } cases[] = {
-            {POS_L02, POS_L07, 0, KC_ESC},
-            {POS_L03, POS_L08, 0, KC_TAB},
-            {POS_R03, POS_R08, 0, KC_DEL},
-            {POS_L07, POS_L12, 0, KC_LBRC},
-            {POS_L08, POS_L13, HID_MOD_LSFT, KC_9},
-            {POS_L09, POS_L14, HID_MOD_LSFT, KC_LBRC},
-            {POS_R07, POS_R12, HID_MOD_LSFT, KC_RBRC},
-            {POS_R08, POS_R13, HID_MOD_LSFT, KC_0},
-            {POS_R09, POS_R14, 0, KC_RBRC},
-            {POS_R02, POS_R07, 0, KC_BSLS},
-            {POS_L01, POS_L06, 0, KC_GRV},
-            {POS_R05, POS_R10, HID_MOD_LSFT, KC_GRV},
-            {POS_R13, POS_R14, 0, KC_MINS},
-            {POS_R14, POS_R15, 0, KC_EQL},
-            {POS_R12, POS_R13, HID_MOD_LSFT, KC_MINS},
-            {POS_L12, POS_L13, 0, KC_CAPS},
-    };
-
-    keymap_init(&km, keymap_layers);
-    for (size_t i = 0; i < LEN(cases); i++) {
-        key_down(cases[i].a, BOTTOM);
-        key_down(cases[i].b, BOTTOM);
-        assert_held(cases[i].mods, cases[i].key);
-        key_up(cases[i].a);
-        key_up(cases[i].b);
-        assert_nothing_held();
-    }
-    TEST_ASSERT_EQUAL_size_t(3 * LEN(cases), sent_count);
+    key_down(POS_L01, LIGHT);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
+    assert_held(0, key);
+    key_up(POS_L01);
 }
 
-/* y+i, then q. */
-void test_real_layout_combo_turns_caps_word_on(void)
-{
-    static const struct report_spec expected[] = {{HID_MOD_LSFT, {KC_Q}}, {0, {NO_KEY}}};
-
-    keymap_init(&km, keymap_layers);
-    chord_tap(POS_R04, POS_R09);
-    sent_count = 0;
-
-    key_tap(POS_L01);
-    assert_received(expected, LEN(expected));
-}
-
-/* p+t, then b. */
-void test_real_layout_combo_arms_one_shot_hyper(void)
-{
-    const uint8_t hyper = HID_MOD_LSFT | HID_MOD_LCTL | HID_MOD_LALT | HID_MOD_LGUI;
-
-    keymap_init(&km, keymap_layers);
-    chord_tap(POS_L04, POS_L09);
-    assert_held(hyper, NO_KEY);
-
-    key_down(POS_L05, LIGHT);
-    assert_held(hyper, KC_B);
-    key_up(POS_L05);
-    assert_nothing_held();
-}
-
-/* The Gaming layer puts r where b is. */
-void test_real_layout_left_thumbs_toggle_gaming(void)
+void test_real_layout_left_middle_thumb_holds_navigation(void)
 {
     keymap_init(&km, keymap_layers);
-    key_down(POS_LT1, LIGHT);
     key_down(POS_LT2, LIGHT);
-    key_down(POS_LT3, LIGHT);
-    key_up(POS_LT1);
+    assert_probe_sends(KC_TAB);
     key_up(POS_LT2);
-    key_up(POS_LT3);
-    assert_nothing_held();
-
-    key_down(POS_L05, LIGHT);
-    assert_held(0, KC_R);
+    assert_probe_sends(KC_Q);
 }
 
-/* The Gaming Alt layer puts 4 where b is. */
-void test_real_layout_right_thumbs_toggle_gaming_alt(void)
+void test_real_layout_right_middle_thumb_holds_symbols(void)
 {
     keymap_init(&km, keymap_layers);
-    key_down(POS_RT1, LIGHT);
     key_down(POS_RT2, LIGHT);
-    key_down(POS_RT3, LIGHT);
-    key_up(POS_RT1);
+    assert_probe_sends(KC_ESC);
     key_up(POS_RT2);
-    key_up(POS_RT3);
-    assert_nothing_held();
+    assert_probe_sends(KC_Q);
+}
 
-    key_down(POS_L05, LIGHT);
-    assert_held(0, KC_4);
+void test_real_layout_both_middle_thumbs_hold_numeric_in_either_order(void)
+{
+    static const enum keymap_pos orders[][2] = {{POS_LT2, POS_RT2}, {POS_RT2, POS_LT2}};
+
+    for (size_t i = 0; i < LEN(orders); i++) {
+        keymap_init(&km, keymap_layers);
+        key_down(orders[i][0], LIGHT);
+        key_down(orders[i][1], LIGHT);
+        assert_probe_sends(KC_F10);
+        key_up(orders[i][0]);
+        key_up(orders[i][1]);
+        assert_probe_sends(KC_Q);
+    }
 }
 
 /*
- * The outer thumbs are two of the four thumbs of the Origin combo, so
- * Nomods waits out the timeout.  On Nomods a is a plain key however
- * deep it goes.
+ * Each thumb holds the layer it pressed.  The thumb pressed second
+ * pressed Numeric, so letting it go first leaves the first thumb's
+ * layer.  Letting the first thumb go first leaves Numeric until the
+ * second goes up too.
  */
-void test_real_layout_outer_thumbs_toggle_nomods_after_the_timeout(void)
+void test_real_layout_middle_thumb_released_first_decides_the_layer_left(void)
 {
-    static const struct report_spec expected[] = {{0, {KC_A}}};
+    static const struct {
+        enum keymap_pos first;
+        enum keymap_pos second;
+        enum keymap_pos released;
+        uint8_t probe_sends;
+    } cases[] = {
+            {POS_LT2, POS_RT2, POS_RT2, KC_TAB},
+            {POS_LT2, POS_RT2, POS_LT2, KC_F10},
+            {POS_RT2, POS_LT2, POS_LT2, KC_ESC},
+            {POS_RT2, POS_LT2, POS_RT2, KC_F10},
+    };
 
-    keymap_init(&km, keymap_layers);
-    key_down(POS_LT1, LIGHT);
-    key_down(POS_RT3, LIGHT);
-    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
-    key_up(POS_LT1);
-    key_up(POS_RT3);
-    assert_nothing_held();
-    sent_count = 0;
+    for (size_t i = 0; i < LEN(cases); i++) {
+        enum keymap_pos still_down =
+                cases[i].released == cases[i].first ? cases[i].second : cases[i].first;
 
-    key_down(POS_L06, BOTTOM);
-    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
-    assert_received(expected, LEN(expected));
+        keymap_init(&km, keymap_layers);
+        key_down(cases[i].first, LIGHT);
+        key_down(cases[i].second, LIGHT);
+        key_up(cases[i].released);
+        assert_probe_sends(cases[i].probe_sends);
+        key_up(still_down);
+        assert_probe_sends(KC_Q);
+    }
 }
 
-/* The Origin layer puts t where b is. */
-void test_real_layout_four_thumbs_toggle_origin(void)
+/* Whether pos is a key of some keymap_combos chord that applies on layer. */
+static bool in_combo_on(enum keymap_layer layer, int pos)
 {
-    keymap_init(&km, keymap_layers);
-    key_down(POS_LT1, LIGHT);
-    key_down(POS_RT3, LIGHT);
-    key_down(POS_LT2, LIGHT);
-    key_down(POS_RT2, LIGHT);
-    key_up(POS_LT1);
-    key_up(POS_RT3);
-    key_up(POS_LT2);
-    key_up(POS_RT2);
-    assert_nothing_held();
-
-    key_down(POS_L05, LIGHT);
-    assert_held(0, KC_T);
+    for (size_t i = 0; i < KEYMAP_COMBOS; i++) {
+        if (!(keymap_combos[i].layers & KM_LAYER_BIT(layer))) {
+            continue;
+        }
+        for (const enum keymap_pos *p = keymap_combos[i].positions; *p != POS_NONE; p++) {
+            if (*p == pos) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
-/* r then s, 10 ms apart, both home row mods and both keys of combos. */
-void test_real_layout_roll_over_combo_keys_types_letters(void)
+/*
+ * A key in no combo of its layer waits for no chord: each one that is
+ * not tap-hold is sent by the call that presses it.  The default combo
+ * table is empty, so that is every such key.  The thumbs listed hold
+ * the layer.
+ */
+void test_real_layout_keys_are_sent_at_their_press_on_every_layer(void)
+{
+    static const struct {
+        enum keymap_layer layer;
+        enum keymap_pos thumbs[3];
+    } cases[] = {
+            {L_BASE, {POS_NONE}},
+            {L_SYM, {POS_RT2, POS_NONE}},
+            {L_NAV, {POS_LT2, POS_NONE}},
+            {L_NUM, {POS_LT2, POS_RT2, POS_NONE}},
+    };
+
+    for (size_t i = 0; i < LEN(cases); i++) {
+        size_t keys = 0;
+
+        keymap_init(&km, keymap_layers);
+        for (const enum keymap_pos *thumb = cases[i].thumbs; *thumb != POS_NONE; thumb++) {
+            key_down(*thumb, LIGHT);
+        }
+        for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
+            uint16_t action = keymap_layers[cases[i].layer][pos];
+
+            if (action == KC_TRNS || depth[pos] != 0 || KM_KIND(action) == KM_KIND_HRM ||
+                KM_KIND(action) == KM_KIND_TH || in_combo_on(cases[i].layer, pos)) {
+                continue;
+            }
+            keys++;
+            sent_count = 0;
+            key_down((enum keymap_pos)pos, LIGHT);
+            TEST_ASSERT_NOT_EQUAL_size_t(0, sent_count);
+            key_up((enum keymap_pos)pos);
+        }
+        TEST_ASSERT_NOT_EQUAL_size_t(0, keys);
+    }
+}
+
+/* r then s, 10 ms apart, both home row mods. */
+void test_real_layout_roll_over_home_row_mods_types_letters(void)
 {
     static const struct report_spec expected[] = {
             {0, {KC_R}}, {0, {KC_R, KC_S}}, {0, {KC_S}}, {0, {NO_KEY}}};
@@ -1968,8 +1947,8 @@ void test_real_layout_roll_over_combo_keys_types_letters(void)
     assert_received(expected, LEN(expected));
 }
 
-/* Shift+b: b fits no combo with a, so the home row mod holds with no wait. */
-void test_real_layout_home_row_mod_modifies_a_key_outside_its_combos_at_once(void)
+/* Shift+b: a pushed to its depth holds Shift with no wait. */
+void test_real_layout_home_row_mod_pushed_down_modifies_the_next_key_at_once(void)
 {
     static const struct report_spec expected[] = {{HID_MOD_LSFT, {NO_KEY}}, {HID_MOD_LSFT, {KC_B}}};
 
@@ -1977,115 +1956,6 @@ void test_real_layout_home_row_mod_modifies_a_key_outside_its_combos_at_once(voi
     key_down(POS_L06, BOTTOM);
     key_down(POS_L05, LIGHT);
     assert_received(expected, LEN(expected));
-}
-
-/* --------------------------------------------------------------------- */
-/* Tests: combo layers of the real layout                                */
-/* --------------------------------------------------------------------- */
-
-static const enum keymap_pos gaming_thumbs[] = {POS_LT1, POS_LT2, POS_LT3, POS_NONE};
-static const enum keymap_pos gaming_alt_thumbs[] = {POS_RT1, POS_RT2, POS_RT3, POS_NONE};
-static const enum keymap_pos nomods_thumbs[] = {POS_LT1, POS_RT3, POS_NONE};
-static const enum keymap_pos origin_thumbs[] = {POS_LT1, POS_LT2, POS_RT2, POS_RT3, POS_NONE};
-
-/* W and S are the positions of f+s, which is Tab on the base layer, and one SOCD pair. */
-void test_real_layout_gaming_w_then_s_is_cleaned_not_chorded(void)
-{
-    static const struct report_spec expected[] = {{0, {KC_W}}, {0, {KC_S}}, {0, {KC_W}}};
-
-    real_layout_toggled(gaming_thumbs);
-    key_down(POS_L03, LIGHT);
-    assert_received(expected, 1);
-    key_down(POS_L08, LIGHT);
-    assert_received(expected, 2);
-    key_up(POS_L08);
-    assert_received(expected, LEN(expected));
-}
-
-/*
- * Every key outside the thumbs that Gaming or Gaming Alt names is in
- * no combo there: the host gets it from the call that presses it.
- */
-void test_real_layout_gaming_keys_are_sent_at_their_press(void)
-{
-    static const struct {
-        enum keymap_layer layer;
-        const enum keymap_pos *thumbs;
-    } cases[] = {{L_GAME, gaming_thumbs}, {L_GAMEALT, gaming_alt_thumbs}};
-
-    for (size_t i = 0; i < LEN(cases); i++) {
-        size_t keys = 0;
-
-        real_layout_toggled(cases[i].thumbs);
-        for (int pos = 0; pos < POS_LT1; pos++) {
-            uint16_t key = keymap_layers[cases[i].layer][pos];
-
-            if (key == KC_TRNS) {
-                continue;
-            }
-            keys++;
-            key_down((enum keymap_pos)pos, LIGHT);
-            TEST_ASSERT_EQUAL_size_t(1, sent_count);
-            if (key >= KC_LCTL) {
-                assert_report(sent[0], KM_MOD_BIT(key), NO_KEY);
-            } else {
-                assert_report(sent[0], 0, (uint8_t)key);
-            }
-            key_up((enum keymap_pos)pos);
-            sent_count = 0;
-        }
-        TEST_ASSERT_NOT_EQUAL_size_t(0, keys);
-    }
-}
-
-/*
- * G/NUM is a thumb, so pushed down alone it waits on the layer toggles.
- * 1 fits no combo with it.  It closes the chord and is sent with it.
- */
-void test_real_layout_gaming_numbers_key_is_sent_at_its_press(void)
-{
-    static const struct report_spec expected[] = {{0, {NO_KEY}}, {0, {KC_1}}};
-
-    real_layout_toggled(gaming_thumbs);
-    key_down(POS_LT2, BOTTOM);
-    assert_nothing_received();
-    key_down(POS_L01, LIGHT);
-    assert_received(expected, LEN(expected));
-}
-
-/*
- * Each layer toggle chords on the layer it turned on, so the same
- * thumbs turn it off.  The probe key tells the layer from the base
- * layer, where a pushed to the bottom is Shift.
- */
-void test_real_layout_thumbs_toggle_their_layer_off_again(void)
-{
-    static const struct {
-        const enum keymap_pos *thumbs;
-        enum keymap_pos probe;
-        uint8_t key_on;
-        uint8_t mods_off;
-        uint8_t key_off;
-    } cases[] = {
-            {gaming_thumbs, POS_L05, KC_R, 0, KC_B},
-            {gaming_alt_thumbs, POS_L05, KC_4, 0, KC_B},
-            {nomods_thumbs, POS_L06, KC_A, HID_MOD_LSFT, NO_KEY},
-            {origin_thumbs, POS_L05, KC_T, 0, KC_B},
-    };
-
-    for (size_t i = 0; i < LEN(cases); i++) {
-        real_layout_toggled(cases[i].thumbs);
-        key_down(cases[i].probe, BOTTOM);
-        elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
-        assert_held(0, cases[i].key_on);
-        key_up(cases[i].probe);
-
-        thumbs_tap(cases[i].thumbs);
-        key_down(cases[i].probe, BOTTOM);
-        elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
-        assert_held(cases[i].mods_off, cases[i].key_off);
-        key_up(cases[i].probe);
-    }
 }
 
 /* --------------------------------------------------------------------- */
@@ -2606,19 +2476,13 @@ int main(void)
     RUN_TEST(test_chord_behind_a_layer_tap_that_holds_is_off_the_base_layer);
     RUN_TEST(test_chord_behind_a_layer_tap_that_taps_is_on_the_base_layer);
     RUN_TEST(test_chord_keeps_the_layer_its_first_key_went_down_on);
-    RUN_TEST(test_real_layout_combos_send_what_their_comments_say);
-    RUN_TEST(test_real_layout_combo_turns_caps_word_on);
-    RUN_TEST(test_real_layout_combo_arms_one_shot_hyper);
-    RUN_TEST(test_real_layout_left_thumbs_toggle_gaming);
-    RUN_TEST(test_real_layout_right_thumbs_toggle_gaming_alt);
-    RUN_TEST(test_real_layout_outer_thumbs_toggle_nomods_after_the_timeout);
-    RUN_TEST(test_real_layout_four_thumbs_toggle_origin);
-    RUN_TEST(test_real_layout_roll_over_combo_keys_types_letters);
-    RUN_TEST(test_real_layout_home_row_mod_modifies_a_key_outside_its_combos_at_once);
-    RUN_TEST(test_real_layout_gaming_w_then_s_is_cleaned_not_chorded);
-    RUN_TEST(test_real_layout_gaming_keys_are_sent_at_their_press);
-    RUN_TEST(test_real_layout_gaming_numbers_key_is_sent_at_its_press);
-    RUN_TEST(test_real_layout_thumbs_toggle_their_layer_off_again);
+    RUN_TEST(test_real_layout_left_middle_thumb_holds_navigation);
+    RUN_TEST(test_real_layout_right_middle_thumb_holds_symbols);
+    RUN_TEST(test_real_layout_both_middle_thumbs_hold_numeric_in_either_order);
+    RUN_TEST(test_real_layout_middle_thumb_released_first_decides_the_layer_left);
+    RUN_TEST(test_real_layout_keys_are_sent_at_their_press_on_every_layer);
+    RUN_TEST(test_real_layout_roll_over_home_row_mods_types_letters);
+    RUN_TEST(test_real_layout_home_row_mod_pushed_down_modifies_the_next_key_at_once);
 
     RUN_TEST(test_home_row_mod_released_before_its_thresholds_taps_its_key);
     RUN_TEST(test_home_row_mod_pushed_to_its_depth_holds_its_modifier_at_once);
