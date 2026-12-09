@@ -20,6 +20,9 @@
 
 #define CENTRAL_LINK_NODE DT_NODELABEL(uart0)
 
+/* Both halves send at this rate, and transport.c sizes its receive timeout for it. */
+#define CENTRAL_LINK_BAUD 1000000
+
 #define CENTRAL_OWN_HALF   (IS_ENABLED(CONFIG_CENTRAL_HALF_RIGHT) ? PKT_HALF_RIGHT : PKT_HALF_LEFT)
 #define CENTRAL_OTHER_HALF (IS_ENABLED(CONFIG_CENTRAL_HALF_RIGHT) ? PKT_HALF_LEFT : PKT_HALF_RIGHT)
 
@@ -40,6 +43,12 @@ BUILD_ASSERT(IS_ENABLED(CONFIG_FAKE_SCAN) || !CENTRAL_CONSOLE_ON_LINK,
              "UART0 is the console and the inter-half link at once. Build with "
              "-DCONFIG_FAKE_SCAN=y, which never starts the link, or move the console off UART0 "
              "(prototyping/README.md, Stage 5, conflict 2).");
+BUILD_ASSERT(IS_ENABLED(CONFIG_FAKE_SCAN) ||
+                     DT_PROP(CENTRAL_LINK_NODE, current_speed) == CENTRAL_LINK_BAUD,
+             "UART0 is not at 1 Mbaud, the rate of the inter-half link. Build with "
+             "-DCONFIG_FAKE_SCAN=y, which never starts the link, or apply "
+             "firmware/boards/supermini_nrf52840_nrf52840_uf2.overlay, which gives UART0 the "
+             "link's pins and rate.");
 
 static const struct device *const link_uart = DEVICE_DT_GET(CENTRAL_LINK_NODE);
 
