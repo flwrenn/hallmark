@@ -2,7 +2,7 @@
  * Keymap configuration tables for Hallmark.
  *
  * Layer arrays, home row mod thresholds, hand sets, combos, SOCD
- * pairs, and macros.  Types, keycodes, and dimensions live in
+ * pairs, macros, and Unicode input.  Types, keycodes, and dimensions live in
  * keymap_config.h.
  */
 
@@ -72,13 +72,13 @@ const uint16_t keymap_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
 
         /* Layer 3: Numeric  (hold LT2 and RT2)
          *
-         *   F10   F11   ___   ___   ___        ___   ___   ___   ___   ___
+         *   F10   F11   ___   ___   ___        ___   ___   ___   ___   UCn
          *   7/S   5/C   3/A   1/G   9          8     0/G   2/A   4/C   6/S
          *   F7    F5    F3    F1    F9         F8    F12   F2    F4    F6
          *               ___   ___   ___        ___   ___   ___
          */
         [L_NUM] = {KC_F10,  KC_F11, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS,
-                   KC_TRNS, HM_7,   HM_5,    HM_3,    HM_1,    KC_9,    KC_8,    HM_0,    HM_2,
+                   UC_NEXT, HM_7,   HM_5,    HM_3,    HM_1,    KC_9,    KC_8,    HM_0,    HM_2,
                    HM_4,    HM_6,   KC_F7,   KC_F5,   KC_F3,   KC_F1,   KC_F9,   KC_F8,   KC_F12,
                    KC_F2,   KC_F4,  KC_F6,   KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS},
 };
@@ -181,6 +181,41 @@ const struct keymap_macro keymap_macros[] = {
         [KM_MACRO_ID(MC_MUTE)] = {KEYMAP_MACRO_CONSUMER, 0, CC_MUTE},
         [KM_MACRO_ID(OS_HYPR)] = {KEYMAP_MACRO_ONE_SHOT, KEYMAP_HYPER, 0},
         [KM_MACRO_ID(CW_TOGG)] = {KEYMAP_MACRO_CAPS_WORD, 0, 0},
+        [KM_MACRO_ID(UC_NEXT)] = {KEYMAP_MACRO_UC_NEXT, 0, 0},
 };
 
 _Static_assert(KEYMAP_LEN(keymap_macros) == KEYMAP_MACROS, "KEYMAP_MACROS");
+
+/* -------------------------------------------------------------------
+ * Unicode input
+ *
+ * How each host types a KM_UC key, indexed by enum keymap_uc_host.
+ * Each one needs the host set up to match:
+ *
+ *   macOS       an ABC or U.S. layout: keymap_uc_shortcuts holds its
+ *               Option shortcuts, with Right Option, which
+ *               keymap_config.h leaves to typed characters
+ *   Linux       an IBus or GTK input method, which reads
+ *               Ctrl+Shift+U, hex digits, and Space
+ *   WinCompose  WinCompose running with Right Alt as its compose key
+ *               (its default), which reads compose, U, hex digits,
+ *               and Enter
+ * ---------------------------------------------------------------- */
+
+const struct keymap_uc_input keymap_uc_inputs[] = {
+        [KEYMAP_UC_MACOS] = {KEYMAP_UC_SHORTCUT, {{0}}, {{0}}},
+        [KEYMAP_UC_LINUX] = {KEYMAP_UC_HEX,
+                             {{KM_MOD_BIT(KC_LCTL) | KM_MOD_BIT(KC_LSFT), KC_U}},
+                             {{0, KC_SPC}}},
+        [KEYMAP_UC_WINCOMPOSE] = {KEYMAP_UC_HEX,
+                                  {{KM_MOD_BIT(KC_RALT), 0}, {0, KC_U}},
+                                  {{0, KC_ENT}}},
+};
+
+_Static_assert(KEYMAP_LEN(keymap_uc_inputs) == KEYMAP_UC_HOSTS, "KEYMAP_UC_HOSTS");
+
+const struct keymap_uc_shortcut keymap_uc_shortcuts[] = {
+        {0x20AC, {KM_MOD_BIT(KC_RALT) | KM_MOD_BIT(KC_LSFT), KC_2}}, /* Euro sign */
+};
+
+_Static_assert(KEYMAP_LEN(keymap_uc_shortcuts) == KEYMAP_UC_SHORTCUTS, "KEYMAP_UC_SHORTCUTS");

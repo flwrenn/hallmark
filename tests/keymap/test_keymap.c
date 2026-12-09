@@ -65,13 +65,14 @@
  *         L11 e   L12 f   L13 g   L14 S(2)   L15 LAST_KEY
  *         R01 TH(g, NUM)  R03 HRM(e, LAlt), both unlisted in
  *         keymap_hrm_table.  R02 OS(LSft)
- *         R05 Unicode, which nothing handles  R10 Caps Word
+ *         R05 Unicode €  R10 Caps Word  L10 next Unicode host
  *         R04 previous tab  R14 next tab
  *         R12 volume up  R13 mute  R15 volume up again
  *         LT1 TG(NAV)  LT2 MO(SYM)  LT3 MO(SYM)
  *         RT1 Ent      RT2 Ent      RT3 MO(NAV)
  *         R11 TG(NUM)
- *  sym:   L01 1  L04 2  L05 3  L11 OS(LCtl)  L12 Unicode
+ *  sym:   L01 1  L02 Unicode é, which macOS has no shortcut for
+ *         L04 2  L05 3  L11 OS(LCtl)  L12 Unicode €
  *         L13 -  L14 _  L15 Bks  R12 Del
  *  nav:   L01 Left  L02 one-shot Hyper  L05 Up  LT2 Spc
  *  num:   L01 4, and the test_socd_pairs positions: L03 w  L08 s
@@ -97,11 +98,12 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                         [POS_LT1] = KM_TG(L_NAV),   [POS_LT2] = KM_MO(L_SYM),
                         [POS_LT3] = KM_MO(L_SYM),   [POS_RT1] = KC_ENT,
                         [POS_RT2] = KC_ENT,         [POS_RT3] = KM_MO(L_NAV),
-                        [POS_R11] = KM_TG(L_NUM),
+                        [POS_R11] = KM_TG(L_NUM),   [POS_L10] = UC_NEXT,
                 },
         [L_SYM] =
                 {
                         [POS_L01] = KC_1,
+                        [POS_L02] = KM_UC(0x00E9),
                         [POS_L04] = KC_2,
                         [POS_L05] = KC_3,
                         [POS_L11] = KM_OS(KC_LCTL),
@@ -290,11 +292,15 @@ static void key_up(enum keymap_pos pos)
     send(keymap_release(&km, pos));
 }
 
-/* Runs one scan a millisecond for ms milliseconds, sampling every position, up ones too. */
+/*
+ * Runs one scan a millisecond for ms milliseconds: a tick, then a
+ * sample of every position, up ones too.
+ */
 static void elapse_ms(uint32_t ms)
 {
     for (uint32_t i = 0; i < ms; i++) {
         now_ms++;
+        send(keymap_tick(&km, now_ms));
         for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
             send(keymap_update(&km, (enum keymap_pos)pos, depth[pos], now_ms));
         }
@@ -518,7 +524,6 @@ void test_any_press_ends_the_shift_of_a_shifted_key(void)
             {POS_LT2, 0},
             {POS_LT1, 0},
             {POS_L06, HID_MOD_LCTL},
-            {POS_R05, 0},
     };
 
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -606,8 +611,8 @@ void test_unicode_key_holds_nothing(void)
     assert_press_holds(POS_L01, 0, KC_A);
 }
 
-/* SYM's L12 is Unicode, which nothing handles.  It hides base's f instead of falling through. */
-void test_unhandled_kind_is_not_transparent(void)
+/* SYM's L12 is Unicode.  It hides base's f instead of falling through. */
+void test_unicode_key_is_not_transparent(void)
 {
     keymap_press(&km, POS_LT2, LIGHT, now_ms);
     assert_press_holds(POS_L12, 0, NO_KEY);
@@ -1370,6 +1375,245 @@ void test_caps_word_toggled_behind_a_tap_hold_key_shifts_only_keys_after_it(void
 
     key_up(POS_R03);
     assert_received(expected, LEN(expected));
+}
+
+/* --------------------------------------------------------------------- */
+/* Tests: Unicode                                                        */
+/* --------------------------------------------------------------------- */
+
+#define CTRL_SHIFT (HID_MOD_LCTL | HID_MOD_LSFT)
+
+/* Taps UC_NEXT hosts times and forgets the reports that took. */
+static void next_unicode_host(int hosts)
+{
+    for (int i = 0; i < hosts; i++) {
+        key_tap(POS_L10);
+    }
+    sent_count = 0;
+}
+
+void test_unicode_key_types_the_macos_shortcut(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_RALT | HID_MOD_LSFT, {KC_2}},
+            {0, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
+
+    key_tap(POS_R05);
+    assert_received(expected, LEN(expected));
+}
+
+/* The release of the key waits behind its sequence like any other event. */
+void test_unicode_key_types_hex_on_linux(void)
+{
+    static const struct report_spec expected[] = {
+            {CTRL_SHIFT, {KC_U}}, {0, {NO_KEY}}, {0, {KC_2}},   {0, {NO_KEY}}, {0, {KC_0}},
+            {0, {NO_KEY}},        {0, {KC_A}},   {0, {NO_KEY}}, {0, {KC_C}},   {0, {NO_KEY}},
+            {0, {KC_SPC}},        {0, {NO_KEY}}, {0, {NO_KEY}},
+    };
+
+    next_unicode_host(1);
+    key_tap(POS_R05);
+    elapse_ms(5 * KEYMAP_UC_TAP_MS);
+    assert_received(expected, LEN(expected));
+}
+
+void test_unicode_key_types_hex_through_wincompose(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_RALT, {NO_KEY}},
+            {0, {NO_KEY}},
+            {0, {KC_U}},
+            {0, {NO_KEY}},
+            {0, {KC_2}},
+            {0, {NO_KEY}},
+            {0, {KC_0}},
+            {0, {NO_KEY}},
+            {0, {KC_A}},
+            {0, {NO_KEY}},
+            {0, {KC_C}},
+            {0, {NO_KEY}},
+            {0, {KC_ENT}},
+            {0, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
+
+    next_unicode_host(2);
+    key_tap(POS_R05);
+    elapse_ms(6 * KEYMAP_UC_TAP_MS);
+    assert_received(expected, LEN(expected));
+}
+
+void test_unicode_host_wraps_back_to_macos(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_RALT | HID_MOD_LSFT, {KC_2}},
+            {0, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
+
+    next_unicode_host(KEYMAP_UC_HOSTS);
+    key_tap(POS_R05);
+    assert_received(expected, LEN(expected));
+}
+
+/* é is U+00E9: two hex digits, no leading zeros.  macOS has no shortcut for it. */
+void test_unicode_key_drops_leading_zeros_and_types_nothing_without_a_shortcut(void)
+{
+    static const struct report_spec on_macos[] = {
+            {0, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
+    static const struct report_spec on_linux[] = {
+            {CTRL_SHIFT, {KC_U}}, {0, {NO_KEY}}, {0, {KC_E}},   {0, {NO_KEY}},
+            {0, {KC_9}},          {0, {NO_KEY}}, {0, {KC_SPC}}, {0, {NO_KEY}},
+    };
+
+    key_down(POS_LT2, LIGHT);
+    key_down(POS_L02, LIGHT);
+    assert_received(on_macos, LEN(on_macos));
+
+    setUp();
+    next_unicode_host(1);
+    key_down(POS_LT2, LIGHT);
+    sent_count = 0;
+    key_down(POS_L02, LIGHT);
+    elapse_ms(3 * KEYMAP_UC_TAP_MS);
+    assert_received(on_linux, LEN(on_linux));
+}
+
+void test_unicode_taps_wait_for_the_tap_time(void)
+{
+    next_unicode_host(1);
+    key_down(POS_R05, LIGHT);
+    sent_count = 0;
+    elapse_ms(KEYMAP_UC_TAP_MS - 1);
+    assert_nothing_received();
+    elapse_ms(1);
+    TEST_ASSERT_EQUAL_size_t(2, sent_count);
+    assert_report(sent[0], 0, KC_2);
+}
+
+/* Ctrl held for other keys stays out of the sequence and comes back as it ends. */
+void test_unicode_sequence_leaves_held_modifiers_out_until_it_ends(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LCTL, {NO_KEY}},
+            {HID_MOD_RALT | HID_MOD_LSFT, {KC_2}},
+            {HID_MOD_LCTL, {NO_KEY}},
+    };
+
+    key_down(POS_L06, LIGHT);
+    key_down(POS_R05, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+/* a, still down, goes up as the sequence starts and does not come back to type again. */
+void test_unicode_key_lets_go_of_a_key_still_down(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_A}},   {HID_MOD_RALT | HID_MOD_LSFT, {KC_2}}, {0, {NO_KEY}}, {0, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
+
+    key_down(POS_L01, LIGHT);
+    key_down(POS_R05, LIGHT);
+    key_up(POS_R05);
+    key_up(POS_L01);
+    assert_received(expected, LEN(expected));
+}
+
+void test_keys_pressed_while_unicode_types_wait_until_it_ends(void)
+{
+    static const struct report_spec expected[] = {
+            {CTRL_SHIFT, {KC_U}}, {0, {NO_KEY}}, {0, {KC_2}},   {0, {NO_KEY}}, {0, {KC_0}},
+            {0, {NO_KEY}},        {0, {KC_A}},   {0, {NO_KEY}}, {0, {KC_C}},   {0, {NO_KEY}},
+            {0, {KC_SPC}},        {0, {NO_KEY}}, {0, {KC_B}},   {0, {NO_KEY}},
+    };
+
+    next_unicode_host(1);
+    key_down(POS_R05, LIGHT);
+    elapse_ms(1);
+    key_tap(POS_L03);
+    TEST_ASSERT_EQUAL_size_t(2, sent_count);
+    elapse_ms(5 * KEYMAP_UC_TAP_MS);
+    assert_received(expected, LEN(expected));
+}
+
+/* Eight events wait behind the sequence, so the ninth sends the rest of it at once. */
+void test_full_queue_sends_the_rest_of_the_sequence_at_once(void)
+{
+    static const struct report_spec expected[] = {
+            {CTRL_SHIFT, {KC_U}}, {0, {NO_KEY}}, {0, {KC_2}},   {0, {NO_KEY}}, {0, {KC_0}},
+            {0, {NO_KEY}},        {0, {KC_A}},   {0, {NO_KEY}}, {0, {KC_C}},   {0, {NO_KEY}},
+            {0, {KC_SPC}},        {0, {NO_KEY}}, {0, {KC_A}},   {0, {NO_KEY}}, {0, {KC_B}},
+            {0, {NO_KEY}},        {0, {KC_C}},   {0, {NO_KEY}}, {0, {KC_D}},   {0, {NO_KEY}},
+            {0, {KC_E}},
+    };
+
+    next_unicode_host(1);
+    key_down(POS_R05, LIGHT);
+    key_tap(POS_L01);
+    key_tap(POS_L03);
+    key_tap(POS_L04);
+    key_tap(POS_L05);
+    TEST_ASSERT_EQUAL_size_t(2, sent_count);
+    key_down(POS_L11, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+/* Shift armed by a one-shot is used up by the Unicode key, not sent with the next key. */
+void test_unicode_key_uses_up_an_armed_one_shot(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_RALT | HID_MOD_LSFT, {KC_2}},
+            {0, {NO_KEY}},
+            {0, {NO_KEY}},
+            {0, {KC_A}},
+    };
+
+    key_tap(POS_R02);
+    sent_count = 0;
+    key_tap(POS_R05);
+    key_down(POS_L01, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
+void test_unicode_key_leaves_caps_word_on(void)
+{
+    caps_word_on();
+    key_tap(POS_R05);
+    sent_count = 0;
+    key_down(POS_L01, LIGHT);
+    assert_received((const struct report_spec[]){{HID_MOD_LSFT, {KC_A}}}, 1);
+}
+
+/* The real layout: € on the Symbols layer, and UC_NEXT on the Numeric layer. */
+void test_real_layout_types_the_euro_sign_for_macos_then_linux(void)
+{
+    static const struct report_spec on_macos[] = {
+            {HID_MOD_RALT | HID_MOD_LSFT, {KC_2}},
+            {0, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
+    static const struct report_spec on_linux[] = {
+            {CTRL_SHIFT, {KC_U}},
+            {0, {NO_KEY}},
+    };
+
+    keymap_init(&km, keymap_layers);
+    key_down(POS_RT2, LIGHT);
+    sent_count = 0;
+    key_tap(POS_R06);
+    assert_received(on_macos, LEN(on_macos));
+
+    key_down(POS_LT2, LIGHT);
+    key_tap(POS_R05);
+    key_up(POS_LT2);
+    sent_count = 0;
+    key_tap(POS_R06);
+    assert_received(on_linux, LEN(on_linux));
 }
 
 /* --------------------------------------------------------------------- */
@@ -2364,7 +2608,7 @@ int main(void)
     RUN_TEST(test_last_usage_sets_the_last_bitmap_bit);
     RUN_TEST(test_seven_keys_are_held_together);
     RUN_TEST(test_unicode_key_holds_nothing);
-    RUN_TEST(test_unhandled_kind_is_not_transparent);
+    RUN_TEST(test_unicode_key_is_not_transparent);
     RUN_TEST(test_pos_none_is_ignored);
 
     RUN_TEST(test_second_key_of_a_held_usage_releases_it_then_presses_it);
@@ -2421,6 +2665,19 @@ int main(void)
     RUN_TEST(test_caps_word_stays_on_through_shift_and_consumer_keys);
     RUN_TEST(test_caps_word_shifts_the_tap_of_a_home_row_mod);
     RUN_TEST(test_caps_word_toggled_behind_a_tap_hold_key_shifts_only_keys_after_it);
+    RUN_TEST(test_unicode_key_types_the_macos_shortcut);
+    RUN_TEST(test_unicode_key_types_hex_on_linux);
+    RUN_TEST(test_unicode_key_types_hex_through_wincompose);
+    RUN_TEST(test_unicode_host_wraps_back_to_macos);
+    RUN_TEST(test_unicode_key_drops_leading_zeros_and_types_nothing_without_a_shortcut);
+    RUN_TEST(test_unicode_taps_wait_for_the_tap_time);
+    RUN_TEST(test_unicode_sequence_leaves_held_modifiers_out_until_it_ends);
+    RUN_TEST(test_unicode_key_lets_go_of_a_key_still_down);
+    RUN_TEST(test_keys_pressed_while_unicode_types_wait_until_it_ends);
+    RUN_TEST(test_full_queue_sends_the_rest_of_the_sequence_at_once);
+    RUN_TEST(test_unicode_key_uses_up_an_armed_one_shot);
+    RUN_TEST(test_unicode_key_leaves_caps_word_on);
+    RUN_TEST(test_real_layout_types_the_euro_sign_for_macos_then_linux);
 
     RUN_TEST(test_combo_keys_pressed_together_send_its_output_in_their_place);
     RUN_TEST(test_combo_output_goes_up_with_the_first_of_its_keys);

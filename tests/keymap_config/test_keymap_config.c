@@ -223,6 +223,7 @@ void test_macros_do_what_their_aliases_name(void)
               KM_MOD_BIT(KC_LSFT) | KM_MOD_BIT(KC_LCTL) | KM_MOD_BIT(KC_LALT) | KM_MOD_BIT(KC_LGUI),
               0}},
             {CW_TOGG, {KEYMAP_MACRO_CAPS_WORD, 0, 0}},
+            {UC_NEXT, {KEYMAP_MACRO_UC_NEXT, 0, 0}},
     };
 
     TEST_ASSERT_EQUAL_size_t(KEYMAP_MACROS, sizeof(expected) / sizeof(expected[0]));
@@ -237,6 +238,82 @@ void test_macros_do_what_their_aliases_name(void)
     }
 }
 
+/* A KM_UC key with no macOS shortcut would type nothing on macOS. */
+void test_every_unicode_key_has_a_macos_shortcut(void)
+{
+    for (int layer = 0; layer < KEYMAP_LAYERS; layer++) {
+        for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
+            uint16_t action = keymap_layers[layer][pos];
+            size_t listed = 0;
+
+            if (KM_KIND(action) != KM_KIND_UC) {
+                continue;
+            }
+            for (size_t i = 0; i < KEYMAP_UC_SHORTCUTS; i++) {
+                listed += keymap_uc_shortcuts[i].codepoint == (action & ~KM_KIND_UC);
+            }
+            TEST_ASSERT_EQUAL_size_t(1, listed);
+        }
+    }
+}
+
+/* A tap sends a plain usage, and never Left Alt, which the host keeps for shortcuts. */
+static void assert_tap_types(struct keymap_tap tap)
+{
+    TEST_ASSERT_LESS_THAN_UINT8(KC_LCTL, tap.usage);
+    TEST_ASSERT_EQUAL_HEX8(0, tap.mods & KM_MOD_BIT(KC_LALT));
+}
+
+void test_unicode_taps_use_right_alt_and_plain_usages(void)
+{
+    for (size_t i = 0; i < KEYMAP_UC_SHORTCUTS; i++) {
+        TEST_ASSERT_LESS_THAN_UINT16(0x8000, keymap_uc_shortcuts[i].codepoint);
+        TEST_ASSERT_NOT_EQUAL_HEX8(0, keymap_uc_shortcuts[i].tap.usage);
+        assert_tap_types(keymap_uc_shortcuts[i].tap);
+    }
+    for (int host = 0; host < KEYMAP_UC_HOSTS; host++) {
+        for (int i = 0; i < KEYMAP_UC_OPEN_TAPS; i++) {
+            assert_tap_types(keymap_uc_inputs[host].open[i]);
+        }
+        for (int i = 0; i < KEYMAP_UC_CLOSE_TAPS; i++) {
+            assert_tap_types(keymap_uc_inputs[host].close[i]);
+        }
+    }
+}
+
+/* An input method reads hex digits only between its opening and closing taps. */
+void test_hex_inputs_open_and_close_the_digits(void)
+{
+    size_t hex_hosts = 0;
+
+    for (int host = 0; host < KEYMAP_UC_HOSTS; host++) {
+        const struct keymap_uc_input *input = &keymap_uc_inputs[host];
+
+        if (input->method != KEYMAP_UC_HEX) {
+            continue;
+        }
+        hex_hosts++;
+        TEST_ASSERT_TRUE(input->open[0].mods != 0 || input->open[0].usage != 0);
+        TEST_ASSERT_TRUE(input->close[0].mods != 0 || input->close[0].usage != 0);
+    }
+    TEST_ASSERT_EQUAL_size_t(2, hex_hosts);
+    TEST_ASSERT_EQUAL_INT(KEYMAP_UC_SHORTCUT, keymap_uc_inputs[KEYMAP_UC_MACOS].method);
+}
+
+/* Without a key for UC_NEXT, KM_UC keys could type for the default host only. */
+void test_uc_next_is_on_the_layout_once(void)
+{
+    size_t keys = 0;
+
+    for (int layer = 0; layer < KEYMAP_LAYERS; layer++) {
+        for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
+            keys += keymap_layers[layer][pos] == UC_NEXT;
+        }
+    }
+    TEST_ASSERT_EQUAL_size_t(1, keys);
+    TEST_ASSERT_EQUAL_HEX16(UC_NEXT, keymap_layers[L_NUM][POS_R05]);
+}
+
 void test_action_aliases_are_distinct(void)
 {
     static const uint16_t aliases[] = {
@@ -245,9 +322,9 @@ void test_action_aliases_are_distinct(void)
             KC_RPRN, KC_UNDS, KC_PLUS, KC_LCBR, KC_RCBR, KC_PIPE, KC_TILD, KC_QUES, KC_EUR,
             MC_PTAB, MC_NTAB, MC_BACK, MC_FWD,  MC_PREV, MC_NEXT, MC_PLAY, MC_BRUP, MC_BRDN,
             MC_VOLU, MC_VOLD, MC_MUTE, OS_LSFT, OS_LCTL, OS_LALT, OS_LGUI, OS_RSFT, OS_RCTL,
-            OS_RALT, OS_RGUI, OS_HYPR, CW_TOGG, HM_A,    HM_R,    HM_S,    HM_T,    HM_N,
-            HM_E,    HM_I,    HM_O,    HM_7,    HM_5,    HM_3,    HM_1,    HM_0,    HM_2,
-            HM_4,    HM_6,    MO_NAV,  MO_SYM,  MO_NUM,
+            OS_RALT, OS_RGUI, OS_HYPR, CW_TOGG, UC_NEXT, HM_A,    HM_R,    HM_S,    HM_T,
+            HM_N,    HM_E,    HM_I,    HM_O,    HM_7,    HM_5,    HM_3,    HM_1,    HM_0,
+            HM_2,    HM_4,    HM_6,    MO_NAV,  MO_SYM,  MO_NUM,
     };
     const size_t n = sizeof(aliases) / sizeof(aliases[0]);
 
@@ -300,6 +377,10 @@ int main(void)
     RUN_TEST(test_no_combo_of_a_socd_layer_has_a_key_of_its_pairs);
     RUN_TEST(test_socd_pairs_name_two_keys_of_their_layer);
     RUN_TEST(test_macros_do_what_their_aliases_name);
+    RUN_TEST(test_every_unicode_key_has_a_macos_shortcut);
+    RUN_TEST(test_unicode_taps_use_right_alt_and_plain_usages);
+    RUN_TEST(test_hex_inputs_open_and_close_the_digits);
+    RUN_TEST(test_uc_next_is_on_the_layout_once);
     RUN_TEST(test_action_aliases_are_distinct);
     RUN_TEST(test_action_kind_survives_encoding);
     RUN_TEST(test_each_action_constructor_has_its_own_kind);

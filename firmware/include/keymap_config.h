@@ -10,8 +10,9 @@
  * tests/keymap_config.  The Keymap module (keymap.h) resolves keys
  * through the layer arrays, decides tap-hold keys with
  * keymap_hrm_table, cleans keymap_socd_pairs, looks macros up in
- * keymap_macros, and chords keymap_combos.  Nothing reads the hand
- * sets.
+ * keymap_macros, chords keymap_combos, and types KM_UC keys the way
+ * keymap_uc_inputs and keymap_uc_shortcuts say.  Nothing reads the
+ * hand sets.
  */
 
 #ifndef KEYMAP_CONFIG_H
@@ -311,6 +312,9 @@ enum keymap_pos {
 /* Caps Word toggle (keymap.h lists the keys that end the word) */
 #define CW_TOGG KM_MACRO(13)
 
+/* Unicode input: switch KM_UC keys to the next host (keymap_uc_inputs) */
+#define UC_NEXT KM_MACRO(14)
+
 /*
  * Home row mod aliases.  The Alt of either hand is Left Alt, so a
  * host can bind its shortcuts to Left Alt and both hands reach them.
@@ -349,7 +353,8 @@ enum keymap_pos {
 #define KEYMAP_COMBOS         0
 #define KEYMAP_COMBO_MAX_KEYS 4
 #define KEYMAP_SOCD_PAIRS     0
-#define KEYMAP_MACROS         14
+#define KEYMAP_MACROS         15
+#define KEYMAP_UC_SHORTCUTS   1
 
 /*
  * Home row mod thresholds for one position.  Field names mirror
@@ -379,6 +384,7 @@ enum keymap_macro_kind {
     KEYMAP_MACRO_CONSUMER,  /* Holds a consumer usage */
     KEYMAP_MACRO_ONE_SHOT,  /* One-shot modifiers */
     KEYMAP_MACRO_CAPS_WORD, /* Toggles Caps Word */
+    KEYMAP_MACRO_UC_NEXT,   /* Switches KM_UC keys to the next host */
 };
 
 /*
@@ -426,6 +432,66 @@ struct keymap_socd_pair {
     enum keymap_layer layer;
 };
 
+/*
+ * Unicode.  A HID keyboard cannot send a codepoint, so a KM_UC key
+ * types a sequence the host's input method turns into the character,
+ * and each host wants another one.  The keyboard cannot tell which
+ * host it is plugged into: it starts on KEYMAP_UC_DEFAULT_HOST, and
+ * UC_NEXT moves to the next host, wrapping around.  The choice is not
+ * stored, so it is KEYMAP_UC_DEFAULT_HOST again after a reset.
+ */
+enum keymap_uc_host {
+    KEYMAP_UC_MACOS,      /* The layout's own Option shortcut */
+    KEYMAP_UC_LINUX,      /* IBus or GTK: Ctrl+Shift+U, hex, Space */
+    KEYMAP_UC_WINCOMPOSE, /* WinCompose: Right Alt, U, hex, Enter */
+    KEYMAP_UC_HOSTS,
+};
+
+#define KEYMAP_UC_DEFAULT_HOST KEYMAP_UC_MACOS
+
+/*
+ * Time between two taps of a sequence, so the host's input method
+ * keeps up.  QMK's UNICODE_TYPE_DELAY default; no host measured.
+ */
+#define KEYMAP_UC_TAP_MS 10
+
+/* One key tap: modifiers (KM_MOD_BIT bits) and a keyboard usage pressed together, then released. */
+struct keymap_tap {
+    uint8_t mods;
+    uint8_t usage;
+};
+
+/*
+ * How a host types a codepoint:
+ *
+ *   KEYMAP_UC_SHORTCUT  the tap keymap_uc_shortcuts lists for it,
+ *                       or nothing if it lists none
+ *   KEYMAP_UC_HEX       open, the codepoint's hex digits with no
+ *                       leading zeros, then close
+ *
+ * open and close are typed in order and end at the first tap with no
+ * modifier and no usage.
+ */
+enum keymap_uc_method {
+    KEYMAP_UC_SHORTCUT,
+    KEYMAP_UC_HEX,
+};
+
+#define KEYMAP_UC_OPEN_TAPS  2
+#define KEYMAP_UC_CLOSE_TAPS 1
+
+struct keymap_uc_input {
+    enum keymap_uc_method method;
+    struct keymap_tap open[KEYMAP_UC_OPEN_TAPS];
+    struct keymap_tap close[KEYMAP_UC_CLOSE_TAPS];
+};
+
+/* A codepoint a KEYMAP_UC_SHORTCUT host types as one tap of its layout. */
+struct keymap_uc_shortcut {
+    uint16_t codepoint;
+    struct keymap_tap tap;
+};
+
 extern const uint16_t keymap_layers[KEYMAP_LAYERS][KEYMAP_KEYS];
 extern const struct keymap_hrm keymap_hrm_table[];
 extern const enum keymap_pos keymap_left_hand[];
@@ -433,5 +499,7 @@ extern const enum keymap_pos keymap_right_hand[];
 extern const struct keymap_combo keymap_combos[];
 extern const struct keymap_socd_pair keymap_socd_pairs[];
 extern const struct keymap_macro keymap_macros[];
+extern const struct keymap_uc_input keymap_uc_inputs[];
+extern const struct keymap_uc_shortcut keymap_uc_shortcuts[];
 
 #endif /* KEYMAP_CONFIG_H */

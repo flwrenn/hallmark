@@ -1,6 +1,6 @@
 /*
  * Keymap implementation -- layer resolution, combos, tap-hold
- * decisions, and the reports the host receives.
+ * decisions, Unicode typing, and the reports the host receives.
  */
 
 #include "keymap.h"
@@ -19,6 +19,7 @@ _Static_assert(KEYMAP_KEYS <= 64, "position sets are 64 bits wide");
 _Static_assert(KEYMAP_COMBO_SLOTS < UINT8_MAX, "combo_of holds a combo index plus 1");
 _Static_assert(KEYMAP_COMBOS <= KEYMAP_COMBO_SLOTS, "keymap_combos fits the combo slots");
 _Static_assert(KEYMAP_SOCD_PAIRS <= KEYMAP_SOCD_SLOTS, "keymap_socd_pairs fits the SOCD slots");
+_Static_assert(KEYMAP_UC_TAPS <= UINT8_MAX, "typing counts taps in 8 bits");
 
 /* --------------------------------------------------------------------- */
 
@@ -125,6 +126,100 @@ static struct keymap_hold usage_hold(uint8_t usage, uint8_t weak_mods)
     return hold;
 }
 
+static bool is_typing(const struct keymap_state *km)
+{
+    return km->typing.next < km->typing.count;
+}
+
+/* Appends the taps of a sequence part, up to the first with no modifier and no usage. */
+static void add_taps(struct keymap_typing *typing, const struct keymap_tap *taps, int len)
+{
+    for (int i = 0; i < len && (taps[i].mods != 0 || taps[i].usage != 0); i++) {
+        typing->taps[typing->count++] = taps[i];
+    }
+}
+
+/* The usage that types one hex digit: 0-9 on the number row, a-f as letters. */
+static uint8_t hex_digit_usage(unsigned int digit)
+{
+    if (digit == 0) {
+        return KC_0;
+    }
+    return (uint8_t)(digit < 10 ? KC_1 + digit - 1 : KC_A + digit - 10);
+}
+
+/* Appends a tap per hex digit of codepoint, with no leading zeros. */
+static void add_hex(struct keymap_typing *typing, uint16_t codepoint)
+{
+    int shift = 12;
+
+    while (shift > 0 && ((codepoint >> shift) & 0x0F) == 0) {
+        shift -= 4;
+    }
+    for (; shift >= 0; shift -= 4) {
+        typing->taps[typing->count++] =
+                (struct keymap_tap){.usage = hex_digit_usage((codepoint >> shift) & 0x0F)};
+    }
+}
+
+/* Appends the shortcut keymap_uc_shortcuts lists for codepoint, if any. */
+static void add_shortcut(struct keymap_typing *typing, uint16_t codepoint)
+{
+    for (int i = 0; i < KEYMAP_UC_SHORTCUTS; i++) {
+        if (keymap_uc_shortcuts[i].codepoint == codepoint) {
+            typing->taps[typing->count++] = keymap_uc_shortcuts[i].tap;
+            return;
+        }
+    }
+}
+
+/*
+ * A KM_UC press starts typing codepoint the way the current host
+ * does.  It uses up the armed one-shot modifiers unsent.  If it types
+ * anything, every key still down lets go of its usage, so no other
+ * usage is held while it types and none comes back after.
+ */
+static void start_typing(struct keymap_state *km, uint16_t codepoint)
+{
+    const struct keymap_uc_input *input = &keymap_uc_inputs[km->uc_host];
+    struct keymap_typing *typing = &km->typing;
+
+    *typing = (struct keymap_typing){0};
+    if (input->method == KEYMAP_UC_SHORTCUT) {
+        add_shortcut(typing, codepoint);
+    } else {
+        add_taps(typing, input->open, KEYMAP_UC_OPEN_TAPS);
+        add_hex(typing, codepoint);
+        add_taps(typing, input->close, KEYMAP_UC_CLOSE_TAPS);
+    }
+    km->one_shot = 0;
+    for (int slot = 0; slot < KEYMAP_HOLDS; slot++) {
+        km->holds[slot].one_shot = 0;
+        if (typing->count > 0) {
+            km->holds[slot].usage = 0;
+        }
+    }
+}
+
+/*
+ * The next tap of the sequence reaches the host: its modifiers and
+ * usage down, then up.  The last one goes up into what is held, so the
+ * modifiers of other keys come back with it.
+ */
+static void type_tap(struct keymap_state *km, struct keymap_reports *out)
+{
+    struct keymap_tap tap = km->typing.taps[km->typing.next++];
+    struct keymap_held down = {.mods = tap.mods, .consumer = keymap_get_held(km).consumer};
+    struct keymap_held up = {.consumer = down.consumer};
+
+    if (tap.usage != 0) {
+        down.keys[tap.usage / 8] |= usage_bit(tap.usage);
+    }
+    km->typing.last_ms = km->now_ms;
+    out->report[out->count++] = down;
+    out->report[out->count++] = is_typing(km) ? up : keymap_get_held(km);
+}
+
 /*
  * What a one-shot key holds: its modifiers while it is down, and the
  * modifiers to arm when it goes up.  A press while they are all armed
@@ -145,8 +240,8 @@ static struct keymap_hold one_shot_hold(struct keymap_state *km, uint8_t mods)
 /*
  * What a KM_MACRO id holds.  A key macro's modifiers last only until
  * the next press, like the Shift of a KM_S key.  A Caps Word macro
- * holds nothing: it flips Caps Word here instead.  An id past the
- * table holds nothing.
+ * holds nothing: it flips Caps Word here instead, and UC_NEXT moves
+ * KM_UC keys to the next host.  An id past the table holds nothing.
  */
 static struct keymap_hold macro_hold(struct keymap_state *km, unsigned int id)
 {
@@ -166,6 +261,9 @@ static struct keymap_hold macro_hold(struct keymap_state *km, unsigned int id)
     case KEYMAP_MACRO_CAPS_WORD:
         km->caps_word = !km->caps_word;
         break;
+    case KEYMAP_MACRO_UC_NEXT:
+        km->uc_host = (enum keymap_uc_host)((km->uc_host + 1) % KEYMAP_UC_HOSTS);
+        break;
     }
     return hold;
 }
@@ -175,7 +273,7 @@ static struct keymap_hold macro_hold(struct keymap_state *km, unsigned int id)
  * place action kinds are told apart.  KM_TG holds nothing: it flips its
  * layer here instead.  KM_TH and KM_HRM hold their tap key, or once
  * decision is HRM_HOLD, the layer in bits 8-11 or the modifier in bits
- * 8-10.  KM_UC holds nothing.
+ * 8-10.  KM_UC holds nothing: it starts typing its codepoint here.
  */
 static struct keymap_hold press_action(struct keymap_state *km, uint16_t action,
                                        enum hrm_action decision)
@@ -209,6 +307,9 @@ static struct keymap_hold press_action(struct keymap_state *km, uint16_t action,
         return one_shot_hold(km, usage_hold((uint8_t)action, 0).mods);
     case KM_KIND_MACRO:
         return macro_hold(km, KM_MACRO_ID(action));
+    case KM_KIND_UC:
+        start_typing(km, action & ~KM_KIND_UC);
+        break;
     default:
         break;
     }
@@ -337,6 +438,10 @@ static void apply_press(struct keymap_state *km, int slot, uint16_t action,
     km->holds[slot] = hold;
     if (km->caps_word && hold.usage != 0) {
         caps_word_key(km, slot);
+    }
+    if (is_typing(km)) {
+        type_tap(km, out);
+        return;
     }
     after = keymap_get_held(km);
     up = after;
@@ -511,11 +616,12 @@ static void apply_combo(struct keymap_state *km, int combo, struct keymap_report
 
 /*
  * Applies waiting events, oldest first, up to the first press that
- * still waits: on a combo, or on its own tap-hold decision.
+ * still waits: on a combo, or on its own tap-hold decision.  Nothing
+ * applies while a KM_UC key types.
  */
 static void drain(struct keymap_state *km, struct keymap_reports *out)
 {
-    while (km->queued > 0) {
+    while (km->queued > 0 && !is_typing(km)) {
         const struct keymap_event *oldest = &km->queue[0];
         int combo = oldest->down ? combo_for_oldest(km, false) : COMBO_NONE;
 
@@ -536,13 +642,20 @@ static void drain(struct keymap_state *km, struct keymap_reports *out)
 
 /*
  * Queues an event behind those waiting and applies what it can.  A
- * queue still full after draining starts with a press that waits.  To
- * make room its chord closes as it stands: a complete combo applies,
- * else the press is a key of its own, and a tap if undecided.
+ * queue still full after draining waits on a KM_UC key typing, whose
+ * taps then all go out, or starts with a press that waits.  To make
+ * room its chord closes as it stands: a complete combo applies, else
+ * the press is a key of its own, and a tap if undecided.
  */
 static void push(struct keymap_state *km, struct keymap_event event, struct keymap_reports *out)
 {
     drain(km, out);
+    if (km->queued == KEYMAP_QUEUE_LEN && is_typing(km)) {
+        while (is_typing(km)) {
+            type_tap(km, out);
+        }
+        drain(km, out);
+    }
     if (km->queued == KEYMAP_QUEUE_LEN) {
         enum hrm_action decision = km->queue[0].hrm.action;
         int combo = combo_for_oldest(km, true);
@@ -580,6 +693,7 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
             .combo_count = KEYMAP_COMBOS,
             .socd_pairs = keymap_socd_pairs,
             .socd_count = KEYMAP_SOCD_PAIRS,
+            .uc_host = KEYMAP_UC_DEFAULT_HOST,
     };
     for (int i = 0; i < KEYMAP_SOCD_SLOTS; i++) {
         socd_init(&km->socd[i]);
@@ -641,6 +755,18 @@ struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos
 
         km->now_ms = timestamp_ms;
         hrm_update(&press->hrm, depth, timestamp_ms, &cfg);
+        drain(km, &out);
+    }
+    return out;
+}
+
+struct keymap_reports keymap_tick(struct keymap_state *km, uint32_t timestamp_ms)
+{
+    struct keymap_reports out = {0};
+
+    km->now_ms = timestamp_ms;
+    if (is_typing(km) && timestamp_ms - km->typing.last_ms >= KEYMAP_UC_TAP_MS) {
+        type_tap(km, &out);
         drain(km, &out);
     }
     return out;

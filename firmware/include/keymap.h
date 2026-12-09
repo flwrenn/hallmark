@@ -5,9 +5,10 @@
  * Pure C module, no RTOS dependencies.  Runs on the central device
  * after rapid trigger.  Each scan feeds it in this order:
  *
- *   1. keymap_update for each position still down from an earlier scan
- *   2. keymap_release for each position that went up
- *   3. keymap_press for each position that went down, with its first
+ *   1. keymap_tick once, with the scan's time
+ *   2. keymap_update for each position still down from an earlier scan
+ *   3. keymap_release for each position that went up
+ *   4. keymap_press for each position that went down, with its first
  *      depth sample
  *
  * Depth first, so a tap-hold key that reaches its depth this scan is a
@@ -119,8 +120,9 @@
  * armed: they stay held, the next key takes them, and they end with
  * that key, at its release or at the next press, whichever comes
  * first.  A key here is a press that holds a keyboard or consumer
- * usage.  Layer keys, modifier keys, and other one-shot keys do not
- * use the modifiers up, so one-shot keys stack and survive the release
+ * usage, or a KM_UC key, which uses them up unsent.  Layer keys,
+ * modifier keys, and other one-shot keys do not use the modifiers
+ * up, so one-shot keys stack and survive the release
  * of the layer key that reached them.  Pressing a one-shot key while
  * its modifiers are armed disarms them instead: a second tap cancels
  * the first.  Nothing else ends armed modifiers, and they do not time
@@ -140,10 +142,33 @@
  * and consumer keys leave Caps Word as it is.  _ is - with Shift, and
  * carries the word on.  Caps Word does not time out.
  *
+ * Unicode.  A KM_UC key types its codepoint as key taps, the way
+ * keymap_uc_inputs gives for the host chosen now (keymap_config.h):
+ * its macOS shortcut, or an input method's sequence of hex digits.
+ * UC_NEXT, a KEYMAP_MACRO_UC_NEXT macro, chooses the next host.
+ *
+ * The first tap goes out when the press applies, and each later one
+ * at the first keymap_tick KEYMAP_UC_TAP_MS after the one before, so
+ * the host's input method keeps up.  Each tap is two reports: its
+ * modifiers and usage down, then up.  While the key types:
+ *
+ *   - Each tap carries only its own modifiers.  Modifiers held for
+ *     other keys are left out, and come back in the report of the
+ *     last tap going up.
+ *   - No other keyboard usage is held.  A key still down when the
+ *     press applies goes up then, and holds nothing more until its
+ *     release, so the host does not see it typed twice.
+ *   - Every later event waits, in order, as behind an undecided
+ *     tap-hold key.  If KEYMAP_QUEUE_LEN events wait, the rest of the
+ *     sequence goes out at once so the next event fits.
+ *
+ * A KM_UC key is a key to the one-shot modifiers: it uses up the armed
+ * ones without sending them.  It holds no usage, so it leaves Caps
+ * Word as it is.  A codepoint a macOS host has no shortcut for types
+ * nothing.
+ *
  * Handled: basic and modifier keycodes, KM_S, KM_MO, KM_TG, KM_TH,
- * KM_HRM, KM_OS, KM_MACRO, KC_TRNS, the SOCD pairs, and combos.  KM_UC
- * holds nothing: typing a codepoint depends on the input method of
- * the host, which is not decided.
+ * KM_HRM, KM_OS, KM_MACRO, KM_UC, KC_TRNS, the SOCD pairs, and combos.
  */
 
 #ifndef KEYMAP_H
@@ -178,10 +203,16 @@
 #define KEYMAP_HOLDS (KEYMAP_KEYS + KEYMAP_COMBO_SLOTS)
 
 /*
- * Most reports one call yields: every waiting event and the new one,
- * two reports each.
+ * Most taps of one KM_UC sequence: an input method's open and close
+ * taps around four hex digits, all a codepoint below 0x8000 needs.
  */
-#define KEYMAP_MAX_REPORTS (2 * (KEYMAP_QUEUE_LEN + 1))
+#define KEYMAP_UC_TAPS (KEYMAP_UC_OPEN_TAPS + 4 + KEYMAP_UC_CLOSE_TAPS)
+
+/*
+ * Most reports one call yields: every waiting event and the new one,
+ * two reports each, and the rest of one KM_UC sequence, two a tap.
+ */
+#define KEYMAP_MAX_REPORTS (2 * (KEYMAP_QUEUE_LEN + 1) + 2 * KEYMAP_UC_TAPS)
 
 /**
  * What the host should see held now: keyboard usages (HID usage page
@@ -261,6 +292,22 @@ struct keymap_event {
 };
 
 /**
+ * The taps of the KM_UC sequence being typed.  Typing while next is
+ * below count.
+ *
+ * @taps     The sequence, first tap first.
+ * @count    Taps in taps[].
+ * @next     The tap to send next.
+ * @last_ms  When the latest tap went out.
+ */
+struct keymap_typing {
+    struct keymap_tap taps[KEYMAP_UC_TAPS];
+    uint8_t count;
+    uint8_t next;
+    uint32_t last_ms;
+};
+
+/**
  * Keymap runtime state.  Initialise with keymap_init() before first
  * use.  Fields are private to keymap.c.
  *
@@ -281,6 +328,8 @@ struct keymap_event {
  *           from a press that resolved from the entry's layer.
  * @one_shot Armed one-shot modifier bits, held until the next key.
  * @caps_word  true while Caps Word is on.
+ * @uc_host  How KM_UC keys type, which UC_NEXT changes.
+ * @typing   The KM_UC sequence going out, if any.
  */
 struct keymap_state {
     const uint16_t (*layers)[KEYMAP_KEYS];
@@ -297,6 +346,8 @@ struct keymap_state {
     struct socd_pair socd[KEYMAP_SOCD_SLOTS];
     uint8_t one_shot;
     bool caps_word;
+    enum keymap_uc_host uc_host;
+    struct keymap_typing typing;
 };
 
 /* ---------------------------------------------------------------------
@@ -305,7 +356,8 @@ struct keymap_state {
 
 /**
  * Initialise (or reset) the keymap: every position up, no layer
- * toggled, so only L_BASE is active, no event waiting, the combos of
+ * toggled, so only L_BASE is active, no event waiting, nothing being
+ * typed, KM_UC keys typing for KEYMAP_UC_DEFAULT_HOST, the combos of
  * keymap_combos, and the SOCD pairs of keymap_socd_pairs.
  *
  * @layers  KEYMAP_LAYERS layer arrays of KEYMAP_KEYS actions each.
@@ -393,6 +445,16 @@ struct keymap_reports keymap_release(struct keymap_state *km, enum keymap_pos po
  */
 struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos, uint16_t depth,
                                     uint32_t timestamp_ms);
+
+/**
+ * Time passes: call it once per scan, before any other call, with the
+ * scan's time.  It sends the next tap of a KM_UC sequence once
+ * KEYMAP_UC_TAP_MS have passed since the one before, and when the
+ * sequence ends, applies the events that waited behind it.
+ *
+ * Returns the reports to send now, none while nothing is typed.
+ */
+struct keymap_reports keymap_tick(struct keymap_state *km, uint32_t timestamp_ms);
 
 /**
  * Keyboard usages, modifiers, and the consumer usage held now, as the
