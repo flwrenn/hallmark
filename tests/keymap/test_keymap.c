@@ -1524,6 +1524,21 @@ void test_unicode_key_lets_go_of_a_key_still_down(void)
     assert_received(expected, LEN(expected));
 }
 
+/* @, still down, holds the 2 the shortcut types: it goes up first, so the host sees a new 2. */
+void test_unicode_key_sends_up_a_held_key_its_first_tap_types(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {KC_2}},
+            {0, {NO_KEY}},
+            {HID_MOD_RALT | HID_MOD_LSFT, {KC_2}},
+            {0, {NO_KEY}},
+    };
+
+    key_down(POS_L14, LIGHT);
+    key_down(POS_R05, LIGHT);
+    assert_received(expected, LEN(expected));
+}
+
 void test_keys_pressed_while_unicode_types_wait_until_it_ends(void)
 {
     static const struct report_spec expected[] = {
@@ -2673,6 +2688,7 @@ int main(void)
     RUN_TEST(test_unicode_taps_wait_for_the_tap_time);
     RUN_TEST(test_unicode_sequence_leaves_held_modifiers_out_until_it_ends);
     RUN_TEST(test_unicode_key_lets_go_of_a_key_still_down);
+    RUN_TEST(test_unicode_key_sends_up_a_held_key_its_first_tap_types);
     RUN_TEST(test_keys_pressed_while_unicode_types_wait_until_it_ends);
     RUN_TEST(test_full_queue_sends_the_rest_of_the_sequence_at_once);
     RUN_TEST(test_unicode_key_uses_up_an_armed_one_shot);
