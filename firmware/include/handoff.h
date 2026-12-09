@@ -24,31 +24,12 @@
  * and the caller makes them exclude each other.  central.c holds a
  * spinlock around each call.
  *
- * Why this handoff.  A prototype compiled five handoffs for the Cortex-M4
- * with the firmware's flags, ran the machine code in an emulator, and
- * fired the interrupt before every instruction of one scan.  The packet
- * copied out under a lock gave no wrong scan in 976 interrupt points.  It
- * ran 11 instructions with interrupts off, and its state took 48 bytes.
- * struct handoff adds the half it listens for and the stray count to that
- * state.  The others:
- *
- *   - A FIFO of stamped packets was correct too.  It ran 27 instructions
- *     with interrupts off, took 176 bytes for 4 entries, and copied each
- *     packet once more.
- *   - A lock around the merge itself, with merge_put() called from the
- *     interrupt, was correct too.  It ran about 417 instructions per scan
- *     with interrupts off, and two contexts shared the merge.
- *   - The same packet without a lock, guarded by a change counter, gave
- *     11 wrong scans in 982 at -Os, because the compiler moved the copy
- *     out of the retry loop.  With the whole packet volatile it was
- *     correct and ran 119 instructions in the interrupt, against 46.
- *   - merge_put() called from the interrupt with no guard gave 156 wrong
- *     scans in 836.
- *
- * These are instruction counts from an emulator, not times from a board.
- * They are the prototype's counts, not this module's.  In the firmware
- * the locked region is the whole handoff_take() call, copy loop included,
- * and runs more instructions than the prototype counted.
+ * Why one packet under a lock.  docs/firmware.md, "Joining the halves",
+ * has the comparison with a FIFO, a lock around the merge, and a copy
+ * guarded by a change counter in place of a lock.  That last one lost
+ * packets at -Os, because the compiler moved the copy out of its retry
+ * loop.  Of the handoffs that gave no wrong scan, this one keeps
+ * interrupts off for the fewest instructions.
  */
 
 #ifndef HANDOFF_H
