@@ -28,8 +28,8 @@
  * has the comparison with a FIFO, a lock around the merge, and a copy
  * guarded by a change counter in place of a lock.  That last one lost
  * packets at -Os, because the compiler moved the copy out of its retry
- * loop.  Of the handoffs that gave no wrong scan, this one keeps
- * interrupts off for the fewest instructions.
+ * loop.  Of the handoffs that take a lock and gave no wrong scan, this one
+ * keeps interrupts off for the fewest instructions.
  */
 
 #ifndef HANDOFF_H
