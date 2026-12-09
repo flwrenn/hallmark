@@ -76,7 +76,7 @@ Built, and run on no board:
 - **Which half is central.** A Kconfig choice, `CONFIG_CENTRAL_HALF_LEFT` or `CONFIG_CENTRAL_HALF_RIGHT`. Left is only the default. The central's own scan enters Merge as that half, and the Handoff listens for the other one. A packet that carries the central's own half id means both boards were built as the same half. The Handoff drops it, so the other half then reads as silent.
 - **Scan period.** `main.c` scans on an absolute 1 ms schedule, as the Stage 3 peripheral sends. The scan time is part of the period. `k_msleep(1)` after each scan gave a period of 1 ms plus the scan time. A scan that overruns its slot leaves the next deadline in the past. `k_sleep()` then still blocks until the system timer next fires, so other threads run before the overdue scan. No slot is skipped.
 
-A throwaway prototype compared five handoffs before this one was built. It compiled each one for the Cortex-M4 with the firmware's flags, ran the machine code in an emulator, and fired the interrupt before every instruction of one scan. "Masked" counts the instructions that run with interrupts off.
+A throwaway prototype compared this handoff with five others before it was built. It compiled each one for the Cortex-M4 with the firmware's flags, ran the machine code in an emulator, and fired the interrupt before every instruction of one scan. "Masked" counts the instructions that run with interrupts off.
 
 | Handoff | Wrong scans | Masked | Notes |
 |---------|-------------|--------|-------|
@@ -87,7 +87,7 @@ A throwaway prototype compared five handoffs before this one was built. It compi
 | The same, with the whole packet `volatile` | 0 of 1188 | 0 | 119 instructions in the interrupt, against 46 |
 | Interrupt calls `merge_put()`, thread locks around Merge | 0 of 846 | 417 | No new state, and two contexts share Merge |
 
-These are instruction counts from an emulator, not times from a board. They are the prototype's counts, not the firmware's. The same check then ran on `handoff.c` and `merge.c` as built here, called in the order `central_scan()` calls them. It gave no wrong scan in 1062 interrupt points, and 76 wrong scans in 1052 with the lock taken out. With the lock, 55 instructions run with interrupts off when a packet waits, and the UF2 build's disassembly shows 13 when none does. `handoff_take()` is a call into `handoff.c`, and it copies the packet in a loop. The check covers the two pure C modules. It does not run `central.c`, the spinlock, or the UART driver.
+These are instruction counts from an emulator, not times from a board. They are the prototype's counts, not the firmware's. The prototype was thrown away and is not in the repository, and neither is the check below. The same check then ran on `handoff.c` and `merge.c` as built here, called in the order `central_scan()` calls them. It gave no wrong scan in 1062 interrupt points, and 76 wrong scans in 1052 with the lock taken out. With the lock, 55 instructions run with interrupts off when a packet waits, and the UF2 build's disassembly shows 13 when none does. `handoff_take()` is a call into `handoff.c`, and it copies the packet in a loop. The check covers the two pure C modules. It does not run `central.c`, the spinlock, or the UART driver.
 
 Not built or not measured:
 
