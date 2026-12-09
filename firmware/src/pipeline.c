@@ -33,6 +33,14 @@ static void send(const struct keymap_reports *reports, pipeline_report_cb on_rep
     }
 }
 
+static void feed_tick(struct pipeline_state *pl, uint32_t timestamp_ms,
+                      pipeline_report_cb on_report)
+{
+    struct keymap_reports reports = keymap_tick(&pl->keymap, timestamp_ms);
+
+    send(&reports, on_report);
+}
+
 /*
  * A position with no event this scan is still down when rapid trigger
  * holds it pressed.  One it released earlier is up, even above the
@@ -97,6 +105,7 @@ void pipeline_scan_depth(struct pipeline_state *pl, const uint16_t depth[KEYMAP_
         scan.event[pos] = rt_update(&pl->rt[pos], depth[pos]);
     }
 
+    feed_tick(pl, timestamp_ms, on_report);
     feed_depths(pl, &scan, timestamp_ms, on_report);
     feed_releases(pl, &scan, on_report);
     feed_presses(pl, &scan, timestamp_ms, on_report);

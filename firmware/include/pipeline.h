@@ -17,9 +17,9 @@
  *   pipeline_scan()        Raw readings, calibrated here.  The fake scan
  *                          enters here, and nothing else should.
  *
- * The keymap is fed in the order keymap.h asks for: a depth sample for
- * every position still down from an earlier scan, then this scan's
- * releases, then its presses.  Within each step positions go in
+ * The keymap is fed in the order keymap.h asks for: the scan's time,
+ * then a depth sample for every position still down from an earlier
+ * scan, then this scan's releases, then its presses.  Within each step positions go in
  * enum keymap_pos order.
  *
  * Readings increase as a key is pressed deeper.  The scan source flips
