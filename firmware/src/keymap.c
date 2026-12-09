@@ -440,6 +440,11 @@ static void apply_press(struct keymap_state *km, int slot, uint16_t action,
         caps_word_key(km, slot);
     }
     if (is_typing(km)) {
+        uint8_t first = km->typing.taps[0].usage;
+
+        if (before.keys[first / 8] & usage_bit(first)) {
+            out->report[out->count++] = (struct keymap_held){.consumer = before.consumer};
+        }
         type_tap(km, out);
         return;
     }
