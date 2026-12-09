@@ -38,9 +38,9 @@
  * (PIPELINE_RELEASE_ADC), and rapid trigger holds no key down at or below
  * it.  So the central reads every key of the half as up in two cases:
  * once the packet of such a scan has arrived, and once it has not heard
- * the half for MERGE_TIMEOUT_MS, when Merge reads every key at rest.
- * Before either, Merge still holds the last packet it received, as it
- * does at any scan rate.  That packet has a key down only if it was sent
+ * the half for more than MERGE_TIMEOUT_MS, when Merge reads every key at
+ * rest.  Before either, Merge still holds the last packet it received, as
+ * it does at any scan rate.  That packet has a key down only if it was sent
  * before the quiet time began and every packet since was lost.  The
  * settings keep both timeouts above MERGE_TIMEOUT_MS, so such a packet
  * is older than that by the time the half slows, and merge_read() returns
