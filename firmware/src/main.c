@@ -12,7 +12,8 @@
  *                       halves, for a board with nothing wired to it.
  *                       They enter at pipeline_scan(), which calibrates
  *                       them.  central_init() is not called, so the
- *                       build touches no sensor, no MUX, and no link.
+ *                       build reads no sensor, drives no MUX, and starts
+ *                       no transport on the link.
  *                       CONFIG_FAKE_SCAN_MUTE_CHECK picks the script that
  *                       also taps Mute.
  *
