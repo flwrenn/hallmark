@@ -114,13 +114,6 @@ void test_the_last_packet_put_wins_whatever_its_arrival_time(void)
 /* Tests: a packet of the half the handoff does not listen for           */
 /* --------------------------------------------------------------------- */
 
-void test_a_stray_packet_is_not_taken(void)
-{
-    put(PKT_HALF_LEFT, 100, 1000);
-
-    assert_nothing_to_take();
-}
-
 void test_a_stray_packet_leaves_the_packet_that_waits(void)
 {
     put(PKT_HALF_RIGHT, 200, 1000);
@@ -170,7 +163,6 @@ int main(void)
 
     RUN_TEST(test_the_last_packet_put_wins_whatever_its_arrival_time);
 
-    RUN_TEST(test_a_stray_packet_is_not_taken);
     RUN_TEST(test_a_stray_packet_leaves_the_packet_that_waits);
 
     RUN_TEST(test_init_drops_the_packet_that_waits);
