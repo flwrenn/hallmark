@@ -29,7 +29,7 @@ hallmark/
 │   ├── setup.md         # Dev environment setup (NCS, toolchain, build, flash)
 │   ├── architecture.md  # System design, components, block diagram
 │   ├── phases.md        # Development phases post-prototyping
-│   ├── firmware.md      # Technology choices and planned modules
+│   ├── firmware.md      # Technology choices and modules
 │   ├── hall-effect.md   # Sensor/switch specs, ADC, design considerations
 │   ├── components.md    # Bill of materials
 │   ├── references.md    # Datasheets and links
@@ -52,7 +52,7 @@ hallmark/
 - [Setup](docs/setup.md) -- dev environment setup (NCS, toolchain, build, flash)
 - [Architecture](docs/architecture.md) -- system design, components, block diagram
 - [Phases](docs/phases.md) -- development phases post-prototyping
-- [Firmware](docs/firmware.md) -- technology choices and planned modules
+- [Firmware](docs/firmware.md) -- technology choices and modules
 - [Hall Effect](docs/hall-effect.md) -- sensor/switch specs, ADC, design considerations
 - [Components](docs/components.md) -- bill of materials
 - [Prototyping](prototyping/README.md) -- 6-stage validation plan with pass/fail criteria
