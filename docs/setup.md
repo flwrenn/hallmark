@@ -79,6 +79,16 @@ west build -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd)
 
 A successful build produces `build/firmware/zephyr/zephyr.uf2` (~140 KB).
 
+This default build scans real keys. It reads the sensors of the half it runs on through the MUXes and receives the other half over UART0. On a board with nothing wired to it the sensor inputs float, and what the build then sends to the host is not known. For such a board, build the fake scan into a directory of its own:
+
+```sh
+west build -d build/firmware-fake -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_FAKE_SCAN=y
+```
+
+That build produces `build/firmware-fake/firmware/zephyr/zephyr.uf2`. The fake scan needs no sensor, no MUX, and no second half. The option stays set in a build directory once it is passed, which is why this build has its own.
+
+The base variant, `supermini_nrf52840/nrf52840`, has its console on UART0, which the default build gives to the link between the halves, so `central.c` fails that build. Pass `-DCONFIG_FAKE_SCAN=y` to build the fake scan and keep the UART console. To build the real scan, move the console to RTT with `-DCONFIG_UART_CONSOLE=n -DCONFIG_USE_SEGGER_RTT=y -DCONFIG_RTT_CONSOLE=y`. That build links, and no board has run it.
+
 To clean and rebuild:
 
 ```sh
@@ -97,21 +107,23 @@ west build -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd)
    ```
 
    Its `SoftDevice:` line must name S140 6.1.1, whose bootloader loads the app at 0x26000. Bootloaders up to 0.6.2 print `S140 version 6.1.1`, and 0.6.3 and later print `S140 6.1.1`. A bootloader built with S140 7.x loads it at 0x27000, and this image will not boot there.
-4. Copy the UF2 file to the drive:
+4. Copy the UF2 file to the drive. For a board with nothing wired to it, copy the fake scan build:
 
    ```sh
-   cp build/firmware/zephyr/zephyr.uf2 /Volumes/NICENANO/
+   cp build/firmware-fake/firmware/zephyr/zephyr.uf2 /Volumes/NICENANO/
    ```
+
+   The default build is `build/firmware/zephyr/zephyr.uf2`.
 
    The board resets as soon as it has the whole image, so `cp` can exit with `could not copy extended attributes ... Device not configured` even after a good flash. Check that the board comes back as described below.
 
-After the reset the board enumerates as USB `1209:0001` (`Hallmark Keyboard`, manufacturer `Hallmark`) with three functions: a keyboard, a consumer control that carries the media, brightness, and browser keys, and the serial console. Until `main.c` wires the HE Scan module, a fake scan drives the keyboard. It types `hallmark ` every 5 seconds into whatever window has the keyboard focus, the first time 3 seconds after reset if the host has enumerated the keyboard by then. Open an empty text file before plugging the board in. The blue LED is the charge indicator, and it flickers when no battery is connected.
+After the reset the board enumerates as USB `1209:0001` (`Hallmark Keyboard`, manufacturer `Hallmark`) with three functions: a keyboard, a consumer control that carries the media, brightness, and browser keys, and the serial console. In the fake scan build, a fake scan drives the keyboard. It types `hallmark ` every 5 seconds into whatever window has the keyboard focus, the first time 3 seconds after reset if the host has enumerated the keyboard by then. Open an empty text file before plugging the board in. The blue LED is the charge indicator, and it flickers when no battery is connected.
 
 `1209:0001` is a pid.codes test ID. It is fine on the bench and must be replaced before a board leaves it.
 
-The fake scan presses no consumer key in the default build. Two checks cover the consumer control:
+The fake scan presses no consumer key unless the mute check is built in. Two checks cover the consumer control:
 
-- **The host sees it.** This works with the default build and changes nothing on the host. On macOS:
+- **The host sees it.** This works with any build and changes nothing on the host. On macOS:
 
   ```sh
   hidutil list | grep -i hallmark
@@ -121,10 +133,10 @@ The fake scan presses no consumer key in the default build. Two checks cover the
 - **Its keys arrive.** Build the mute check into a directory of its own and flash `build/firmware-mute/firmware/zephyr/zephyr.uf2`:
 
   ```sh
-  west build -d build/firmware-mute -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_FAKE_SCAN_MUTE_CHECK=y
+  west build -d build/firmware-mute -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_FAKE_SCAN=y -DCONFIG_FAKE_SCAN_MUTE_CHECK=y
   ```
 
-  After each `hallmark ` the fake scan taps Mute twice, 0.5 seconds apart, so the sound goes off and comes back on every 5 seconds. If a report is lost while the host is away, the two taps can end up one apart and leave the sound muted. Press Mute once to bring it back. The option stays set in a build directory once it is passed, which is why this build has its own.
+  After each `hallmark ` the fake scan taps Mute twice, 0.5 seconds apart, so the sound goes off and comes back on every 5 seconds. If a report is lost while the host is away, the two taps can end up one apart and leave the sound muted. Press Mute once to bring it back. Pass both options. `CONFIG_FAKE_SCAN_MUTE_CHECK` depends on `CONFIG_FAKE_SCAN`. Without `CONFIG_FAKE_SCAN=y` the build prints a Kconfig warning, drops the mute check, and runs the real scan. Each option stays set in a build directory once it is passed, which is why this build has its own.
 
 This behavior is what the code is built to do. It has not been checked on a board yet.
 
@@ -146,7 +158,7 @@ The board comes back as `nice!nano` (USB `239a:00b3`) in serial DFU mode, which 
 ```sh
 python3 -m venv tmp/nrfutil-venv
 tmp/nrfutil-venv/bin/pip install adafruit-nrfutil
-tmp/nrfutil-venv/bin/adafruit-nrfutil dfu genpkg --dev-type 0x0052 --application build/firmware/zephyr/zephyr.hex tmp/firmware-dfu.zip
+tmp/nrfutil-venv/bin/adafruit-nrfutil dfu genpkg --dev-type 0x0052 --application build/firmware-fake/firmware/zephyr/zephyr.hex tmp/firmware-dfu.zip
 tmp/nrfutil-venv/bin/adafruit-nrfutil dfu serial --package tmp/firmware-dfu.zip -p /dev/cu.usbmodemXXXX -b 115200 --singlebank
 ```
 
@@ -164,7 +176,7 @@ ls /dev/cu.usbmodem*
 screen /dev/cu.usbmodem14101 115200
 ```
 
-Expected output, about 4 seconds after reset. The log thread waits that long on the UF2 variant, so the first lines arrive late but keep the timestamp they were logged at:
+Expected output of the fake scan build, about 4 seconds after reset. The log thread waits that long on the UF2 variant, so the first lines arrive late but keep the timestamp they were logged at:
 
 ```
 <inf> hallmark: Hallmark firmware v0.0.1
@@ -173,7 +185,7 @@ Expected output, about 4 seconds after reset. The log thread waits that long on 
 <inf> hid: USB host configured the device
 ```
 
-Each line starts with the timestamp it was logged at. The first three are logged a few milliseconds after boot. The last is logged when the host configures the board, and again after each bus reset. It also sends the lines before it to a host that took longer than 4 seconds. A build with the mute check logs `types "hallmark " then taps Mute twice` in the third line. Nothing else is logged while the host takes every report. A warning that the report queue is full means states queued faster than the host took them.
+Each line starts with the timestamp it was logged at. The first three are logged a few milliseconds after boot. The last is logged when the host configures the board, and again after each bus reset. It also sends the lines before it to a host that took longer than 4 seconds. A build with the mute check logs `types "hallmark " then taps Mute twice` in the third line. The default build logs `Real scan: the left half is the central, the other half is on UART0` there, or `the right half` when built with `-DCONFIG_CENTRAL_HALF_RIGHT=y`. Nothing else is logged while the host takes every report. A warning that the report queue is full means states queued faster than the host took them.
 
 Press `Ctrl-A` then `Ctrl-\` to exit screen.
 

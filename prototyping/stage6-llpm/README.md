@@ -34,7 +34,7 @@ The bootloader waits 3 s for USB after a software reboot and then starts the app
 `flash heartbeat` flashes `firmware/` from `build/heartbeat` and passes when a `Heartbeat` log line arrives over USB serial. Build that image first:
 
 ```sh
-west build -b supermini_nrf52840/nrf52840/uf2 -d build/heartbeat firmware -- -DBOARD_ROOT=$(pwd)
+west build -b supermini_nrf52840/nrf52840/uf2 -d build/heartbeat firmware -- -DBOARD_ROOT=$(pwd) -DCONFIG_FAKE_SCAN=y
 ```
 
 That is the board check for a new board: it boots, its 32 kHz crystal runs, and USB serial works.
