@@ -1,3 +1,21 @@
+choice CENTRAL_HALF
+	prompt "Which half the central is"
+	default CENTRAL_HALF_LEFT
+	help
+	  The central is the half on USB.  It scans its own keys, receives the
+	  other half's keys over the link, and sends the reports to the host.
+	  Its own scan enters the merge as this half, and a packet from the
+	  link counts only when it carries the other half's id.  Left is only
+	  the default.  Either half can be the central.
+
+config CENTRAL_HALF_LEFT
+	bool "Left"
+
+config CENTRAL_HALF_RIGHT
+	bool "Right"
+
+endchoice
+
 config FAKE_SCAN_MUTE_CHECK
 	bool "Fake scan taps Mute twice after each \"hallmark \""
 	help

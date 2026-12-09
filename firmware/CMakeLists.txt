@@ -21,6 +21,7 @@ target_sources(app PRIVATE
   src/pipeline.c
   src/merge.c
   src/handoff.c
+  src/central.c
   src/fake_scan.c
   src/hid.c
 )
