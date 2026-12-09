@@ -93,6 +93,12 @@ void test_a_key_at_the_wake_depth_holds_active(void)
     }
 }
 
+void test_a_key_past_the_wake_depth_is_activity(void)
+{
+    TEST_ASSERT_EQUAL_INT(POWER_ACTIVE, key_at(T0 + IDLE_AFTER_MS, WAKE + 1));
+    TEST_ASSERT_EQUAL_INT(POWER_ACTIVE, key_at(T0 + 2 * IDLE_AFTER_MS, UINT16_MAX));
+}
+
 void test_every_key_one_count_below_the_wake_depth_is_not_activity(void)
 {
     for (int key = 0; key < HE_SCAN_KEYS; key++) {
@@ -410,6 +416,7 @@ int main(void)
 
     RUN_TEST(test_starts_active);
     RUN_TEST(test_a_key_at_the_wake_depth_holds_active);
+    RUN_TEST(test_a_key_past_the_wake_depth_is_activity);
     RUN_TEST(test_every_key_one_count_below_the_wake_depth_is_not_activity);
     RUN_TEST(test_each_key_is_activity_on_its_own);
 
