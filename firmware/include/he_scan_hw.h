@@ -64,4 +64,25 @@ uint32_t he_scan_hw_run(struct he_scan_result *out);
  */
 void he_scan_hw_calibrate_offset(void);
 
+/**
+ * Convert VDDHDIV5 once and return the raw sample.  The driver owns the
+ * SAADC, so the battery sample goes through it.
+ *
+ * The conversion is single ended, at gain 1/2, the internal reference,
+ * and 12 bits.  power.h names those settings, and power_battery_reading()
+ * turns the sample into millivolts from them.  The acquisition time is
+ * 40 us.
+ *
+ * The number of enabled SAADC channels does not change (anomaly 212).
+ * Channel 0 reads VDDHDIV5 for one conversion.  It then gets its key
+ * configuration back, and the inputs of a scan's first conversion are
+ * selected.  In the burst plan the sample is the SAADC's average, like a
+ * key reading.
+ *
+ * Call after he_scan_hw_init() returned 0, from the thread that calls
+ * he_scan_hw_run(), between two scans.  Before he_scan_hw_init() the SAADC
+ * is off and this never returns.
+ */
+int16_t he_scan_hw_read_vddh(void);
+
 #endif /* HE_SCAN_HW_H */

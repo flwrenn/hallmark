@@ -9,6 +9,7 @@
 #include "he_scan_hw.h"
 
 #include "he_scan.h"
+#include "power.h"
 
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
@@ -28,6 +29,12 @@
 
 #define HE_SCAN_HW_AIN(node, prop, idx) CONCAT(NRF_SAADC_INPUT_AIN, DT_PROP_BY_IDX(node, prop, idx))
 
+/*
+ * Acquisition time of the VDDH conversion.  The Product Specification asks
+ * for 10 us or longer on VDDHDIV5, and ZMK's battery_nrf_vddh.c uses 40.
+ */
+#define HE_SCAN_HW_VDDH_ACQ_US 40
+
 BUILD_ASSERT(DT_PROP_LEN(HE_SCAN_HW_USER_NODE, mux_gpios) == HE_SCAN_ADDRESS_BITS,
              "mux-gpios lists S0, S1, S2");
 BUILD_ASSERT(DT_SAME_NODE(DT_GPIO_CTLR_BY_IDX(HE_SCAN_HW_USER_NODE, mux_gpios, 0),
@@ -39,6 +46,10 @@ BUILD_ASSERT(DT_PROP_LEN(HE_SCAN_HW_USER_NODE, mux_ains) == HE_SCAN_MUXES,
              "mux-ains lists one AIN per MUX");
 BUILD_ASSERT(!IS_ENABLED(CONFIG_ADC_NRFX_SAADC),
              "this module drives the SAADC registers itself; keep the Zephyr SAADC driver off");
+BUILD_ASSERT(POWER_VDDH_DIVIDER == 5 && POWER_VDDH_GAIN_INVERSE == 2 &&
+                     POWER_VDDH_REFERENCE_MV == 600 && POWER_VDDH_RESOLUTION_BITS == 12,
+             "he_scan_hw_read_vddh() converts VDDHDIV5 at gain 1/2, the internal 0.6 V reference, "
+             "and 12 bits, and power.h must compute from the same settings");
 
 struct acq_time {
     uint8_t us;
@@ -64,6 +75,7 @@ static NRF_GPIO_Type *const mux_port =
 
 static struct he_scan scan;
 static int16_t frame[HE_SCAN_FRAME_SAMPLES_MAX];
+static nrf_saadc_channel_config_t key_channel;
 static gpio_port_pins_t mux_mask;
 static gpio_port_value_t mux_value[HE_SCAN_MUX_CHANNELS];
 static uint32_t settle_cycles;
@@ -149,12 +161,17 @@ static void select_inputs(const struct he_scan_plan *plan, uint8_t conversion)
     }
 }
 
-static void conversion_start(const struct he_scan_plan *plan, uint8_t conversion, int16_t *dst)
+static void buffer_start(const struct he_scan_plan *plan, int16_t *dst)
 {
-    select_inputs(plan, conversion);
     nrf_saadc_buffer_init(NRF_SAADC, dst, plan->inputs);
     nrf_saadc_task_trigger(NRF_SAADC, NRF_SAADC_TASK_START);
     saadc_wait(NRF_SAADC_EVENT_STARTED);
+}
+
+static void conversion_start(const struct he_scan_plan *plan, uint8_t conversion, int16_t *dst)
+{
+    select_inputs(plan, conversion);
+    buffer_start(plan, dst);
 }
 
 /*
@@ -198,10 +215,12 @@ static void scan_step(const struct he_scan_plan *plan, uint8_t address, int16_t 
 
 /*
  * Burst mode makes one SAMPLE task produce the whole oversampled average.
+ * key_channel keeps the configuration of every key channel, which
+ * he_scan_hw_read_vddh() puts back on channel 0.
  */
 static void saadc_setup(const struct he_scan_config *cfg, const struct he_scan_plan *plan)
 {
-    nrf_saadc_channel_config_t ch = {
+    key_channel = (nrf_saadc_channel_config_t){
             .resistor_p = NRF_SAADC_RESISTOR_DISABLED,
             .resistor_n = NRF_SAADC_RESISTOR_DISABLED,
             .gain = NRF_SAADC_GAIN1_6,
@@ -212,7 +231,7 @@ static void saadc_setup(const struct he_scan_config *cfg, const struct he_scan_p
     };
 
     for (uint8_t i = 0; i < plan->inputs; i++) {
-        nrf_saadc_channel_init(NRF_SAADC, i, &ch);
+        nrf_saadc_channel_init(NRF_SAADC, i, &key_channel);
     }
     nrf_saadc_resolution_set(NRF_SAADC, NRF_SAADC_RESOLUTION_12BIT);
     nrf_saadc_oversample_set(NRF_SAADC, (nrf_saadc_oversample_t)plan->oversample_log2);
@@ -259,6 +278,47 @@ uint32_t he_scan_hw_run(struct he_scan_result *out)
 
     he_scan_update(&scan, frame, out);
     return cycles / HE_SCAN_HW_CYCLES_PER_US;
+}
+
+/*
+ * Channel 0 as the VDDH conversion needs it.  Only the gain and the
+ * acquisition time differ from a key channel.  The reference and the mode
+ * are set again here because power.h computes from them.  The burst setting
+ * is the key channel's, so the burst plan returns the SAADC's average.
+ */
+static nrf_saadc_channel_config_t vddh_channel(void)
+{
+    nrf_saadc_channel_config_t ch = key_channel;
+
+    ch.gain = NRF_SAADC_GAIN1_2;
+    ch.reference = NRF_SAADC_REFERENCE_INTERNAL;
+    ch.mode = NRF_SAADC_MODE_SINGLE_ENDED;
+    ch.acq_time = acq_time_reg(HE_SCAN_HW_VDDH_ACQ_US);
+    return ch;
+}
+
+/*
+ * The number of enabled channels must not change (anomaly 212), so only
+ * channel 0 is pointed at VDDHDIV5, and the cycle fills a buffer of
+ * plan->inputs samples as a key conversion does.  In the three-channel plan
+ * the other channels convert their MUX outputs, and those samples are thrown
+ * away.  Channel 0 then gets its key configuration back, and the inputs of
+ * a scan's first conversion are selected.
+ */
+int16_t he_scan_hw_read_vddh(void)
+{
+    static int16_t samples[HE_SCAN_MUXES];
+    const struct he_scan_plan *plan = &scan.plan;
+    const nrf_saadc_channel_config_t vddh = vddh_channel();
+
+    nrf_saadc_channel_init(NRF_SAADC, 0, &vddh);
+    nrf_saadc_channel_input_set(NRF_SAADC, 0, NRF_SAADC_INPUT_VDDHDIV5, NRF_SAADC_INPUT_DISABLED);
+    buffer_start(plan, samples);
+    conversion_finish();
+
+    nrf_saadc_channel_init(NRF_SAADC, 0, &key_channel);
+    select_inputs(plan, 0);
+    return samples[0];
 }
 
 /*
