@@ -235,12 +235,13 @@ struct keymap_held {
 /**
  * The reports one call yields, to send to the host in order.
  *
- * @count   Reports in report[].  0 when no event applied: the event was
- *          ignored, or it waits.
- * @report  One per event applied, oldest first, and two for a press of
+ * @count   Reports in report[].  0 when nothing reached the host: the
+ *          event was ignored, or it waits, or no KM_UC tap was due.
+ * @report  Oldest first: one per event applied, and two for a press of
  *          a keyboard or consumer usage already held: the first is the
- *          second with that usage up.  The last one is what
- *          keymap_get_held returns after the call.
+ *          second with that usage up.  A KM_UC tap is two, down then
+ *          up.  Unless a KM_UC sequence is still typing, the last one
+ *          is what keymap_get_held returns after the call.
  */
 struct keymap_reports {
     uint8_t count;
@@ -458,12 +459,14 @@ struct keymap_reports keymap_tick(struct keymap_state *km, uint32_t timestamp_ms
 
 /**
  * Keyboard usages, modifiers, and the consumer usage held now, as the
- * host last saw them: the last report any call returned.  The
- * modifiers are those of every modifier key and one-shot key down,
- * plus the armed one-shot modifiers, plus those of a KM_S key or a key
- * macro, the one-shot modifiers a key took, and the Shift Caps Word
- * gave a key, while that key is the latest press and still down.  Events still waiting are not in
- * it, and neither is a key that lost its SOCD pair.
+ * host last saw them: the last report any call returned.  While a
+ * KM_UC sequence types, it is instead what the host sees when the
+ * sequence ends.  The modifiers are those of every modifier key and
+ * one-shot key down, plus the armed one-shot modifiers, plus those of
+ * a KM_S key or a key macro, the one-shot modifiers a key took, and
+ * the Shift Caps Word gave a key, while that key is the latest press
+ * and still down.  Events still waiting are not in it, and neither is
+ * a key that lost its SOCD pair.
  */
 struct keymap_held keymap_get_held(const struct keymap_state *km);
 
