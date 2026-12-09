@@ -83,6 +83,36 @@ void test_hrm_table_splits_evenly_across_hands(void)
     TEST_ASSERT_EQUAL_size_t(KEYMAP_HRM_COUNT / 2, left);
 }
 
+/*
+ * A host binds shortcuts to Left Alt and types characters with Right
+ * Alt, so every home row Alt is Left Alt and every one-shot Alt Right
+ * Alt, on both hands and every layer.
+ */
+void test_alt_side_follows_how_the_key_holds_it(void)
+{
+    size_t home_row_alts = 0;
+    size_t one_shot_alts = 0;
+
+    for (int layer = 0; layer < KEYMAP_LAYERS; layer++) {
+        for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
+            uint16_t action = keymap_layers[layer][pos];
+            uint8_t hrm_mod = (uint8_t)(KC_LCTL + ((action >> 8) & 0x07));
+            uint8_t os_mod = (uint8_t)action;
+
+            if (KM_KIND(action) == KM_KIND_HRM && (hrm_mod == KC_LALT || hrm_mod == KC_RALT)) {
+                TEST_ASSERT_EQUAL_HEX8(KC_LALT, hrm_mod);
+                home_row_alts++;
+            }
+            if (KM_KIND(action) == KM_KIND_OS && (os_mod == KC_LALT || os_mod == KC_RALT)) {
+                TEST_ASSERT_EQUAL_HEX8(KC_RALT, os_mod);
+                one_shot_alts++;
+            }
+        }
+    }
+    TEST_ASSERT_EQUAL_size_t(4, home_row_alts);
+    TEST_ASSERT_EQUAL_size_t(2, one_shot_alts);
+}
+
 void test_hand_sets_partition_all_keys(void)
 {
     uint8_t seen[KEYMAP_KEYS] = {0};
@@ -262,6 +292,7 @@ int main(void)
     RUN_TEST(test_hrm_table_targets_home_row_keys);
     RUN_TEST(test_every_home_row_mod_has_table_thresholds);
     RUN_TEST(test_hrm_table_splits_evenly_across_hands);
+    RUN_TEST(test_alt_side_follows_how_the_key_holds_it);
     RUN_TEST(test_hand_sets_partition_all_keys);
     RUN_TEST(test_combos_chord_two_or_more_distinct_positions);
     RUN_TEST(test_combos_apply_on_layers_that_exist);

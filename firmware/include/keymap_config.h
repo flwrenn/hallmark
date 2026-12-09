@@ -291,7 +291,11 @@ enum keymap_pos {
 #define MC_VOLD KM_MACRO(10) /* Volume down                   */
 #define MC_MUTE KM_MACRO(11) /* Mute                          */
 
-/* One-shot modifier aliases */
+/*
+ * One-shot modifier aliases.  A one-shot Alt is Right Alt, on either
+ * half: Right Alt types characters (macOS Option characters, AltGr),
+ * and Left Alt, the home row's, is left to shortcuts.
+ */
 #define OS_LSFT KM_OS(KC_LSFT)
 #define OS_LCTL KM_OS(KC_LCTL)
 #define OS_LALT KM_OS(KC_LALT)
@@ -307,13 +311,17 @@ enum keymap_pos {
 /* Caps Word toggle (keymap.h lists the keys that end the word) */
 #define CW_TOGG KM_MACRO(13)
 
-/* Home row mod aliases */
+/*
+ * Home row mod aliases.  The Alt of either hand is Left Alt, so a
+ * host can bind its shortcuts to Left Alt and both hands reach them.
+ * Right Alt is the one-shot's.
+ */
 #define HM_A KM_HRM(KC_A, KC_LSFT)
 #define HM_R KM_HRM(KC_R, KC_LCTL)
 #define HM_S KM_HRM(KC_S, KC_LALT)
 #define HM_T KM_HRM(KC_T, KC_LGUI)
 #define HM_N KM_HRM(KC_N, KC_RGUI)
-#define HM_E KM_HRM(KC_E, KC_RALT)
+#define HM_E KM_HRM(KC_E, KC_LALT)
 #define HM_I KM_HRM(KC_I, KC_RCTL)
 #define HM_O KM_HRM(KC_O, KC_RSFT)
 
@@ -323,7 +331,7 @@ enum keymap_pos {
 #define HM_3 KM_HRM(KC_3, KC_LALT)
 #define HM_1 KM_HRM(KC_1, KC_LGUI)
 #define HM_0 KM_HRM(KC_0, KC_RGUI)
-#define HM_2 KM_HRM(KC_2, KC_RALT)
+#define HM_2 KM_HRM(KC_2, KC_LALT)
 #define HM_4 KM_HRM(KC_4, KC_RCTL)
 #define HM_6 KM_HRM(KC_6, KC_RSFT)
 

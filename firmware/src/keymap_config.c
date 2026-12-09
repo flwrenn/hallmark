@@ -66,7 +66,7 @@ const uint16_t keymap_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
          *               ___   ___   ___        ___   NUM   ___
          */
         [L_NAV] = {KC_TAB,  MC_PTAB, MC_NTAB, MC_VOLD, MC_VOLU, MC_BACK, MC_FWD,  KC_HOME, KC_END,
-                   KC_DEL,  OS_LSFT, OS_LCTL, OS_LALT, OS_LGUI, MC_MUTE, KC_LEFT, KC_DOWN, KC_UP,
+                   KC_DEL,  OS_LSFT, OS_LCTL, OS_RALT, OS_LGUI, MC_MUTE, KC_LEFT, KC_DOWN, KC_UP,
                    KC_RGHT, KC_BSPC, MC_BRDN, MC_BRUP, MC_PREV, MC_NEXT, MC_PLAY, KC_CAPS, KC_PGDN,
                    KC_PGUP, KC_INS,  KC_ENT,  KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, MO_NUM,  KC_TRNS},
 
@@ -98,9 +98,9 @@ const struct keymap_hrm keymap_hrm_table[] = {
         {POS_L08, 206, 200}, /* s -> LAlt    (mid,   1.4mm) */
         {POS_L09, 176, 180}, /* t -> LGUI    (index, 1.2mm) */
 
-        /* Right hand: mirrors left */
+        /* Right hand: mirrors left, but its Alt is LAlt too (keymap_config.h) */
         {POS_R07, 176, 180}, /* n -> RGUI    (index, 1.2mm) */
-        {POS_R08, 206, 200}, /* e -> RAlt    (mid,   1.4mm) */
+        {POS_R08, 206, 200}, /* e -> LAlt    (mid,   1.4mm) */
         {POS_R09, 235, 220}, /* i -> RCtrl   (ring,  1.6mm) */
         {POS_R10, 265, 250}, /* o -> RShift  (pinky, 1.8mm) */
 };
