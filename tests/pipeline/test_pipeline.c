@@ -39,6 +39,8 @@
 #define KEY_A    POS_L05
 #define KEY_B    POS_L10
 #define POS_HOLD POS_R01
+#define KEY_EURO POS_L01
+#define KEY_HOST POS_L02
 
 #define LEN(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -48,6 +50,8 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                         [KEY_A] = KC_A,
                         [KEY_B] = KC_B,
                         [POS_HOLD] = KM_HRM(KC_E, KC_LSFT),
+                        [KEY_EURO] = KM_UC(0x20AC),
+                        [KEY_HOST] = UC_NEXT,
                 },
 };
 
@@ -383,6 +387,31 @@ void test_tap_hold_key_becomes_a_hold_after_its_time_threshold(void)
 }
 
 /* --------------------------------------------------------------------- */
+/* Unicode                                                               */
+/* --------------------------------------------------------------------- */
+
+/* On Linux, € is six taps: only scans that pass the time type the five after the first. */
+void test_a_unicode_sequence_types_on_in_later_scans(void)
+{
+    const struct report_spec last_taps[] = {{0, {KC_SPC}}, {0, {NO_KEY}}};
+
+    set_depth(KEY_HOST, DOWN);
+    scan();
+    set_depth(KEY_HOST, 0);
+    scan();
+    set_depth(KEY_EURO, DOWN);
+    scan();
+    set_depth(KEY_EURO, 0);
+    scan();
+    forget();
+
+    scan_for_ms(5 * KEYMAP_UC_TAP_MS);
+    TEST_ASSERT_EQUAL_size_t(5 * 2 + 1, sent_count);
+    assert_report_keys(sent[sent_count - 3], last_taps[0].mods, last_taps[0].keys);
+    assert_report_keys(sent[sent_count - 2], last_taps[1].mods, last_taps[1].keys);
+}
+
+/* --------------------------------------------------------------------- */
 /* Depths that are already calibrated                                    */
 /* --------------------------------------------------------------------- */
 
@@ -422,6 +451,8 @@ void test_positions_are_in_no_combo(void)
     TEST_ASSERT_FALSE(in_a_combo(KEY_A));
     TEST_ASSERT_FALSE(in_a_combo(KEY_B));
     TEST_ASSERT_FALSE(in_a_combo(POS_HOLD));
+    TEST_ASSERT_FALSE(in_a_combo(KEY_EURO));
+    TEST_ASSERT_FALSE(in_a_combo(KEY_HOST));
     TEST_ASSERT_FALSE(has_hrm_entry(POS_HOLD));
 }
 
@@ -460,6 +491,8 @@ int main(void)
     RUN_TEST(test_light_tap_of_a_tap_hold_key_types_its_tap_key);
     RUN_TEST(test_tap_hold_key_becomes_a_hold_at_its_depth_threshold);
     RUN_TEST(test_tap_hold_key_becomes_a_hold_after_its_time_threshold);
+
+    RUN_TEST(test_a_unicode_sequence_types_on_in_later_scans);
 
     RUN_TEST(test_a_depth_scan_reports_a_key_down_from_the_first_scan);
     RUN_TEST(test_a_depth_scan_releases_a_key_whose_depth_returns_to_zero);
