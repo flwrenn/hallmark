@@ -29,8 +29,9 @@
  * Depth, not a raw reading, is what makes this rule possible: 0 means
  * rest for every key, and no raw reading does.
  *
- * Not reentrant.  The transport delivers packets in the UART interrupt,
- * so the wiring has to hand each one to the thread that reads.
+ * Not reentrant.  The transport delivers packets in an interrupt, so
+ * central.c hands each one to the scan thread through handoff.h, and
+ * only that thread calls this module.
  */
 
 #ifndef MERGE_H

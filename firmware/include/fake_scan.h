@@ -1,10 +1,11 @@
 /*
- * Fake Scan -- stands in for the HE Scan module until main.c wires it.
+ * Fake Scan -- stands in for the keys of both halves on a bare board.
  *
  * Pure C with no RTOS dependencies, but not an algorithm module.  It
  * makes up the readings a scan of real keys would return, so the rest of
- * the firmware runs before a sensor is wired.  main.c calls
- * fake_scan_read() where the real scan goes.
+ * the firmware runs on a board with no sensor wired.  A build with
+ * CONFIG_FAKE_SCAN=y calls fake_scan_read() from main.c in place of
+ * central_scan().  The default build scans real keys and never calls it.
  *
  * Every FAKE_SCAN_PERIOD_MS it plays a script, one step each
  * FAKE_SCAN_SLOT_MS.  A step taps one key at the start of its slot, holds

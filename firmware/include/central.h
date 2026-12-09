@@ -24,8 +24,9 @@
  *
  * The link is UART0, as in the Stage 3 instrument
  * (prototyping/stage3-uart/).  A board whose console is UART0 cannot run
- * this module.  The UF2 variant logs over USB CDC ACM and leaves UART0
- * to the link.
+ * this module, and central.c fails its build unless CONFIG_FAKE_SCAN is
+ * set, which keeps main.c from calling central_init().  The UF2 variant
+ * logs over USB CDC ACM and leaves UART0 to the link.
  *
  * No board has run this module.  The firmware of the other half, which
  * scans and sends, is not built.
