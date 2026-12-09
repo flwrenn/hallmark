@@ -9,10 +9,10 @@
  * notice a key.  The deepest state is a slow scan in System ON.  This
  * module never asks for System OFF.
  *
- * The scan loop calls power_update() once after each scan, with that
- * scan's depths (struct he_scan_result.depth), and waits
- * power_period_us() before the next scan.  A half is in one of three
- * states:
+ * A scan loop that uses the module calls power_update() once after each
+ * scan, with that scan's depths (struct he_scan_result.depth), and waits
+ * power_period_us() before the next scan.  No loop does yet.  A half is in
+ * one of three states:
  *
  *   ACTIVE  ──idle_after_ms without activity──▸    IDLE
  *   ACTIVE  ──sleep_after_ms without activity──▸   SLEEP
