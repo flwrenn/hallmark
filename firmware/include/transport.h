@@ -21,7 +21,9 @@
 #include <stdint.h>
 
 /**
- * Called from the UART interrupt with each valid packet.
+ * Called from an interrupt with each valid packet.  The nRF UARTE driver
+ * reports received bytes from the UARTE interrupt and, when its receive
+ * timeout fires, from the system timer interrupt.
  *
  * Keep it short: the next packet's bytes arrive while it runs.
  */

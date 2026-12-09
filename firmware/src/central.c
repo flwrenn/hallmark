@@ -23,8 +23,23 @@
 #define CENTRAL_OWN_HALF   (IS_ENABLED(CONFIG_CENTRAL_HALF_RIGHT) ? PKT_HALF_RIGHT : PKT_HALF_LEFT)
 #define CENTRAL_OTHER_HALF (IS_ENABLED(CONFIG_CENTRAL_HALF_RIGHT) ? PKT_HALF_LEFT : PKT_HALF_RIGHT)
 
+/*
+ * 1 when the UART console is the link UART.  The link takes UART0 for
+ * itself, so such a build would put the console and the packets on one
+ * UART.  A build with no console chosen, or with its console off the UART
+ * (CONFIG_UART_CONSOLE=n, as with RTT), has no conflict.
+ */
+#define CENTRAL_CONSOLE_ON_LINK                                                                    \
+    (IS_ENABLED(CONFIG_UART_CONSOLE) &&                                                            \
+     COND_CODE_1(DT_HAS_CHOSEN(zephyr_console),                                                    \
+                 (DT_SAME_NODE(DT_CHOSEN(zephyr_console), CENTRAL_LINK_NODE)), (0)))
+
 BUILD_ASSERT(SIZEOF_FIELD(struct pkt_frame, depth) == SIZEOF_FIELD(struct he_scan_result, depth),
              "a frame carries the scan's depths as they are");
+BUILD_ASSERT(IS_ENABLED(CONFIG_FAKE_SCAN) || !CENTRAL_CONSOLE_ON_LINK,
+             "UART0 is the console and the inter-half link at once. Build with "
+             "-DCONFIG_FAKE_SCAN=y, which never starts the link, or move the console off UART0 "
+             "(prototyping/README.md, Stage 5, conflict 2).");
 
 static const struct device *const link_uart = DEVICE_DT_GET(CENTRAL_LINK_NODE);
 
@@ -33,8 +48,8 @@ static struct handoff handoff;
 static struct k_spinlock handoff_lock;
 
 /*
- * Runs in the interrupt the transport calls back from.  The time is read
- * before the lock, so the locked region is the handoff_put() call alone.
+ * Runs in the interrupt the transport calls back from.  The clock is
+ * read before the lock is taken, so the lock covers handoff_put() alone.
  */
 static void on_frame(const struct pkt_frame *frame)
 {
