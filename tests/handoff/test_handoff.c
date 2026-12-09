@@ -87,13 +87,6 @@ void test_nothing_to_take_before_a_packet_arrives(void)
     assert_nothing_to_take();
 }
 
-void test_a_packet_is_taken_with_its_arrival_time(void)
-{
-    put(PKT_HALF_RIGHT, 200, 1000);
-
-    assert_takes(PKT_HALF_RIGHT, 200, 1000);
-}
-
 void test_the_next_packet_is_taken_after_the_one_before_it(void)
 {
     put(PKT_HALF_RIGHT, 200, 1000);
@@ -107,14 +100,6 @@ void test_the_next_packet_is_taken_after_the_one_before_it(void)
 /* --------------------------------------------------------------------- */
 /* Tests: packets that arrive faster than the scan takes them            */
 /* --------------------------------------------------------------------- */
-
-void test_a_newer_packet_replaces_the_one_that_waits(void)
-{
-    put(PKT_HALF_RIGHT, 200, 1000);
-    put(PKT_HALF_RIGHT, 300, 1001);
-
-    assert_takes(PKT_HALF_RIGHT, 300, 1001);
-}
 
 /* The clock merge_read() is given wraps, so an arrival time is not an order. */
 void test_the_last_packet_put_wins_whatever_its_arrival_time(void)
@@ -161,20 +146,15 @@ void test_init_drops_the_packet_that_waits(void)
 /* Tests: listening for the left half, as a right central does           */
 /* --------------------------------------------------------------------- */
 
-void test_a_handoff_for_the_left_half_takes_left_packets(void)
+void test_a_handoff_for_the_left_half_takes_left_packets_and_drops_right_ones(void)
 {
     handoff_init(&handoff, PKT_HALF_LEFT);
-    put(PKT_HALF_LEFT, 100, 1000);
 
-    assert_takes(PKT_HALF_LEFT, 100, 1000);
-}
-
-void test_a_handoff_for_the_left_half_drops_right_packets(void)
-{
-    handoff_init(&handoff, PKT_HALF_LEFT);
     put(PKT_HALF_RIGHT, 200, 1000);
-
     assert_nothing_to_take();
+
+    put(PKT_HALF_LEFT, 100, 1001);
+    assert_takes(PKT_HALF_LEFT, 100, 1001);
 }
 
 /* --------------------------------------------------------------------- */
@@ -186,10 +166,8 @@ int main(void)
     UNITY_BEGIN();
 
     RUN_TEST(test_nothing_to_take_before_a_packet_arrives);
-    RUN_TEST(test_a_packet_is_taken_with_its_arrival_time);
     RUN_TEST(test_the_next_packet_is_taken_after_the_one_before_it);
 
-    RUN_TEST(test_a_newer_packet_replaces_the_one_that_waits);
     RUN_TEST(test_the_last_packet_put_wins_whatever_its_arrival_time);
 
     RUN_TEST(test_a_stray_packet_is_not_taken);
@@ -197,8 +175,7 @@ int main(void)
 
     RUN_TEST(test_init_drops_the_packet_that_waits);
 
-    RUN_TEST(test_a_handoff_for_the_left_half_takes_left_packets);
-    RUN_TEST(test_a_handoff_for_the_left_half_drops_right_packets);
+    RUN_TEST(test_a_handoff_for_the_left_half_takes_left_packets_and_drops_right_ones);
 
     return UNITY_END();
 }
