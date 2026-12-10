@@ -152,16 +152,18 @@
  * the host's input method keeps up.  Each tap is two reports: its
  * modifiers and usage down, then up.  While the key types:
  *
- *   - Each tap carries only its own modifiers, and nothing else is
- *     held.  A key still down when the press applies lets go of its
- *     usage and modifiers then, and holds nothing more until its
- *     release.  Brought back after, its usage would type twice, and a
- *     modifier could go down and up alone, a lone tap that opens a
- *     menu or, on the compose key, starts a second compose.  If its
- *     usage is the one the first tap types, it goes up in a report of
- *     its own, so the host sees a fresh press.  A modifier the first
- *     tap taps alone, such as the compose key of WinCompose, gets no
- *     fresh press: the host saw it go down, and is already composing.
+ *   - Each tap carries only its own modifiers and keyboard usage.  A
+ *     key still down when the press applies lets go of its keyboard
+ *     usage and modifiers then, and holds neither until its release.
+ *     Brought back after, its usage would type twice, and a modifier
+ *     could go down and up alone, a lone tap that opens a menu or, on
+ *     the compose key, starts a second compose.  If its usage is the
+ *     one the first tap types, it goes up in a report of its own, so
+ *     the host sees a fresh press.  A modifier the first tap taps
+ *     alone, such as the compose key of WinCompose, gets no fresh
+ *     press: the host saw it go down, and is already composing.  A
+ *     held consumer usage stays: its report is a separate one, and it
+ *     cannot type twice.
  *   - Every later event waits, in order, as behind an undecided
  *     tap-hold key.  If KEYMAP_QUEUE_LEN events wait, the rest of the
  *     sequence goes out at once so the next event fits.
