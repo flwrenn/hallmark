@@ -1495,13 +1495,13 @@ void test_unicode_taps_wait_for_the_tap_time(void)
     assert_report(sent[0], 0, KC_2);
 }
 
-/* Ctrl held for other keys stays out of the sequence and comes back as it ends. */
-void test_unicode_sequence_leaves_held_modifiers_out_until_it_ends(void)
+/* Ctrl, still down, stays out of the sequence and does not come back as it ends. */
+void test_unicode_key_lets_go_of_a_held_modifier(void)
 {
     static const struct report_spec expected[] = {
             {HID_MOD_LCTL, {NO_KEY}},
             {HID_MOD_RALT | HID_MOD_LSFT, {KC_2}},
-            {HID_MOD_LCTL, {NO_KEY}},
+            {0, {NO_KEY}},
     };
 
     key_down(POS_L06, LIGHT);
@@ -1509,19 +1509,27 @@ void test_unicode_sequence_leaves_held_modifiers_out_until_it_ends(void)
     assert_received(expected, LEN(expected));
 }
 
-/* Right GUI goes up while € types: it does not come back at the end, so the host sees no lone tap
- * of it. */
+/*
+ * Right GUI goes up while € types, before or after the € key: it does
+ * not come back at the end, so the host sees no lone tap of it.
+ */
 void test_unicode_sequence_brings_back_no_modifier_whose_key_went_up(void)
 {
-    next_unicode_host(1);
-    key_down(POS_R09, LIGHT);
-    key_down(POS_R05, LIGHT);
-    key_up(POS_R09);
-    elapse_ms(5 * KEYMAP_UC_TAP_MS);
+    static const enum keymap_pos first_up[] = {POS_R09, POS_R05};
 
-    TEST_ASSERT_EQUAL_size_t(1 + 6 * 2 + 1, sent_count);
-    for (size_t i = 1; i < sent_count; i++) {
-        TEST_ASSERT_BITS_LOW(HID_MOD_RGUI, sent[i].mods);
+    for (size_t order = 0; order < LEN(first_up); order++) {
+        setUp();
+        next_unicode_host(1);
+        key_down(POS_R09, LIGHT);
+        key_down(POS_R05, LIGHT);
+        key_up(first_up[order]);
+        key_up(first_up[order] == POS_R09 ? POS_R05 : POS_R09);
+        elapse_ms(5 * KEYMAP_UC_TAP_MS);
+
+        TEST_ASSERT_EQUAL_size_t(1 + 6 * 2 + 2, sent_count);
+        for (size_t i = 1; i < sent_count; i++) {
+            TEST_ASSERT_BITS_LOW(HID_MOD_RGUI, sent[i].mods);
+        }
     }
 }
 
@@ -2725,7 +2733,7 @@ int main(void)
     RUN_TEST(test_unicode_host_wraps_back_to_macos);
     RUN_TEST(test_unicode_key_drops_leading_zeros_and_types_nothing_without_a_shortcut);
     RUN_TEST(test_unicode_taps_wait_for_the_tap_time);
-    RUN_TEST(test_unicode_sequence_leaves_held_modifiers_out_until_it_ends);
+    RUN_TEST(test_unicode_key_lets_go_of_a_held_modifier);
     RUN_TEST(test_unicode_sequence_brings_back_no_modifier_whose_key_went_up);
     RUN_TEST(test_unicode_key_lets_go_of_a_key_still_down);
     RUN_TEST(test_unicode_key_sends_up_a_held_key_its_first_tap_types);
