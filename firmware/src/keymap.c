@@ -424,8 +424,7 @@ static void caps_word_key(struct keymap_state *km, int slot)
  * is what the host saw last.  A keyboard or consumer usage it held goes
  * up in a first report, so the host sees the press as a new key-down.
  * Usage 0 is never held.  The first tap of a KM_UC sequence does the
- * same with what it taps: its usage, or its modifiers if it taps no
- * usage, such as the compose key of WinCompose.
+ * same with the usage it types.
  */
 static void apply_press(struct keymap_state *km, int slot, uint16_t action,
                         enum hrm_action decision, struct keymap_held before,
@@ -448,11 +447,9 @@ static void apply_press(struct keymap_state *km, int slot, uint16_t action,
         caps_word_key(km, slot);
     }
     if (is_typing(km)) {
-        struct keymap_tap first = km->typing.taps[0];
-        bool held = first.usage != 0 ? (before.keys[first.usage / 8] & usage_bit(first.usage))
-                                     : (before.mods & first.mods);
+        uint8_t first = km->typing.taps[0].usage;
 
-        if (held) {
+        if (before.keys[first / 8] & usage_bit(first)) {
             out->report[out->count++] = (struct keymap_held){.consumer = before.consumer};
         }
         type_tap(km, out);
