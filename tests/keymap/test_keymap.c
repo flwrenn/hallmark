@@ -1540,15 +1540,15 @@ void test_unicode_key_sends_up_a_held_key_its_first_tap_types(void)
 }
 
 /*
- * Right Alt, still down, is the compose key: it goes up first, so
- * WinCompose sees it go down, and does not come back after, which would
+ * Right Alt, still down, is the compose key, so WinCompose is already
+ * composing.  A second compose tap would land in the sequence, so the
+ * first tap only lets it go.  It does not come back after, which would
  * start a second compose when the key goes up.
  */
 void test_unicode_key_lets_go_of_a_held_modifier_its_first_tap_holds(void)
 {
     static const struct report_spec expected[] = {
             {HID_MOD_RALT, {NO_KEY}},
-            {0, {NO_KEY}},
             {HID_MOD_RALT, {NO_KEY}},
             {0, {NO_KEY}},
     };
