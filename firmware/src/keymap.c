@@ -176,13 +176,16 @@ static void add_shortcut(struct keymap_typing *typing, uint16_t codepoint)
 /*
  * A KM_UC press starts typing codepoint the way the current host
  * does.  It uses up the armed one-shot modifiers unsent.  If it types
- * anything, every key still down lets go of its usage, so no other
- * usage is held while it types and none comes back after.
+ * anything, every key still down lets go of its usage, and of the
+ * modifiers a first tap with no usage taps, such as the compose key of
+ * WinCompose.  So no other usage is held while it types, and neither
+ * comes back after.
  */
 static void start_typing(struct keymap_state *km, uint16_t codepoint)
 {
     const struct keymap_uc_input *input = &keymap_uc_inputs[km->uc_host];
     struct keymap_typing *typing = &km->typing;
+    uint8_t tapped;
 
     *typing = (struct keymap_typing){0};
     if (input->method == KEYMAP_UC_SHORTCUT) {
@@ -192,9 +195,12 @@ static void start_typing(struct keymap_state *km, uint16_t codepoint)
         add_hex(typing, codepoint);
         add_taps(typing, input->close, KEYMAP_UC_CLOSE_TAPS);
     }
+    tapped = typing->count > 0 && typing->taps[0].usage == 0 ? typing->taps[0].mods : 0;
     km->one_shot = 0;
     for (int slot = 0; slot < KEYMAP_HOLDS; slot++) {
         km->holds[slot].one_shot = 0;
+        km->holds[slot].mods &= (uint8_t)~tapped;
+        km->holds[slot].weak_mods &= (uint8_t)~tapped;
         if (typing->count > 0) {
             km->holds[slot].usage = 0;
         }
