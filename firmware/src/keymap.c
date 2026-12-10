@@ -207,10 +207,28 @@ static void start_typing(struct keymap_state *km, uint16_t codepoint)
     }
 }
 
+/* The modifiers of the keys whose release waits. */
+static uint8_t waiting_release_mods(const struct keymap_state *km)
+{
+    uint8_t mods = 0;
+
+    for (int i = 0; i < km->queued; i++) {
+        enum keymap_pos pos = km->queue[i].pos;
+        int slot = km->combo_of[pos] != 0 ? KEYMAP_KEYS + km->combo_of[pos] - 1 : (int)pos;
+
+        if (!km->queue[i].down) {
+            mods |= km->holds[slot].mods;
+        }
+    }
+    return mods;
+}
+
 /*
  * The next tap of the sequence reaches the host: its modifiers and
  * usage down, then up.  The last one goes up into what is held, so the
- * modifiers of other keys come back with it.
+ * modifiers of other keys come back with it, except those of a key
+ * that went up while it typed: brought back only to go up with the
+ * release, a lone modifier tap could open a menu or start a compose.
  */
 static void type_tap(struct keymap_state *km, struct keymap_reports *out)
 {
@@ -221,9 +239,13 @@ static void type_tap(struct keymap_state *km, struct keymap_reports *out)
     if (tap.usage != 0) {
         down.keys[tap.usage / 8] |= usage_bit(tap.usage);
     }
+    if (!is_typing(km)) {
+        up = keymap_get_held(km);
+        up.mods &= (uint8_t)~waiting_release_mods(km);
+    }
     km->typing.last_ms = km->now_ms;
     out->report[out->count++] = down;
-    out->report[out->count++] = is_typing(km) ? up : keymap_get_held(km);
+    out->report[out->count++] = up;
 }
 
 /*
