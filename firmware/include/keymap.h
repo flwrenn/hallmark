@@ -154,10 +154,14 @@
  *
  *   - Each tap carries only its own modifiers.  Modifiers held for
  *     other keys are left out, and come back in the report of the
- *     last tap going up.
+ *     last tap going up.  A modifier the first tap taps alone, such
+ *     as the compose key of WinCompose, is the exception: if held, it
+ *     goes up first and does not come back, so the host sees one
+ *     fresh press of it.
  *   - No other keyboard usage is held.  A key still down when the
  *     press applies goes up then, and holds nothing more until its
- *     release, so the host does not see it typed twice.
+ *     release, so the host does not see it typed twice.  If it is the
+ *     usage the first tap types, it goes up in a report of its own.
  *   - Every later event waits, in order, as behind an undecided
  *     tap-hold key.  If KEYMAP_QUEUE_LEN events wait, the rest of the
  *     sequence goes out at once so the next event fits.
