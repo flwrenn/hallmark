@@ -22,9 +22,9 @@ config FAKE_SCAN
 	  The fake scan makes up the readings of both halves and types
 	  "hallmark " every 5 seconds.  The build needs no sensor, no MUX, and
 	  no second half.  It starts neither the scan of this half nor the
-	  link, so UART0 stays free.  Use it on a board with nothing wired to
-	  it, where the real scan would read floating inputs.  Leave it off
-	  for a board that has its keys.
+	  link, so a console on UART0 can stay there.  Use it on a board with
+	  nothing wired to it, where the real scan would read floating inputs.
+	  Leave it off for a board that has its keys.
 
 config FAKE_SCAN_MUTE_CHECK
 	bool "Fake scan taps Mute twice after each \"hallmark \""
