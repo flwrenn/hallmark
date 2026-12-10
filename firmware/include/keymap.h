@@ -154,10 +154,10 @@
  *
  *   - Each tap carries only its own modifiers.  Modifiers held for
  *     other keys are left out, and come back in the report of the
- *     last tap going up.  A modifier the first tap taps alone, such
- *     as the compose key of WinCompose, is the exception: if held, the
- *     host already saw it go down, so that tap only lets it go, and it
- *     does not come back.
+ *     last tap going up, unless their key went up meanwhile.  A
+ *     modifier the first tap taps alone, such as the compose key of
+ *     WinCompose, is the exception: if held, the host already saw it
+ *     go down, so that tap only lets it go, and it does not come back.
  *   - No other keyboard usage is held.  A key still down when the
  *     press applies goes up then, and holds nothing more until its
  *     release, so the host does not see it typed twice.  If it is the
@@ -244,8 +244,9 @@ struct keymap_held {
  * @report  Oldest first: one per event applied, and two for a press of
  *          a keyboard or consumer usage already held: the first is the
  *          second with that usage up.  A KM_UC tap is two, down then
- *          up.  Unless a KM_UC sequence is still typing, the last one
- *          is what keymap_get_held returns after the call.
+ *          up.  The last one is what keymap_get_held returns after
+ *          the call, unless a KM_UC sequence is still typing, or the
+ *          release of a key that went up while one typed still waits.
  */
 struct keymap_reports {
     uint8_t count;
