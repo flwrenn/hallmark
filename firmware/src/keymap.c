@@ -176,8 +176,8 @@ static void add_shortcut(struct keymap_typing *typing, uint16_t codepoint)
 /*
  * A KM_UC press starts typing codepoint the way the current host
  * does.  It uses up the armed one-shot modifiers unsent.  If it types
- * anything, every key still down lets go of its usage and modifiers,
- * so nothing else is held while it types and nothing comes back after.
+ * anything, every key still down lets go of its keyboard usage and
+ * modifiers, so neither is held while it types or comes back after.
  */
 static void start_typing(struct keymap_state *km, uint16_t codepoint)
 {
@@ -198,7 +198,6 @@ static void start_typing(struct keymap_state *km, uint16_t codepoint)
         if (typing->count > 0) {
             km->holds[slot].usage = 0;
             km->holds[slot].mods = 0;
-            km->holds[slot].weak_mods = 0;
         }
     }
 }
