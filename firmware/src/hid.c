@@ -468,11 +468,11 @@ static bool submit(enum hid_iface_id id, const struct hid_state *want)
  * resumes, like any host that was away.  wake, set for a state fresh
  * from the queue that presses a key, also asks the host to resume.  So
  * the key that wakes the host reaches it only if it is still down when
- * the bus resumes.  The host refuses unless it allowed remote wakeup
- * before it suspended the bus, and the USB stack logs the refusal.  A
- * release asks nothing, so letting go of a sleep shortcut does not wake
- * the host straight back up, and a state offered again does not ask
- * again.
+ * the bus resumes, unless its report was already in flight when the bus
+ * suspended.  The host refuses unless it allowed remote wakeup before
+ * it suspended the bus, and a refusal changes nothing.  A release asks
+ * nothing, so letting go of a sleep shortcut does not wake the host
+ * straight back up, and a state offered again does not ask again.
  *
  * An interface whose idle period is over is handed its report again, in
  * the same order.  The host already has that report, so a repeat cannot
@@ -528,13 +528,13 @@ static k_timeout_t next_wait(bool settled)
 
 /*
  * Takes the queue in order.  want is the newest state taken from it,
- * and before the one taken just ahead of it.  While the queue is empty the sender sleeps on
- * hid_work, for as long as next_wait() allows.  While the host lacks a report of want, that is
- * HID_RETRY_MS.  A timeout leaves want as it was, so the reports the
- * host lacks are offered again, and a newer state replaces it.  An
- * interface that was away therefore next receives the newest state, not
- * what was typed meanwhile, and no interface receives a change it
- * already has.
+ * and before the one taken just ahead of it.  While the queue is empty
+ * the sender sleeps on hid_work, for as long as next_wait() allows.
+ * While the host lacks a report of want, that is HID_RETRY_MS.  A
+ * timeout leaves want as it was, so the reports the host lacks are
+ * offered again, and a newer state replaces it.  An interface that was
+ * away therefore next receives the newest state, not what was typed
+ * meanwhile, and no interface receives a change it already has.
  */
 static void sender(void *p1, void *p2, void *p3)
 {
