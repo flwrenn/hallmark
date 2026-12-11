@@ -50,8 +50,14 @@
  *     with every key up, and the next change on that interface brings
  *     it up to date.
  *
- * Not handled yet: waking a suspended host, the lock LEDs a host sets,
- * and the idle rate, which is accepted but never repeats a report.
+ *   - A key press wakes a host that suspended the bus, if the host
+ *     allowed remote wakeup.  The host then receives the newest state, so
+ *     the key that woke it arrives only if it is still down when the bus
+ *     resumes.  A release wakes no host, so letting go of a sleep
+ *     shortcut does not wake it straight back up.
+ *
+ * Not handled yet: the lock LEDs a host sets, and the idle rate, which
+ * is accepted but never repeats a report.
  */
 
 #ifndef HID_H
