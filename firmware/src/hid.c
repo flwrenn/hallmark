@@ -51,6 +51,9 @@ enum hid_iface_id {
     HID_IFACE_COUNT,
 };
 
+/* The keyboard's output report: one byte of lock LEDs, as enum hid_kbd_led. */
+#define HID_LED_REPORT_SIZE 1
+
 /* The longest report of any interface. */
 #define HID_REPORT_MAX BOOT_REPORT_SIZE
 
@@ -188,6 +191,9 @@ struct hid_host {
 static struct hid_host hid_hosts[HID_IFACE_COUNT];
 static struct k_spinlock hid_lock;
 
+/* The lock LEDs the host last set on the keyboard, for hid_lock_leds(). */
+static atomic_t hid_leds;
+
 /* ---------------------------------------------------------------------
  * Requests from the host.  Each runs on the USB stack's thread.
  * ------------------------------------------------------------------ */
@@ -215,18 +221,33 @@ static int on_get_report(const struct device *dev, const uint8_t type, const uin
 }
 
 /*
- * The only report a host sets is the lock LED byte of the keyboard.  The
- * board has no lock LEDs, so the byte is accepted and dropped.
+ * The only report a host sets is the keyboard's output report, the lock
+ * LED byte, which has the same layout in boot and report protocol.
  */
 static int on_set_report(const struct device *dev, const uint8_t type, const uint8_t id,
                          const uint16_t len, const uint8_t *const buf)
 {
     ARG_UNUSED(dev);
     ARG_UNUSED(id);
-    ARG_UNUSED(len);
-    ARG_UNUSED(buf);
 
-    return type == HID_REPORT_TYPE_OUTPUT ? 0 : -ENOTSUP;
+    if (type != HID_REPORT_TYPE_OUTPUT || len < HID_LED_REPORT_SIZE) {
+        return -ENOTSUP;
+    }
+    atomic_set(&hid_leds, buf[0]);
+    return 0;
+}
+
+/*
+ * A host that stops using the keyboard, by a bus reset or by leaving its
+ * configuration, takes its lock state with it.
+ */
+static void on_keyboard_ready(const struct device *dev, const bool ready)
+{
+    ARG_UNUSED(dev);
+
+    if (!ready) {
+        atomic_clear(&hid_leds);
+    }
 }
 
 /*
@@ -270,6 +291,7 @@ static void on_report_done(const struct device *dev, const uint8_t *const report
 }
 
 static const struct hid_device_ops hid_keyboard_ops = {
+        .iface_ready = on_keyboard_ready,
         .get_report = on_get_report,
         .set_report = on_set_report,
         .set_idle = on_set_idle,
@@ -536,4 +558,9 @@ void hid_send(const struct keymap_held *held)
             LOG_WRN("report queue full, dropped the oldest state");
         }
     }
+}
+
+uint8_t hid_lock_leds(void)
+{
+    return (uint8_t)atomic_get(&hid_leds);
 }
