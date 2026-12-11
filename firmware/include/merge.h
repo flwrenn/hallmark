@@ -49,11 +49,11 @@
 /*
  * Age of a half's newest packet above which the half is silent.
  *
- * A packet comes every 1 ms, so this holds a key through 20 lost packets
- * in a row and releases it on the scan after them.  It is far below what
- * a stuck key could disturb: the 200 ms tap-hold time and a host's key
- * repeat delay.  Not measured.  Stage 3's max_gap_us on a healthy link is
- * the number to hold it against.
+ * A half with a key down sends a packet every ACTIVE period, 1 ms in
+ * power_default_config (power.h), so this holds a key through 20 lost
+ * packets in a row and releases it on the scan after them.  It is far below what a stuck key could
+ * disturb: the 200 ms tap-hold time and a host's key repeat delay.  Not measured. Stage 3's
+ * max_gap_us on a healthy link is the number to hold it against.
  */
 #define MERGE_TIMEOUT_MS 20
 

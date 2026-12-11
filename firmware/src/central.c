@@ -10,6 +10,7 @@
 #include "link.h"
 #include "merge.h"
 #include "packet.h"
+#include "power_hw.h"
 
 #include <zephyr/kernel.h>
 #include <stdbool.h>
@@ -42,6 +43,7 @@ int central_init(void)
     if (err != 0) {
         return err;
     }
+    power_hw_init();
     merge_init(&merge);
     handoff_init(&handoff, LINK_HALF_OTHER);
     return link_init(on_frame);
@@ -55,7 +57,7 @@ int central_init(void)
  * Interrupts are off for the handoff_take() call alone.  The merge runs
  * with them on.
  */
-void central_scan(uint32_t now_ms, uint16_t depth[KEYMAP_KEYS])
+uint32_t central_scan(uint32_t now_ms, uint16_t depth[KEYMAP_KEYS])
 {
     struct he_scan_result scanned;
     struct pkt_frame own;
@@ -74,4 +76,5 @@ void central_scan(uint32_t now_ms, uint16_t depth[KEYMAP_KEYS])
         merge_put(&merge, &other, heard_ms);
     }
     merge_read(&merge, now_ms, depth);
+    return power_hw_scan(scanned.depth, now_ms);
 }

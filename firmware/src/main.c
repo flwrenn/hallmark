@@ -34,21 +34,29 @@
 
 LOG_MODULE_REGISTER(hallmark, LOG_LEVEL_INF);
 
+/* The fake scan's period.  The real scan's comes from the Power Manager. */
 #define SCAN_PERIOD_US 1000
 
 static struct pipeline_state pipeline;
 
-/* One scan of real keys: the depths of both halves. */
-static void scan_central(uint32_t now_ms)
+/*
+ * One scan of real keys: the depths of both halves.  Returns the time to
+ * the next scan, in microseconds.
+ */
+static uint32_t scan_central(uint32_t now_ms)
 {
     uint16_t depth[KEYMAP_KEYS];
+    uint32_t period_us = central_scan(now_ms, depth);
 
-    central_scan(now_ms, depth);
     pipeline_scan_depth(&pipeline, depth, now_ms, hid_send);
+    return period_us;
 }
 
-/* One scan of made-up raw readings. */
-static void scan_fake(uint32_t now_ms)
+/*
+ * One scan of made-up raw readings.  Returns the time to the next scan,
+ * in microseconds.
+ */
+static uint32_t scan_fake(uint32_t now_ms)
 {
     const enum fake_scan_script script =
             IS_ENABLED(CONFIG_FAKE_SCAN_MUTE_CHECK) ? FAKE_SCAN_TYPING_AND_MUTE : FAKE_SCAN_TYPING;
@@ -56,6 +64,7 @@ static void scan_fake(uint32_t now_ms)
 
     fake_scan_read(script, now_ms, raw);
     pipeline_scan(&pipeline, raw, now_ms, hid_send);
+    return SCAN_PERIOD_US;
 }
 
 /*
@@ -83,9 +92,10 @@ static int scan_source_start(void)
 }
 
 /*
- * Scans once per SCAN_PERIOD_US on an absolute schedule from the first
- * scan.  The scan time is part of the period, not added to it, and a late
- * wake-up delays one scan instead of shifting every later one.
+ * Each scan returns the time to the next one, and the scans keep an
+ * absolute schedule from the first scan.  The scan time is part of the
+ * period, not added to it, and a late wake-up delays one scan instead of
+ * shifting every later one.
  *
  * A scan that overruns its slot leaves the next deadline in the past.
  * k_sleep() then still blocks until the system timer next fires, so
@@ -115,11 +125,10 @@ int main(void)
     while (1) {
         k_sleep(K_TIMEOUT_ABS_US(slot_us));
         if (IS_ENABLED(CONFIG_FAKE_SCAN)) {
-            scan_fake(k_uptime_get_32());
+            slot_us += scan_fake(k_uptime_get_32());
         } else {
-            scan_central(k_uptime_get_32());
+            slot_us += scan_central(k_uptime_get_32());
         }
-        slot_us += SCAN_PERIOD_US;
     }
 
     return 0;

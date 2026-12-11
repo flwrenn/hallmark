@@ -15,14 +15,12 @@
 
 LOG_MODULE_REGISTER(hallmark, LOG_LEVEL_INF);
 
-#define SCAN_PERIOD_US 1000
-
 /*
- * Scans once per SCAN_PERIOD_US on the absolute schedule main.c
- * describes: the scan time is part of the period, and a scan that
- * overruns its slot delays the next one without skipping a slot.  The
- * central scans at the same period on a clock of its own, so it reads
- * whatever this half sent last.
+ * Each scan returns the time to the next one, which the Power Manager
+ * sets.  The scans keep the absolute schedule main.c describes: the scan
+ * time is part of the period, and a scan that overruns its slot delays
+ * the next one without skipping a slot.  The central scans on a clock of
+ * its own, so it reads whatever this half sent last.
  */
 int main(void)
 {
@@ -42,8 +40,7 @@ int main(void)
     slot_us = k_ticks_to_us_floor64(k_uptime_ticks());
     while (1) {
         k_sleep(K_TIMEOUT_ABS_US(slot_us));
-        peripheral_scan();
-        slot_us += SCAN_PERIOD_US;
+        slot_us += peripheral_scan(k_uptime_get_32());
     }
 
     return 0;
