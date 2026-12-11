@@ -26,11 +26,10 @@
  * the queue in order.  An interface is sent a report only when it
  * differs from the last one the host took there, or when the idle rate
  * below is due, so a layer key sends nothing and a consumer key sends no
- * keyboard report.  The thread
- * waits for the host to take each report before it hands over the next,
- * on either interface, so keyboard and consumer keys reach the host in
- * the order the keymap produced them.  When one state changes both, the
- * keyboard report goes first.
+ * keyboard report.  The thread waits for the host to take each report
+ * before it hands over the next, on either interface, so keyboard and
+ * consumer keys reach the host in the order the keymap produced them.
+ * When one state changes both, the keyboard report goes first.
  *
  *   - A host that listens receives every change.  A burst longer than
  *     the queue loses its oldest states, so the host can miss a key but
