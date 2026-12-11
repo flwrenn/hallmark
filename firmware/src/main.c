@@ -34,8 +34,8 @@
 
 LOG_MODULE_REGISTER(hallmark, LOG_LEVEL_INF);
 
-/* The fake scan's period.  The real scan's comes from the Power Manager. */
-#define SCAN_PERIOD_US 1000
+/* The real scan's period comes from the Power Manager. */
+#define FAKE_SCAN_EVERY_US 1000
 
 static struct pipeline_state pipeline;
 
@@ -64,7 +64,7 @@ static uint32_t scan_fake(uint32_t now_ms)
 
     fake_scan_read(script, now_ms, raw);
     pipeline_scan(&pipeline, raw, now_ms, hid_send);
-    return SCAN_PERIOD_US;
+    return FAKE_SCAN_EVERY_US;
 }
 
 /*
