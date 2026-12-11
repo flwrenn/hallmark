@@ -10,9 +10,9 @@
  * module never asks for System OFF.
  *
  * A scan loop that uses the module calls power_update() once after each
- * scan, with that scan's depths (struct he_scan_result.depth), and waits
- * power_period_us() before the next scan.  No loop does yet.  A half is in
- * one of three states:
+ * scan, with that scan's depths (struct he_scan_result.depth), and puts
+ * the next scan power_period_us() after this one.  power_hw_scan() makes
+ * those calls for the loop of each half.  A half is in one of three states:
  *
  *   ACTIVE  ──idle_after_ms without activity──▸    IDLE
  *   ACTIVE  ──sleep_after_ms without activity──▸   SLEEP
@@ -62,6 +62,10 @@
  * ADC_REF_INTERNAL, 12 bits, times 5).  It is a second implementation
  * that agrees.  With USB connected VDDH follows USB, not the cell, so a
  * reading taken then is marked not valid.
+ *
+ * A reading costs one more conversion between two scans, and a cell's
+ * voltage moves slowly.  power_battery_due() says when to take one: once
+ * per battery_every_ms, and never on USB power.
  *
  * No board has run this module.  Every value in power_default_config is
  * a placeholder.
@@ -121,25 +125,32 @@ enum power_state {
  *                  takes the half to SLEEP.  At or below idle_after_ms the
  *                  half goes from ACTIVE to SLEEP and is never IDLE.
  * @period_us       Scan period in each state, indexed by enum power_state.
+ * @battery_every_ms  Time from one battery reading to the next.  0 makes a
+ *                  reading due on every scan on battery.
  */
 struct power_config {
     uint16_t wake_depth;
     uint32_t idle_after_ms;
     uint32_t sleep_after_ms;
     uint32_t period_us[POWER_STATES];
+    uint32_t battery_every_ms;
 };
 
 /**
  * Policy state for one half.  Initialise with power_init() before use.
  *
- * @cfg             Settings.  Not copied.
- * @state           State after the last power_update().
- * @quiet_since_ms  When activity was last seen.
+ * @cfg              Settings.  Not copied.
+ * @state            State after the last power_update().
+ * @quiet_since_ms   When activity was last seen.
+ * @battery_due_ms   When a battery reading was last due.  power_init()
+ *                   sets it one battery_every_ms back, so the first
+ *                   call on battery finds a reading due.
  */
 struct power {
     const struct power_config *cfg;
     enum power_state state;
     uint32_t quiet_since_ms;
+    uint32_t battery_due_ms;
 };
 
 /**
@@ -166,7 +177,8 @@ extern const struct power_config power_default_config;
  * ------------------------------------------------------------------ */
 
 /**
- * Start (or restart) in POWER_ACTIVE, with now_ms as the last activity.
+ * Start (or restart) in POWER_ACTIVE, with now_ms as the last activity
+ * and no battery reading taken.
  *
  * *cfg is not copied.  It must outlive power.
  */
@@ -205,5 +217,20 @@ uint32_t power_period_us(const struct power *power);
  * @external  Whether the board has USB power.
  */
 struct power_battery power_battery_reading(int16_t sample, bool external);
+
+/**
+ * Whether to take a battery reading now.
+ *
+ * True on the first call on battery, and then on the first call at least
+ * battery_every_ms after the call that last returned true.  A call that
+ * returns true starts the next period, so take the reading when it does.
+ * Never true on USB power, when a reading would not be the battery.  The
+ * clock may wrap.  After 2^32 ms less one period on USB power, the first
+ * reading on battery can come up to one period late.
+ *
+ * @external  Whether the board has USB power.
+ * @now_ms    The time, on the clock power_init() was given.
+ */
+bool power_battery_due(struct power *power, bool external, uint32_t now_ms);
 
 #endif /* POWER_H */

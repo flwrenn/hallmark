@@ -37,12 +37,16 @@ _Static_assert(POWER_VDDH_FULL_SCALE_MV <= UINT16_MAX,
  *       are built on.  IDLE 10 ms and SLEEP 100 ms.  A longer period scans
  *       less often.  It delays the first key by up to one period, and it
  *       misses a tap shorter than the period that falls between two scans.
+ *   battery_every_ms
+ *       1 min.  A shorter time takes the extra conversion more often.  A
+ *       longer one reports a falling cell later.
  */
 const struct power_config power_default_config = {
         .wake_depth = 44,
         .idle_after_ms = 30000,
         .sleep_after_ms = 600000,
         .period_us = {[POWER_ACTIVE] = 1000, [POWER_IDLE] = 10000, [POWER_SLEEP] = 100000},
+        .battery_every_ms = 60000,
 };
 
 /* ---------------------------------------------------------------------
@@ -85,6 +89,7 @@ void power_init(struct power *power, const struct power_config *cfg, uint32_t no
     power->cfg = cfg;
     power->state = POWER_ACTIVE;
     power->quiet_since_ms = now_ms;
+    power->battery_due_ms = now_ms - cfg->battery_every_ms;
 }
 
 enum power_state power_update(struct power *power, const uint16_t depth[HE_SCAN_KEYS],
@@ -122,4 +127,16 @@ struct power_battery power_battery_reading(int16_t sample, bool external)
                   POWER_VDDH_COUNTS;
 
     return (struct power_battery){.mv = (uint16_t)mv, .valid = !external};
+}
+
+bool power_battery_due(struct power *power, bool external, uint32_t now_ms)
+{
+    if (external) {
+        return false;
+    }
+    if (now_ms - power->battery_due_ms < power->cfg->battery_every_ms) {
+        return false;
+    }
+    power->battery_due_ms = now_ms;
+    return true;
 }
