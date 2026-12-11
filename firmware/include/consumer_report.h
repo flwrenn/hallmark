@@ -18,6 +18,7 @@
 
 #include "keymap.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define CONSUMER_REPORT_SIZE 2
@@ -29,5 +30,12 @@
  * Write the report for *held into out.
  */
 void consumer_report_pack(const struct keymap_held *held, uint8_t out[CONSUMER_REPORT_SIZE]);
+
+/**
+ * Whether going from report before to report after presses a key: after
+ * holds a usage, and not the one before holds.
+ */
+bool consumer_report_presses(const uint8_t before[CONSUMER_REPORT_SIZE],
+                             const uint8_t after[CONSUMER_REPORT_SIZE]);
 
 #endif /* CONSUMER_REPORT_H */

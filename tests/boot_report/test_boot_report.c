@@ -1,11 +1,12 @@
 /*
  * Unit tests for the boot report: the 8 bytes a host receives for a set
- * of held usages.
+ * of held usages, and whether a change between two of them presses a key.
  */
 
 #include "boot_report.h"
 #include "unity.h"
 
+#include <stdbool.h>
 #include <string.h>
 
 /* HID modifier byte bits (HID Usage Tables, keyboard page 0x07). */
@@ -43,6 +44,31 @@ static void assert_packs_to(const uint8_t expected[BOOT_REPORT_SIZE])
 {
     boot_report_pack(&held, report);
     TEST_ASSERT_EQUAL_HEX8_ARRAY(expected, report, BOOT_REPORT_SIZE);
+}
+
+static void release(uint8_t usage)
+{
+    held.keys[usage / 8] &= (uint8_t)~(1u << (usage % 8));
+}
+
+static void hold_range(uint8_t first, uint8_t last)
+{
+    for (unsigned int usage = first; usage <= last; usage++) {
+        hold((uint8_t)usage);
+    }
+}
+
+/* Whether going from the report packed before to the one held now presses anything. */
+static bool presses_from(const uint8_t before[BOOT_REPORT_SIZE])
+{
+    boot_report_pack(&held, report);
+    return boot_report_presses(before, report);
+}
+
+/* Packs what is held now as the report a later change starts from. */
+static void pack_before(uint8_t before[BOOT_REPORT_SIZE])
+{
+    boot_report_pack(&held, before);
 }
 
 /* --------------------------------------------------------------------- */
@@ -152,8 +178,101 @@ void test_the_report_follows_keys_back_under_the_limit(void)
         hold(usage);
     }
     boot_report_pack(&held, report);
-    held.keys[KC_A / 8] &= (uint8_t)~(1u << (KC_A % 8));
+    release(KC_A);
     assert_packs_to(expected);
+}
+
+void test_a_key_going_down_presses(void)
+{
+    uint8_t before[BOOT_REPORT_SIZE];
+
+    hold(KC_A);
+    pack_before(before);
+    hold(KC_B);
+    TEST_ASSERT_TRUE(presses_from(before));
+}
+
+void test_a_modifier_going_down_presses(void)
+{
+    uint8_t before[BOOT_REPORT_SIZE];
+
+    hold(KC_A);
+    pack_before(before);
+    held.mods = HID_MOD_LSFT;
+    TEST_ASSERT_TRUE(presses_from(before));
+}
+
+void test_a_key_going_up_does_not_press(void)
+{
+    uint8_t before[BOOT_REPORT_SIZE];
+
+    hold(KC_A);
+    hold(KC_B);
+    pack_before(before);
+    release(KC_A);
+    TEST_ASSERT_FALSE(presses_from(before));
+}
+
+void test_a_modifier_going_up_does_not_press(void)
+{
+    uint8_t before[BOOT_REPORT_SIZE];
+
+    held.mods = HID_MOD_LSFT | HID_MOD_RGUI;
+    pack_before(before);
+    held.mods = HID_MOD_RGUI;
+    TEST_ASSERT_FALSE(presses_from(before));
+}
+
+void test_the_same_report_does_not_press(void)
+{
+    uint8_t before[BOOT_REPORT_SIZE];
+
+    held.mods = HID_MOD_LSFT;
+    hold(KC_A);
+    pack_before(before);
+    TEST_ASSERT_FALSE(presses_from(before));
+}
+
+void test_one_key_up_and_another_down_presses(void)
+{
+    uint8_t before[BOOT_REPORT_SIZE];
+
+    hold(KC_A);
+    pack_before(before);
+    release(KC_A);
+    hold(KC_Z);
+    TEST_ASSERT_TRUE(presses_from(before));
+}
+
+void test_a_seventh_key_going_down_presses(void)
+{
+    uint8_t before[BOOT_REPORT_SIZE];
+
+    hold_range(KC_A, KC_F);
+    pack_before(before);
+    hold(KC_G);
+    TEST_ASSERT_TRUE(presses_from(before));
+}
+
+/* Rollover hides which keys were held, so a key it gives back is not new. */
+void test_a_key_going_up_out_of_rollover_does_not_press(void)
+{
+    uint8_t before[BOOT_REPORT_SIZE];
+
+    hold_range(KC_A, KC_G);
+    pack_before(before);
+    release(KC_A);
+    TEST_ASSERT_FALSE(presses_from(before));
+}
+
+void test_a_modifier_going_down_in_rollover_presses(void)
+{
+    uint8_t before[BOOT_REPORT_SIZE];
+
+    hold_range(KC_A, KC_G);
+    pack_before(before);
+    held.mods = HID_MOD_LSFT;
+    TEST_ASSERT_TRUE(presses_from(before));
 }
 
 /* --------------------------------------------------------------------- */
@@ -173,6 +292,16 @@ int main(void)
     RUN_TEST(test_seven_keys_report_rollover_and_keep_the_modifiers);
     RUN_TEST(test_every_usage_held_reports_rollover);
     RUN_TEST(test_the_report_follows_keys_back_under_the_limit);
+
+    RUN_TEST(test_a_key_going_down_presses);
+    RUN_TEST(test_a_modifier_going_down_presses);
+    RUN_TEST(test_a_key_going_up_does_not_press);
+    RUN_TEST(test_a_modifier_going_up_does_not_press);
+    RUN_TEST(test_the_same_report_does_not_press);
+    RUN_TEST(test_one_key_up_and_another_down_presses);
+    RUN_TEST(test_a_seventh_key_going_down_presses);
+    RUN_TEST(test_a_key_going_up_out_of_rollover_does_not_press);
+    RUN_TEST(test_a_modifier_going_down_in_rollover_presses);
 
     return UNITY_END();
 }

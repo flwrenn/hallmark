@@ -4,7 +4,6 @@
 
 #include "boot_report.h"
 
-#include <stdbool.h>
 #include <string.h>
 
 #define MODS_OFFSET 0
@@ -35,4 +34,31 @@ void boot_report_pack(const struct keymap_held *held, uint8_t out[BOOT_REPORT_SI
         }
         out[KEYS_OFFSET + count++] = (uint8_t)usage;
     }
+}
+
+static bool lists_key(const uint8_t report[BOOT_REPORT_SIZE], uint8_t usage)
+{
+    return memchr(&report[KEYS_OFFSET], usage, BOOT_REPORT_KEYS) != NULL;
+}
+
+static bool reads_rollover(const uint8_t report[BOOT_REPORT_SIZE])
+{
+    return lists_key(report, BOOT_REPORT_ROLLOVER);
+}
+
+bool boot_report_presses(const uint8_t before[BOOT_REPORT_SIZE],
+                         const uint8_t after[BOOT_REPORT_SIZE])
+{
+    if ((after[MODS_OFFSET] & (uint8_t)~before[MODS_OFFSET]) != 0) {
+        return true;
+    }
+    if (reads_rollover(before)) {
+        return false;
+    }
+    for (unsigned int slot = KEYS_OFFSET; slot < BOOT_REPORT_SIZE; slot++) {
+        if (after[slot] != 0 && !lists_key(before, after[slot])) {
+            return true;
+        }
+    }
+    return false;
 }

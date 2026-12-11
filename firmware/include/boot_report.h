@@ -19,6 +19,7 @@
 
 #include "keymap.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define BOOT_REPORT_SIZE 8
@@ -31,5 +32,14 @@
  * Write the report for *held into out.
  */
 void boot_report_pack(const struct keymap_held *held, uint8_t out[BOOT_REPORT_SIZE]);
+
+/**
+ * Whether going from report before to report after presses a key: after
+ * holds a modifier or a key slot usage that before does not.  When
+ * before reads rollover, which keys it held is unknown, so only a
+ * modifier counts.
+ */
+bool boot_report_presses(const uint8_t before[BOOT_REPORT_SIZE],
+                         const uint8_t after[BOOT_REPORT_SIZE]);
 
 #endif /* BOOT_REPORT_H */
