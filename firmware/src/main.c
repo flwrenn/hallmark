@@ -17,7 +17,9 @@
  *                       CONFIG_FAKE_SCAN_MUTE_CHECK picks the script that
  *                       also taps Mute.
  *
- * Both sources compile in every build.
+ * Both sources compile in every build of the central.  A build with
+ * CONFIG_ROLE_PERIPHERAL=y compiles main_peripheral.c in place of this
+ * file.
  */
 
 #include "central.h"
