@@ -56,14 +56,22 @@
  *     resumes.  A release wakes no host, so letting go of a sleep
  *     shortcut does not wake it straight back up.
  *
- * Not handled yet: the lock LEDs a host sets, and the idle rate, which
- * is accepted but never repeats a report.
+ * hid_lock_leds() reads the lock LEDs (Num, Caps, Scroll Lock, Compose,
+ * Kana) the host last set on the keyboard.  Nothing on the board shows
+ * them yet.
+ *
+ * Not handled yet: the idle rate, which is accepted but never repeats a
+ * report.
  */
 
 #ifndef HID_H
 #define HID_H
 
 #include "keymap.h"
+
+#include <zephyr/usb/class/hid.h>
+
+#include <stdint.h>
 
 /**
  * Register the keyboard and the consumer control, and start the USB
@@ -80,5 +88,14 @@ int hid_init(void);
  * from one thread only.
  */
 void hid_send(const struct keymap_held *held);
+
+/**
+ * The lock LEDs the host last set on the keyboard, as bits of enum
+ * hid_kbd_led: HID_KBD_LED_CAPS_LOCK while Caps Lock is on, and so on.
+ * 0 until a host sets them, and again once the host stops using the
+ * keyboard (a bus reset, or leaving its configuration).  Call from any
+ * thread.
+ */
+uint8_t hid_lock_leds(void);
 
 #endif /* HID_H */
