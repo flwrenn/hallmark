@@ -65,7 +65,9 @@
  *     which is what the USB stack answers a Get Idle request with before
  *     a host sets one.  Neither resets it on a bus reset, so a host that
  *     sets none keeps the last host's rate, and the two never disagree.
- *     Two departures from HID 1.11 section 7.2.4.  A new rate counts from
+ *     Before a host sets a rate the keyboard repeats nothing, where HID
+ *     1.11 Appendix F has a boot keyboard report on every poll until Set
+ *     Idle.  Two departures from section 7.2.4.  A new rate counts from
  *     the last report at once, even in the last 4 ms of a period, where
  *     the spec lets that period finish first, so a rate of 0 set then
  *     drops that period's repeat, which carries no new data.  And the
