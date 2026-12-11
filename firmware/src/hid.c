@@ -488,10 +488,11 @@ static bool submit(enum hid_iface_id id, const struct hid_state *want)
  * While the host has suspended the bus, the USB stack refuses every
  * report, so a host that slept receives the newest state once it
  * resumes, like any host that was away.  wake, set for a state fresh
- * from the queue that presses a key, also asks the host to resume.  So
- * the key that wakes the host reaches it only if it is still down when
- * the bus resumes, unless its report was already in flight when the bus
- * suspended.  The host refuses unless it allowed remote wakeup before
+ * from the queue that presses a key, also asks the host to resume.  The
+ * USB stack counts the bus as resumed as soon as the device starts the
+ * wakeup signal, so the key that wakes the host reaches it if it is
+ * still down then, as it is after any press but the shortest.  The host
+ * refuses unless it allowed remote wakeup before
  * it suspended the bus, and a refusal changes nothing.  A release asks
  * nothing, so letting go of a sleep shortcut does not wake the host
  * straight back up, and a state offered again does not ask again.

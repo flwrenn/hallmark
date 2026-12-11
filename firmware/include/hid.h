@@ -24,8 +24,9 @@
  *
  * hid_send() queues what the keymap holds and returns.  A thread takes
  * the queue in order.  An interface is sent a report only when it
- * differs from the last one the host took there, so a layer key sends
- * nothing and a consumer key sends no keyboard report.  The thread
+ * differs from the last one the host took there, or when the idle rate
+ * below is due, so a layer key sends nothing and a consumer key sends no
+ * keyboard report.  The thread
  * waits for the host to take each report before it hands over the next,
  * on either interface, so keyboard and consumer keys reach the host in
  * the order the keymap produced them.  When one state changes both, the
@@ -51,11 +52,11 @@
  *     it up to date.
  *
  *   - A key press wakes a host that suspended the bus, if the host
- *     allowed remote wakeup.  The host then receives the newest state, so
- *     the key that woke it arrives only if it is still down when the bus
- *     resumes, unless its report was in flight when the bus suspended,
- *     as above.  A release wakes no host, so letting go of a sleep
- *     shortcut does not wake it straight back up.
+ *     allowed remote wakeup.  The USB stack counts the bus as resumed as
+ *     soon as the device starts the wakeup signal, so the key that woke
+ *     the host reaches it if it is still down then, as it is after any
+ *     press but the shortest.  A release wakes no host, so letting go
+ *     of a sleep shortcut does not wake it straight back up.
  *
  *   - A host that sets an idle rate on an interface receives that
  *     interface's report again each time the rate passes with no report
