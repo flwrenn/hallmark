@@ -165,13 +165,20 @@ static const struct hid_iface hid_ifaces[] = {
 BUILD_ASSERT(ARRAY_SIZE(hid_ifaces) == HID_IFACE_COUNT, "hid_ifaces must list every interface");
 
 /*
- * What the sender thread and the USB stack's thread share, for each
- * interface, under hid_lock: the last report the host took, which also
- * answers its Get Report request, and whether a report is with the USB
- * stack that the host has not taken yet.
+ * What the host has on one interface.  The sender thread and the USB
+ * stack's thread share it, under hid_lock.
+ *
+ * @report     The last report the host took.  It also answers the host's
+ *             Get Report request.
+ * @in_flight  A report is with the USB stack that the host has not
+ *             taken yet.
  */
-static struct hid_state hid_host;
-static bool hid_in_flight[HID_IFACE_COUNT];
+struct hid_host {
+    uint8_t report[HID_REPORT_MAX];
+    bool in_flight;
+};
+
+static struct hid_host hid_hosts[HID_IFACE_COUNT];
 static struct k_spinlock hid_lock;
 
 /* ---------------------------------------------------------------------
@@ -195,7 +202,7 @@ static int on_get_report(const struct device *dev, const uint8_t type, const uin
         return -ENOTSUP;
     }
     K_SPINLOCK(&hid_lock) {
-        memcpy(buf, hid_host.report[iface_id], size);
+        memcpy(buf, hid_hosts[iface_id].report, size);
     }
     return size;
 }
@@ -249,8 +256,8 @@ static void on_report_done(const struct device *dev, const uint8_t *const report
     const enum hid_iface_id id = iface_of(dev);
 
     K_SPINLOCK(&hid_lock) {
-        memcpy(hid_host.report[id], report, hid_ifaces[id].size);
-        hid_in_flight[id] = false;
+        memcpy(hid_hosts[id].report, report, hid_ifaces[id].size);
+        hid_hosts[id].in_flight = false;
     }
     k_sem_give(hid_ifaces[id].taken);
 }
@@ -289,9 +296,9 @@ static enum hid_need need_of(enum hid_iface_id id, const struct hid_state *want)
     enum hid_need need = HID_NEED_NOTHING;
 
     K_SPINLOCK(&hid_lock) {
-        if (hid_in_flight[id]) {
+        if (hid_hosts[id].in_flight) {
             need = HID_NEED_WAIT;
-        } else if (memcmp(want->report[id], hid_host.report[id], hid_ifaces[id].size) != 0) {
+        } else if (memcmp(want->report[id], hid_hosts[id].report, hid_ifaces[id].size) != 0) {
             need = HID_NEED_SUBMIT;
         }
     }
@@ -301,7 +308,7 @@ static enum hid_need need_of(enum hid_iface_id id, const struct hid_state *want)
 static void set_in_flight(enum hid_iface_id id, bool in_flight)
 {
     K_SPINLOCK(&hid_lock) {
-        hid_in_flight[id] = in_flight;
+        hid_hosts[id].in_flight = in_flight;
     }
 }
 
