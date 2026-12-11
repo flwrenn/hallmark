@@ -6,7 +6,7 @@ Post-prototyping phases. Prototyping stages are documented in [prototyping/READM
 
 Both halves connected via TRRS cable, one half USB to PC.
 
-The firmware path from key readings to USB keyboard reports is merged into `dev`. The default build scans the central half's Hall sensors and receives the other half over UART. A build with `CONFIG_FAKE_SCAN=y` supplies the readings from a fake scan, for a board with nothing wired to it. The firmware of the other half is not built. Neither build has run on a board, and soldering still blocks the bench stages that need adapter assembly.
+The firmware of both halves is merged into `dev`. The default build is the central. It scans its own half's Hall sensors, receives the other half over UART, and sends USB keyboard reports. A build with `CONFIG_ROLE_PERIPHERAL=y` is the other half. It scans its Hall sensors and sends them over UART. A build with `CONFIG_FAKE_SCAN=y` supplies the readings from a fake scan, for a board with nothing wired to it. No build has run on a board, and soldering still blocks the bench stages that need adapter assembly.
 
 - PCB design in KiCad, fabrication via JLCPCB
 - 3D printed case (prototype enclosure)

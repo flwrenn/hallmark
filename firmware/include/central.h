@@ -21,8 +21,8 @@
  * thread, so each handoff call runs under one spinlock.  Only
  * central_scan() touches the merge.
  *
- * No board has run this module.  The firmware of the other half, which
- * scans and sends, is not built.
+ * No board has run this module.  peripheral.h is the other end of the
+ * link: the half that scans and sends.
  */
 
 #ifndef CENTRAL_H
