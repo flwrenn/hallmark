@@ -56,12 +56,20 @@
  *     resumes.  A release wakes no host, so letting go of a sleep
  *     shortcut does not wake it straight back up.
  *
+ *   - A host that sets an idle rate on an interface receives that
+ *     interface's report again each time the rate passes with no report
+ *     handed over there, counted from the last one.  A repeat goes out
+ *     in order like any report, waits while the bus is suspended, and
+ *     never wakes the host.  The rate starts at 0, never repeat, which
+ *     is what the USB stack answers a Get Idle request with before the
+ *     host sets one.
+ *
  * hid_lock_leds() reads the lock LEDs (Num, Caps, Scroll Lock, Compose,
  * Kana) the host last set on the keyboard.  Nothing on the board shows
  * them yet.
  *
- * Not handled yet: the idle rate, which is accepted but never repeats a
- * report.
+ * NKRO is not handled.  The keyboard sends the boot report only, so a
+ * seventh key held reads as rollover.
  */
 
 #ifndef HID_H

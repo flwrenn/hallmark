@@ -182,10 +182,19 @@ BUILD_ASSERT(ARRAY_SIZE(hid_ifaces) == HID_IFACE_COUNT, "hid_ifaces must list ev
  *             Get Report request.
  * @in_flight  A report is with the USB stack that the host has not
  *             taken yet.
+ * @ready      The host has the interface configured.
+ * @idle_ms    The idle rate the host set: while the keys stay as they
+ *             are, the host gets the report again after this long.  0
+ *             for never.
+ * @sent_ms    Uptime when the last report was handed to the USB stack,
+ *             which starts an idle period.
  */
 struct hid_host {
     uint8_t report[HID_REPORT_MAX];
     bool in_flight;
+    bool ready;
+    uint32_t idle_ms;
+    int64_t sent_ms;
 };
 
 static struct hid_host hid_hosts[HID_IFACE_COUNT];
@@ -193,6 +202,12 @@ static struct k_spinlock hid_lock;
 
 /* The lock LEDs the host last set on the keyboard, for hid_lock_leds(). */
 static atomic_t hid_leds;
+
+/*
+ * Given whenever the sender may have something new to do: a state
+ * queued, an idle rate set, an interface configured, or the bus resumed.
+ */
+K_SEM_DEFINE(hid_work, 0, 1);
 
 /* ---------------------------------------------------------------------
  * Requests from the host.  Each runs on the USB stack's thread.
@@ -237,28 +252,45 @@ static int on_set_report(const struct device *dev, const uint8_t type, const uin
     return 0;
 }
 
+/* The host configured the interface of dev, or stopped using it. */
+static void on_iface_ready(const struct device *dev, const bool ready)
+{
+    const enum hid_iface_id id = iface_of(dev);
+
+    K_SPINLOCK(&hid_lock) {
+        hid_hosts[id].ready = ready;
+    }
+    k_sem_give(&hid_work);
+}
+
 /*
  * A host that stops using the keyboard, by a bus reset or by leaving its
  * configuration, takes its lock state with it.
  */
 static void on_keyboard_ready(const struct device *dev, const bool ready)
 {
-    ARG_UNUSED(dev);
-
+    on_iface_ready(dev, ready);
     if (!ready) {
         atomic_clear(&hid_leds);
     }
 }
 
 /*
- * Accepted so the host's request does not stall.  No report is repeated
- * while the keys stay as they are.
+ * Neither interface has report IDs, so the host sets the rate of id 0,
+ * in milliseconds.  The USB stack keeps that rate too, and answers the
+ * host's Get Idle request with it.
  */
 static void on_set_idle(const struct device *dev, const uint8_t id, const uint32_t duration)
 {
-    ARG_UNUSED(dev);
-    ARG_UNUSED(id);
-    ARG_UNUSED(duration);
+    const enum hid_iface_id iface_id = iface_of(dev);
+
+    if (id != 0) {
+        return;
+    }
+    K_SPINLOCK(&hid_lock) {
+        hid_hosts[iface_id].idle_ms = duration;
+    }
+    k_sem_give(&hid_work);
 }
 
 /*
@@ -304,6 +336,7 @@ static const struct hid_device_ops hid_keyboard_ops = {
  * set_protocol, because it is not a boot interface.
  */
 static const struct hid_device_ops hid_consumer_ops = {
+        .iface_ready = on_iface_ready,
         .get_report = on_get_report,
         .set_idle = on_set_idle,
         .input_report_done = on_report_done,
@@ -316,18 +349,39 @@ static const struct hid_device_ops hid_consumer_ops = {
 /* What an interface still needs before its host has the report wanted there. */
 enum hid_need {
     HID_NEED_NOTHING, /* The host took that report last */
-    HID_NEED_SUBMIT,  /* The host took another report last */
+    HID_NEED_SUBMIT,  /* The host took another report last, or its idle period is over */
     HID_NEED_WAIT,    /* An earlier report is in flight, and it cannot be taken back */
 };
 
+/*
+ * Whether the host of *host wants its report repeated: it set an idle
+ * rate on an interface it has configured, and no report is in flight
+ * there.  Call under hid_lock.
+ */
+static bool repeats(const struct hid_host *host)
+{
+    return host->ready && host->idle_ms != 0 && !host->in_flight;
+}
+
+/* Uptime when the next idle period of *host ends.  Call under hid_lock, while repeats(host). */
+static int64_t repeat_due_ms(const struct hid_host *host)
+{
+    return host->sent_ms + host->idle_ms;
+}
+
 static enum hid_need need_of(enum hid_iface_id id, const struct hid_state *want)
 {
+    const int64_t now = k_uptime_get();
     enum hid_need need = HID_NEED_NOTHING;
 
     K_SPINLOCK(&hid_lock) {
-        if (hid_hosts[id].in_flight) {
+        const struct hid_host *host = &hid_hosts[id];
+
+        if (host->in_flight) {
             need = HID_NEED_WAIT;
-        } else if (memcmp(want->report[id], hid_hosts[id].report, hid_ifaces[id].size) != 0) {
+        } else if (memcmp(want->report[id], host->report, hid_ifaces[id].size) != 0) {
+            need = HID_NEED_SUBMIT;
+        } else if (repeats(host) && now >= repeat_due_ms(host)) {
             need = HID_NEED_SUBMIT;
         }
     }
@@ -347,10 +401,21 @@ static bool presses(const struct hid_state *want)
     return pressed;
 }
 
-static void set_in_flight(enum hid_iface_id id, bool in_flight)
+/* Marks a report in flight on interface id, which starts an idle period there. */
+static void begin_flight(enum hid_iface_id id)
+{
+    const int64_t now = k_uptime_get();
+
+    K_SPINLOCK(&hid_lock) {
+        hid_hosts[id].in_flight = true;
+        hid_hosts[id].sent_ms = now;
+    }
+}
+
+static void end_flight(enum hid_iface_id id)
 {
     K_SPINLOCK(&hid_lock) {
-        hid_hosts[id].in_flight = in_flight;
+        hid_hosts[id].in_flight = false;
     }
 }
 
@@ -362,7 +427,8 @@ static void set_in_flight(enum hid_iface_id id, bool in_flight)
  *
  * Returns false when the report was refused, or when the host has not
  * taken it yet.  It then stays in flight, and the host receives it when
- * it next polls the interface.
+ * it next polls the interface.  A refused report still starts an idle
+ * period, so a refused repeat is not tried again at once.
  */
 static bool submit(enum hid_iface_id id, const struct hid_state *want)
 {
@@ -370,9 +436,9 @@ static bool submit(enum hid_iface_id id, const struct hid_state *want)
 
     memcpy(iface->tx, want->report[id], iface->size);
     k_sem_reset(iface->taken);
-    set_in_flight(id, true);
+    begin_flight(id);
     if (hid_device_submit_report(iface->dev, iface->size, iface->tx) != 0) {
-        set_in_flight(id, false);
+        end_flight(id);
         return false;
     }
     return k_sem_take(iface->taken, K_MSEC(HID_STALL_MS)) == 0;
@@ -400,7 +466,15 @@ static bool submit(enum hid_iface_id id, const struct hid_state *want)
  * asks nothing, so letting go of a sleep shortcut does not wake the
  * host straight back up, and a state offered again does not ask again.
  *
- * Returns true when the host has every report of *want.
+ * An interface whose idle period is over is handed its report again, in
+ * the same order.  The host already has that report, so a repeat cannot
+ * put two changes out of order.  While the bus is suspended the USB
+ * stack refuses a repeat like any report, and a repeat never wakes the
+ * host.
+ *
+ * Returns false when the sender should look again within HID_RETRY_MS:
+ * the host lacks a report of *want, a report is in flight, or a repeat
+ * was refused.
  */
 static bool deliver(const struct hid_state *want, bool fresh)
 {
@@ -421,13 +495,38 @@ static bool deliver(const struct hid_state *want, bool fresh)
 }
 
 /*
+ * How long the sender may sleep before it next calls deliver(): until the
+ * earliest idle period ends, and at most HID_RETRY_MS unless settled,
+ * the last return of deliver().  No repeat is due while the bus is
+ * suspended.  The resume gives hid_work.
+ */
+static k_timeout_t next_wait(bool settled)
+{
+    int64_t wait_ms = settled ? INT64_MAX : HID_RETRY_MS;
+
+    if (!usbd_is_suspended(&hid_usbd)) {
+        const int64_t now = k_uptime_get();
+
+        K_SPINLOCK(&hid_lock) {
+            for (enum hid_iface_id id = 0; id < HID_IFACE_COUNT; id++) {
+                if (repeats(&hid_hosts[id])) {
+                    wait_ms = MIN(wait_ms, MAX(repeat_due_ms(&hid_hosts[id]) - now, 0));
+                }
+            }
+        }
+    }
+    return wait_ms == INT64_MAX ? K_FOREVER : K_MSEC(wait_ms);
+}
+
+/*
  * Takes the queue in order.  want is the newest state taken from it.
- * While the host lacks a report of want, the wait for the next state
- * times out every HID_RETRY_MS.  A timeout leaves want as it was, so
- * the reports the host lacks are offered again, and a newer state
- * replaces it.  An interface that was away therefore next receives the
- * newest state, not what was typed meanwhile, and no interface receives
- * a report it already has.
+ * While the queue is empty the sender sleeps on hid_work, for as long as
+ * next_wait() allows.  While the host lacks a report of want, that is
+ * HID_RETRY_MS.  A timeout leaves want as it was, so the reports the
+ * host lacks are offered again, and a newer state replaces it.  An
+ * interface that was away therefore next receives the newest state, not
+ * what was typed meanwhile, and no interface receives a change it
+ * already has.
  */
 static void sender(void *p1, void *p2, void *p3)
 {
@@ -439,8 +538,12 @@ static void sender(void *p1, void *p2, void *p3)
     ARG_UNUSED(p3);
 
     for (;;) {
-        bool fresh = k_msgq_get(&hid_queue, &want, settled ? K_FOREVER : K_MSEC(HID_RETRY_MS)) == 0;
+        bool fresh = k_msgq_get(&hid_queue, &want, K_NO_WAIT) == 0;
 
+        if (!fresh) {
+            (void)k_sem_take(&hid_work, next_wait(settled));
+            fresh = k_msgq_get(&hid_queue, &want, K_NO_WAIT) == 0;
+        }
         settled = deliver(&want, fresh);
     }
 }
@@ -496,6 +599,9 @@ static int add_configuration(void)
  * line is that write, so the boot log reaches a host that took longer
  * than the log thread's start-up delay, such as one waiting on the
  * user to allow a new accessory.
+ *
+ * A resume wakes the sender, which hands over what the host missed
+ * while the bus slept and resumes the idle repeats.
  */
 static void on_usb_msg(struct usbd_context *const ctx, const struct usbd_msg *const msg)
 {
@@ -503,6 +609,9 @@ static void on_usb_msg(struct usbd_context *const ctx, const struct usbd_msg *co
 
     if (msg->type == USBD_MSG_CONFIGURATION && msg->status != 0) {
         LOG_INF("USB host configured the device");
+    }
+    if (msg->type == USBD_MSG_RESUME) {
+        k_sem_give(&hid_work);
     }
 }
 
@@ -558,6 +667,7 @@ void hid_send(const struct keymap_held *held)
             LOG_WRN("report queue full, dropped the oldest state");
         }
     }
+    k_sem_give(&hid_work);
 }
 
 uint8_t hid_lock_leds(void)
