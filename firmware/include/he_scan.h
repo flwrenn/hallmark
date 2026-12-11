@@ -241,4 +241,15 @@ void he_scan_init(struct he_scan *scan, const struct he_scan_config *cfg);
  */
 void he_scan_update(struct he_scan *scan, const int16_t *samples, struct he_scan_result *out);
 
+/**
+ * Write the frame a half sends for one scan: its half id and every key's
+ * depth, in the half's own key order.
+ *
+ * @result  The scan, from he_scan_update().
+ * @half    The half that scanned.
+ * @frame   Receives the frame that pkt_pack() and merge_put() take.
+ */
+void he_scan_frame(const struct he_scan_result *result, enum pkt_half half,
+                   struct pkt_frame *frame);
+
 #endif /* HE_SCAN_H */
