@@ -185,7 +185,7 @@ Expected output of the fake scan build, about 4 seconds after reset. The log thr
 <inf> hid: USB host configured the device
 ```
 
-Each line starts with the timestamp it was logged at. The first three are logged a few milliseconds after boot. The last is logged when the host configures the board, and again after each bus reset. It also sends the lines before it to a host that took longer than 4 seconds. A build with the mute check logs `types "hallmark " then taps Mute twice` in the third line. The default build logs `Real scan: the left half is the central, the other half is on UART0` there, or `the right half` when built with `-DCONFIG_CENTRAL_HALF_RIGHT=y`. Nothing else is logged while the host takes every report. A warning that the report queue is full means states queued faster than the host took them.
+Each line starts with the timestamp it was logged at. The first three are logged a few milliseconds after boot. The last is logged when the host configures the board, and again after each bus reset. It also sends the lines before it to a host that took longer than 4 seconds. A build with the mute check logs `types "hallmark " then taps Mute twice` in the third line. The default build logs `Real scan: the left half is the central, the other half is on UART0` there, or `the right half` when built with `-DCONFIG_HALF_RIGHT=y`. Nothing else is logged while the host takes every report. A warning that the report queue is full means states queued faster than the host took them.
 
 Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
