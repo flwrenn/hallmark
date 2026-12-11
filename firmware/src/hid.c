@@ -279,7 +279,9 @@ static void on_keyboard_ready(const struct device *dev, const bool ready)
 /*
  * Neither interface has report IDs, so the host sets the rate of id 0,
  * in milliseconds.  The USB stack keeps that rate too, and answers the
- * host's Get Idle request with it.
+ * host's Get Idle request with it.  The new rate counts from the last
+ * report at once, even in the last 4 ms of a period, where HID 1.11 lets
+ * that period finish first.
  */
 static void on_set_idle(const struct device *dev, const uint8_t id, const uint32_t duration)
 {
