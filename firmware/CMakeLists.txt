@@ -14,6 +14,7 @@ target_sources(app PRIVATE
   src/packet.c
   src/calibration.c
   src/transport.c
+  src/link.c
   src/he_scan.c
   src/he_scan_hw.c
   src/power.c

@@ -87,7 +87,7 @@ west build -d build/firmware-fake -b supermini_nrf52840/nrf52840/uf2 firmware/ -
 
 That build produces `build/firmware-fake/firmware/zephyr/zephyr.uf2`. The fake scan needs no sensor, no MUX, and no second half. The option stays set in a build directory once it is passed, which is why this build has its own.
 
-The base variant, `supermini_nrf52840/nrf52840`, has its console on UART0, which the default build gives to the link between the halves, so `central.c` fails that build. Pass `-DCONFIG_FAKE_SCAN=y` to build the fake scan and keep the UART console. To build the real scan, move the console to RTT and give UART0 the link's pins and its 1 Mbaud rate, which the UF2 variant's overlay holds: `-DCONFIG_UART_CONSOLE=n -DCONFIG_USE_SEGGER_RTT=y -DCONFIG_RTT_CONSOLE=y -DDTC_OVERLAY_FILE=$(pwd)/firmware/boards/supermini_nrf52840_nrf52840_uf2.overlay`. Without the overlay UART0 stays at the console's 115200 baud, and `central.c` fails that build too. The build with all four flags links, and no board has run it.
+The base variant, `supermini_nrf52840/nrf52840`, has its console on UART0, which the default build gives to the link between the halves, so `link.c` fails that build. Pass `-DCONFIG_FAKE_SCAN=y` to build the fake scan and keep the UART console. To build the real scan, move the console to RTT and give UART0 the link's pins and its 1 Mbaud rate, which the UF2 variant's overlay holds: `-DCONFIG_UART_CONSOLE=n -DCONFIG_USE_SEGGER_RTT=y -DCONFIG_RTT_CONSOLE=y -DDTC_OVERLAY_FILE=$(pwd)/firmware/boards/supermini_nrf52840_nrf52840_uf2.overlay`. Without the overlay UART0 stays at the console's 115200 baud, and `link.c` fails that build too. The build with all four flags links, and no board has run it.
 
 To clean and rebuild:
 

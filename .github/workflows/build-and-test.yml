@@ -108,7 +108,7 @@ jobs:
           -- -DBOARD_ROOT="$GITHUB_WORKSPACE" -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_DIR"
 
       # This variant's console is UART0, which the default build gives to the
-      # inter-half link, so central.c fails that build. The fake scan leaves
+      # inter-half link, so link.c fails that build. The fake scan leaves
       # UART0 to the console. Building it here also means CI builds both scan
       # sources: the UF2 step above builds the real scan.
       - name: Build supermini_nrf52840/nrf52840 with the fake scan
