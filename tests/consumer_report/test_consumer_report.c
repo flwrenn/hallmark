@@ -1,12 +1,13 @@
 /*
  * Unit tests for the consumer report: the 2 bytes a host receives for
- * the consumer usage held, and whether every consumer key of the keymap
- * fits in them.
+ * the consumer usage held, whether a change between two of them presses
+ * a key, and whether every consumer key of the keymap fits in them.
  */
 
 #include "consumer_report.h"
 #include "unity.h"
 
+#include <stdbool.h>
 #include <string.h>
 
 /* Consumer usages (HID Usage Tables, consumer page 0x0C). */
@@ -31,6 +32,18 @@ void tearDown(void)
 /* --------------------------------------------------------------------- */
 /* Helpers                                                               */
 /* --------------------------------------------------------------------- */
+
+/* Whether going from holding usage before to holding usage after presses a key. */
+static bool presses(uint16_t before, uint16_t after)
+{
+    uint8_t from[CONSUMER_REPORT_SIZE];
+
+    held.consumer = before;
+    consumer_report_pack(&held, from);
+    held.consumer = after;
+    consumer_report_pack(&held, report);
+    return consumer_report_presses(from, report);
+}
 
 static void assert_packs_to(uint8_t low, uint8_t high)
 {
@@ -86,6 +99,26 @@ void test_a_usage_above_the_highest_packs_as_none(void)
     assert_packs_to(0x00, 0x00);
 }
 
+void test_a_usage_going_down_presses(void)
+{
+    TEST_ASSERT_TRUE(presses(0, HID_CONSUMER_MUTE));
+}
+
+void test_a_usage_going_up_does_not_press(void)
+{
+    TEST_ASSERT_FALSE(presses(HID_CONSUMER_MUTE, 0));
+}
+
+void test_the_same_usage_does_not_press(void)
+{
+    TEST_ASSERT_FALSE(presses(HID_CONSUMER_MUTE, HID_CONSUMER_MUTE));
+}
+
+void test_one_usage_replacing_another_presses(void)
+{
+    TEST_ASSERT_TRUE(presses(HID_CONSUMER_MUTE, HID_CONSUMER_AC_BACK));
+}
+
 /* A consumer key the report cannot carry would reach the host as no key. */
 void test_every_consumer_key_of_the_keymap_fits_the_report(void)
 {
@@ -111,6 +144,11 @@ int main(void)
     RUN_TEST(test_keyboard_usages_stay_out_of_the_report);
     RUN_TEST(test_the_highest_usage_packs_as_itself);
     RUN_TEST(test_a_usage_above_the_highest_packs_as_none);
+
+    RUN_TEST(test_a_usage_going_down_presses);
+    RUN_TEST(test_a_usage_going_up_does_not_press);
+    RUN_TEST(test_the_same_usage_does_not_press);
+    RUN_TEST(test_one_usage_replacing_another_presses);
 
     RUN_TEST(test_every_consumer_key_of_the_keymap_fits_the_report);
 
