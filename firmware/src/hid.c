@@ -449,22 +449,25 @@ static void end_flight(enum hid_iface_id id, int64_t sent_ms)
  *
  * Returns false when the report was refused, or when the host has not
  * taken it yet.  It then stays in flight, and the host receives it when
- * it next polls the interface.  A report refused while the bus is
- * suspended leaves the idle period as it was, so a repeat due during the
- * suspend goes out on the resume.  Any other refusal starts an idle
- * period, so a refused repeat is not tried again at once.
+ * it next polls the interface.  A report refused with -EPERM, which the
+ * USB stack returns while the bus is suspended, leaves the idle period
+ * as it was, so a repeat due during the suspend goes out on the resume.
+ * Any other refusal starts an idle period, so a refused repeat is not
+ * tried again at once.
  */
 static bool submit(enum hid_iface_id id, const struct hid_state *want)
 {
     const struct hid_iface *iface = &hid_ifaces[id];
     const int64_t now = k_uptime_get();
     int64_t period_before;
+    int err;
 
     memcpy(iface->tx, want->report[id], iface->size);
     k_sem_reset(iface->taken);
     period_before = begin_flight(id, now);
-    if (hid_device_submit_report(iface->dev, iface->size, iface->tx) != 0) {
-        end_flight(id, usbd_is_suspended(&hid_usbd) ? period_before : now);
+    err = hid_device_submit_report(iface->dev, iface->size, iface->tx);
+    if (err != 0) {
+        end_flight(id, err == -EPERM ? period_before : now);
         return false;
     }
     return k_sem_take(iface->taken, K_MSEC(HID_STALL_MS)) == 0;
