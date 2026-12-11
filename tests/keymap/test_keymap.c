@@ -1103,6 +1103,56 @@ void test_one_shots_stack_and_survive_layer_keys(void)
     assert_nothing_held();
 }
 
+/*
+ * On the real layout, Right Alt and Right Shift tapped on SYM modify
+ * the NUM digit typed once the second thumb is down, however long that
+ * takes: one-shots have no timeout.  This is Right Alt+Shift+8, the
+ * macOS shortcut for the degree sign.
+ */
+void test_real_sym_one_shots_modify_a_num_digit_after_the_second_thumb(void)
+{
+    init_without_combos(keymap_layers);
+    key_down(POS_RT2, LIGHT);
+    key_down(POS_R08, LIGHT);
+    key_up(POS_R08);
+    key_down(POS_R10, LIGHT);
+    key_up(POS_R10);
+    elapse_ms(3000);
+    key_down(POS_LT2, LIGHT);
+    key_down(POS_R06, LIGHT);
+    assert_held(HID_MOD_RALT | HID_MOD_RSFT, KC_8);
+}
+
+/*
+ * On the real NUM layer, home row mods of one hand pressed together
+ * stack: a press of the same hand does not turn a waiting mod into its
+ * digit.  This is GUI+Ctrl+Shift+4, the macOS screenshot shortcut.
+ */
+void test_real_num_mods_of_one_hand_stack_when_pressed_together(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LGUI, {NO_KEY}},
+            {HID_MOD_LGUI | HID_MOD_LCTL, {NO_KEY}},
+            {HID_MOD_LGUI | HID_MOD_LCTL | HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LGUI | HID_MOD_LCTL | HID_MOD_LSFT, {KC_4}},
+            {HID_MOD_LGUI | HID_MOD_LCTL | HID_MOD_LSFT, {NO_KEY}},
+    };
+
+    init_without_combos(keymap_layers);
+    key_down(POS_LT2, LIGHT);
+    key_down(POS_RT2, LIGHT);
+    sent_count = 0;
+    key_down(POS_L09, LIGHT);
+    key_down(POS_L07, LIGHT);
+    key_down(POS_L06, LIGHT);
+    elapse_ms(20);
+    key_down(POS_R09, LIGHT);
+    elapse_ms(20);
+    key_up(POS_R09);
+    elapse_ms(300);
+    assert_received(expected, LEN(expected));
+}
+
 void test_one_shot_survives_a_modifier_key(void)
 {
     key_down(POS_R02, LIGHT);
@@ -2708,6 +2758,8 @@ int main(void)
     RUN_TEST(test_one_shot_ends_at_the_press_after_its_key);
     RUN_TEST(test_one_shot_held_is_a_plain_modifier_and_arms_nothing);
     RUN_TEST(test_one_shots_stack_and_survive_layer_keys);
+    RUN_TEST(test_real_sym_one_shots_modify_a_num_digit_after_the_second_thumb);
+    RUN_TEST(test_real_num_mods_of_one_hand_stack_when_pressed_together);
     RUN_TEST(test_one_shot_survives_a_modifier_key);
     RUN_TEST(test_one_shot_tapped_again_is_cancelled);
     RUN_TEST(test_one_shot_hyper_holds_four_modifiers_for_the_next_key);
