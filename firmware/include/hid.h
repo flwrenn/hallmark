@@ -60,9 +60,10 @@
  *     interface's report again each time the rate passes with no report
  *     handed over there, counted from the last one.  A repeat goes out
  *     in order like any report, waits while the bus is suspended, and
- *     never wakes the host.  The rate starts at 0, never repeat, which
- *     is what the USB stack answers a Get Idle request with before the
- *     host sets one.
+ *     never wakes the host.  The rate is 0, never repeat, at power-up,
+ *     which is what the USB stack answers a Get Idle request with before
+ *     a host sets one.  Neither resets it on a bus reset, so a host that
+ *     sets none keeps the last host's rate, and the two never disagree.
  *
  * hid_lock_leds() reads the lock LEDs (Num, Caps, Scroll Lock, Compose,
  * Kana) the host last set on the keyboard.  Nothing on the board shows

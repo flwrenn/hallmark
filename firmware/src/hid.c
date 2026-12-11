@@ -388,15 +388,19 @@ static enum hid_need need_of(enum hid_iface_id id, const struct hid_state *want)
     return need;
 }
 
-/* Whether *want presses a key that the host does not have, on any interface. */
-static bool presses(const struct hid_state *want)
+/*
+ * Whether going from state *before to state *after presses a key, on
+ * any interface.  Both are states of the queue, not what the host has:
+ * the host's reports stand still while it sleeps, so a key it took down
+ * before it suspended the bus, then released, would not count as
+ * pressed again.
+ */
+static bool presses(const struct hid_state *before, const struct hid_state *after)
 {
     bool pressed = false;
 
-    K_SPINLOCK(&hid_lock) {
-        for (enum hid_iface_id id = 0; id < HID_IFACE_COUNT && !pressed; id++) {
-            pressed = hid_ifaces[id].presses(hid_hosts[id].report, want->report[id]);
-        }
+    for (enum hid_iface_id id = 0; id < HID_IFACE_COUNT && !pressed; id++) {
+        pressed = hid_ifaces[id].presses(before->report[id], after->report[id]);
     }
     return pressed;
 }
@@ -458,13 +462,14 @@ static bool submit(enum hid_iface_id id, const struct hid_state *want)
  *
  * While the host has suspended the bus, the USB stack refuses every
  * report, so a host that slept receives the newest state once it
- * resumes, like any host that was away.  A state fresh from the queue
- * that presses a key also asks the host to resume.  So the key that
- * wakes the host reaches it only if it is still down when the bus
- * resumes.  The host refuses unless it allowed remote wakeup before it
- * suspended the bus, and the USB stack logs the refusal.  A release
- * asks nothing, so letting go of a sleep shortcut does not wake the
- * host straight back up, and a state offered again does not ask again.
+ * resumes, like any host that was away.  wake, set for a state fresh
+ * from the queue that presses a key, also asks the host to resume.  So
+ * the key that wakes the host reaches it only if it is still down when
+ * the bus resumes.  The host refuses unless it allowed remote wakeup
+ * before it suspended the bus, and the USB stack logs the refusal.  A
+ * release asks nothing, so letting go of a sleep shortcut does not wake
+ * the host straight back up, and a state offered again does not ask
+ * again.
  *
  * An interface whose idle period is over is handed its report again, in
  * the same order.  The host already has that report, so a repeat cannot
@@ -476,11 +481,11 @@ static bool submit(enum hid_iface_id id, const struct hid_state *want)
  * the host lacks a report of *want, a report is in flight, or a repeat
  * was refused.
  */
-static bool deliver(const struct hid_state *want, bool fresh)
+static bool deliver(const struct hid_state *want, bool wake)
 {
     bool settled = true;
 
-    if (fresh && usbd_is_suspended(&hid_usbd) && presses(want)) {
+    if (wake && usbd_is_suspended(&hid_usbd)) {
         (void)usbd_wakeup_request(&hid_usbd);
     }
 
@@ -519,9 +524,9 @@ static k_timeout_t next_wait(bool settled)
 }
 
 /*
- * Takes the queue in order.  want is the newest state taken from it.
- * While the queue is empty the sender sleeps on hid_work, for as long as
- * next_wait() allows.  While the host lacks a report of want, that is
+ * Takes the queue in order.  want is the newest state taken from it,
+ * and before the one taken just ahead of it.  While the queue is empty the sender sleeps on
+ * hid_work, for as long as next_wait() allows.  While the host lacks a report of want, that is
  * HID_RETRY_MS.  A timeout leaves want as it was, so the reports the
  * host lacks are offered again, and a newer state replaces it.  An
  * interface that was away therefore next receives the newest state, not
@@ -538,13 +543,14 @@ static void sender(void *p1, void *p2, void *p3)
     ARG_UNUSED(p3);
 
     for (;;) {
+        const struct hid_state before = want;
         bool fresh = k_msgq_get(&hid_queue, &want, K_NO_WAIT) == 0;
 
         if (!fresh) {
             (void)k_sem_take(&hid_work, next_wait(settled));
             fresh = k_msgq_get(&hid_queue, &want, K_NO_WAIT) == 0;
         }
-        settled = deliver(&want, fresh);
+        settled = deliver(&want, fresh && presses(&before, &want));
     }
 }
 
