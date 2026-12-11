@@ -68,6 +68,8 @@ struct hid_state {
  * @ops        The requests from the host it answers.
  * @tx         The buffer the USB stack sends its report from.
  * @size       Bytes in its report.
+ * @presses    Whether going from one of its reports to another presses a
+ *             key, which wakes a suspended host.
  * @taken      Given when the host takes the report in flight.
  */
 struct hid_iface {
@@ -77,6 +79,7 @@ struct hid_iface {
     const struct hid_device_ops *ops;
     uint8_t *tx;
     uint8_t size;
+    bool (*presses)(const uint8_t *before, const uint8_t *after);
     struct k_sem *taken;
 };
 
@@ -125,7 +128,9 @@ USBD_DESC_PRODUCT_DEFINE(hid_product, "Hallmark Keyboard");
 USBD_DESC_SERIAL_NUMBER_DEFINE(hid_serial);
 USBD_DESC_CONFIG_DEFINE(hid_config_desc, "Keyboard");
 
-USBD_CONFIGURATION_DEFINE(hid_config, 0, HID_USB_MAX_POWER_MA / 2, &hid_config_desc);
+/* Remote wakeup lets a key press wake a host that suspended the bus, if the host allows it. */
+USBD_CONFIGURATION_DEFINE(hid_config, USB_SCD_REMOTE_WAKEUP, HID_USB_MAX_POWER_MA / 2,
+                          &hid_config_desc);
 
 K_MSGQ_DEFINE(hid_queue, sizeof(struct hid_state), HID_QUEUE_LEN, 1);
 
@@ -148,6 +153,7 @@ static const struct hid_iface hid_ifaces[] = {
                         .ops = &hid_keyboard_ops,
                         .tx = hid_keyboard_tx,
                         .size = BOOT_REPORT_SIZE,
+                        .presses = boot_report_presses,
                         .taken = &hid_keyboard_taken,
                 },
         [HID_IFACE_CONSUMER] =
@@ -158,6 +164,7 @@ static const struct hid_iface hid_ifaces[] = {
                         .ops = &hid_consumer_ops,
                         .tx = hid_consumer_tx,
                         .size = CONSUMER_REPORT_SIZE,
+                        .presses = consumer_report_presses,
                         .taken = &hid_consumer_taken,
                 },
 };
@@ -305,6 +312,19 @@ static enum hid_need need_of(enum hid_iface_id id, const struct hid_state *want)
     return need;
 }
 
+/* Whether *want presses a key that the host does not have, on any interface. */
+static bool presses(const struct hid_state *want)
+{
+    bool pressed = false;
+
+    K_SPINLOCK(&hid_lock) {
+        for (enum hid_iface_id id = 0; id < HID_IFACE_COUNT && !pressed; id++) {
+            pressed = hid_ifaces[id].presses(hid_hosts[id].report, want->report[id]);
+        }
+    }
+    return pressed;
+}
+
 static void set_in_flight(enum hid_iface_id id, bool in_flight)
 {
     K_SPINLOCK(&hid_lock) {
@@ -348,11 +368,25 @@ static bool submit(enum hid_iface_id id, const struct hid_state *want)
  * flight and the call moves on.  Until the host takes that report, the
  * interface is skipped.
  *
+ * While the host has suspended the bus, the USB stack refuses every
+ * report, so a host that slept receives the newest state once it
+ * resumes, like any host that was away.  A state fresh from the queue
+ * that presses a key also asks the host to resume.  So the key that
+ * wakes the host reaches it only if it is still down when the bus
+ * resumes.  The host refuses unless it allowed remote wakeup before it
+ * suspended the bus, and the USB stack logs the refusal.  A release
+ * asks nothing, so letting go of a sleep shortcut does not wake the
+ * host straight back up, and a state offered again does not ask again.
+ *
  * Returns true when the host has every report of *want.
  */
-static bool deliver(const struct hid_state *want)
+static bool deliver(const struct hid_state *want, bool fresh)
 {
     bool settled = true;
+
+    if (fresh && usbd_is_suspended(&hid_usbd) && presses(want)) {
+        (void)usbd_wakeup_request(&hid_usbd);
+    }
 
     for (enum hid_iface_id id = 0; id < HID_IFACE_COUNT; id++) {
         enum hid_need need = need_of(id, want);
@@ -383,8 +417,9 @@ static void sender(void *p1, void *p2, void *p3)
     ARG_UNUSED(p3);
 
     for (;;) {
-        k_msgq_get(&hid_queue, &want, settled ? K_FOREVER : K_MSEC(HID_RETRY_MS));
-        settled = deliver(&want);
+        bool fresh = k_msgq_get(&hid_queue, &want, settled ? K_FOREVER : K_MSEC(HID_RETRY_MS)) == 0;
+
+        settled = deliver(&want, fresh);
     }
 }
 
