@@ -1107,9 +1107,10 @@ void test_one_shots_stack_and_survive_layer_keys(void)
  * On the real layout, Right Alt and Right Shift tapped on SYM modify
  * the NUM digit typed once the second thumb is down, however long that
  * takes: one-shots have no timeout.  This is Right Alt+Shift+8, the
- * macOS shortcut for the degree sign.
+ * macOS shortcut for the degree sign.  The report checked is the one
+ * the host received.
  */
-void test_real_sym_one_shots_modify_a_num_digit_after_the_second_thumb(void)
+void test_real_layout_sym_one_shots_modify_a_num_digit_with_no_timeout(void)
 {
     init_without_combos(keymap_layers);
     key_down(POS_RT2, LIGHT);
@@ -1120,37 +1121,7 @@ void test_real_sym_one_shots_modify_a_num_digit_after_the_second_thumb(void)
     elapse_ms(3000);
     key_down(POS_LT2, LIGHT);
     key_down(POS_R06, LIGHT);
-    assert_held(HID_MOD_RALT | HID_MOD_RSFT, KC_8);
-}
-
-/*
- * On the real NUM layer, home row mods of one hand pressed together
- * stack: a press of the same hand does not turn a waiting mod into its
- * digit.  This is GUI+Ctrl+Shift+4, the macOS screenshot shortcut.
- */
-void test_real_num_mods_of_one_hand_stack_when_pressed_together(void)
-{
-    static const struct report_spec expected[] = {
-            {HID_MOD_LGUI, {NO_KEY}},
-            {HID_MOD_LGUI | HID_MOD_LCTL, {NO_KEY}},
-            {HID_MOD_LGUI | HID_MOD_LCTL | HID_MOD_LSFT, {NO_KEY}},
-            {HID_MOD_LGUI | HID_MOD_LCTL | HID_MOD_LSFT, {KC_4}},
-            {HID_MOD_LGUI | HID_MOD_LCTL | HID_MOD_LSFT, {NO_KEY}},
-    };
-
-    init_without_combos(keymap_layers);
-    key_down(POS_LT2, LIGHT);
-    key_down(POS_RT2, LIGHT);
-    sent_count = 0;
-    key_down(POS_L09, LIGHT);
-    key_down(POS_L07, LIGHT);
-    key_down(POS_L06, LIGHT);
-    elapse_ms(20);
-    key_down(POS_R09, LIGHT);
-    elapse_ms(20);
-    key_up(POS_R09);
-    elapse_ms(300);
-    assert_received(expected, LEN(expected));
+    assert_report(sent[sent_count - 1], HID_MOD_RALT | HID_MOD_RSFT, KC_8);
 }
 
 void test_one_shot_survives_a_modifier_key(void)
@@ -2420,6 +2391,44 @@ void test_home_row_mods_pushed_down_together_modify_a_key(void)
     assert_received(expected, LEN(expected));
 }
 
+/*
+ * On the real NUM layer, home row mods of one hand pushed down in one
+ * scan stack.  A press of the same hand neither taps nor holds a
+ * waiting mod: each decides at its own time threshold.  This is
+ * GUI+Ctrl+Shift+4, the macOS shortcut that captures a selected area to
+ * the clipboard.
+ */
+void test_real_layout_num_mods_of_one_hand_stack_when_pressed_together(void)
+{
+    static const enum keymap_pos mods[] = {POS_L06, POS_L07, POS_L09};
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT | HID_MOD_LCTL, {NO_KEY}},
+            {HID_MOD_LSFT | HID_MOD_LCTL | HID_MOD_LGUI, {NO_KEY}},
+            {HID_MOD_LSFT | HID_MOD_LCTL | HID_MOD_LGUI, {KC_4}},
+            {HID_MOD_LSFT | HID_MOD_LCTL | HID_MOD_LGUI, {NO_KEY}},
+    };
+    uint32_t wait_ms = 0;
+
+    init_without_combos(keymap_layers);
+    key_down(POS_LT2, LIGHT);
+    key_down(POS_RT2, LIGHT);
+    sent_count = 0;
+    for (size_t i = 0; i < LEN(mods); i++) {
+        key_down(mods[i], LIGHT);
+        if (hrm_entry(mods[i])->time_threshold_ms > wait_ms) {
+            wait_ms = hrm_entry(mods[i])->time_threshold_ms;
+        }
+    }
+    elapse_ms(20);
+    key_down(POS_R09, LIGHT);
+    elapse_ms(20);
+    key_up(POS_R09);
+    assert_nothing_received();
+    elapse_ms(wait_ms);
+    assert_received(expected, LEN(expected));
+}
+
 /* --------------------------------------------------------------------- */
 /* Tests: keys going down or up while a tap-hold key is undecided        */
 /* --------------------------------------------------------------------- */
@@ -2758,8 +2767,7 @@ int main(void)
     RUN_TEST(test_one_shot_ends_at_the_press_after_its_key);
     RUN_TEST(test_one_shot_held_is_a_plain_modifier_and_arms_nothing);
     RUN_TEST(test_one_shots_stack_and_survive_layer_keys);
-    RUN_TEST(test_real_sym_one_shots_modify_a_num_digit_after_the_second_thumb);
-    RUN_TEST(test_real_num_mods_of_one_hand_stack_when_pressed_together);
+    RUN_TEST(test_real_layout_sym_one_shots_modify_a_num_digit_with_no_timeout);
     RUN_TEST(test_one_shot_survives_a_modifier_key);
     RUN_TEST(test_one_shot_tapped_again_is_cancelled);
     RUN_TEST(test_one_shot_hyper_holds_four_modifiers_for_the_next_key);
@@ -2838,6 +2846,7 @@ int main(void)
     RUN_TEST(test_home_row_mod_holds_at_its_own_thresholds);
     RUN_TEST(test_fast_roll_over_home_row_mods_types_letters);
     RUN_TEST(test_home_row_mods_pushed_down_together_modify_a_key);
+    RUN_TEST(test_real_layout_num_mods_of_one_hand_stack_when_pressed_together);
 
     RUN_TEST(test_key_down_before_home_row_mod_reaches_its_depth_gets_the_modifier);
     RUN_TEST(test_key_down_during_undecided_home_row_mod_gets_its_time_hold);
