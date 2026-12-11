@@ -79,15 +79,25 @@ west build -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd)
 
 A successful build produces `build/firmware/zephyr/zephyr.uf2` (~140 KB).
 
-This default build scans real keys. It reads the sensors of the half it runs on through the MUXes and receives the other half over UART0. On a board with nothing wired to it the sensor inputs float, and what the build then sends to the host is not known. For such a board, build the fake scan into a directory of its own:
+This default build is the central, the half on USB, and it scans real keys. It reads the sensors of the half it runs on through the MUXes and receives the other half over UART0. The other half runs the peripheral build. Build it into a directory of its own:
+
+```sh
+west build -d build/firmware-peripheral -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_ROLE_PERIPHERAL=y
+```
+
+That build produces `build/firmware-peripheral/firmware/zephyr/zephyr.uf2`. The peripheral scans its own sensors and sends them over UART0. It has no keymap and no USB keyboard.
+
+The two builds above make one keyboard: the central is the left half, and the peripheral is the right half. For a right central, add `-DCONFIG_HALF_RIGHT=y` to the central's build and `-DCONFIG_HALF_LEFT=y` to the peripheral's. A central drops the packets of a peripheral built as its own half, and then reads the other half's keys at rest.
+
+On a board with nothing wired to it the sensor inputs float, and what the central's build then sends to the host is not known. For such a board, build the fake scan into a directory of its own:
 
 ```sh
 west build -d build/firmware-fake -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_FAKE_SCAN=y
 ```
 
-That build produces `build/firmware-fake/firmware/zephyr/zephyr.uf2`. The fake scan needs no sensor, no MUX, and no second half. The option stays set in a build directory once it is passed, which is why this build has its own.
+That build produces `build/firmware-fake/firmware/zephyr/zephyr.uf2`. The fake scan needs no sensor, no MUX, and no second half. It is a build of the central: `CONFIG_FAKE_SCAN` depends on the central role, and a peripheral build drops it with a Kconfig warning. Each option stays set in a build directory once it is passed, which is why each of these builds has its own.
 
-The base variant, `supermini_nrf52840/nrf52840`, has its console on UART0, which the default build gives to the link between the halves, so `link.c` fails that build. Pass `-DCONFIG_FAKE_SCAN=y` to build the fake scan and keep the UART console. To build the real scan, move the console to RTT and give UART0 the link's pins and its 1 Mbaud rate, which the UF2 variant's overlay holds: `-DCONFIG_UART_CONSOLE=n -DCONFIG_USE_SEGGER_RTT=y -DCONFIG_RTT_CONSOLE=y -DDTC_OVERLAY_FILE=$(pwd)/firmware/boards/supermini_nrf52840_nrf52840_uf2.overlay`. Without the overlay UART0 stays at the console's 115200 baud, and `link.c` fails that build too. The build with all four flags links, and no board has run it.
+The base variant, `supermini_nrf52840/nrf52840`, has its console on UART0, which the default build and the peripheral build give to the link between the halves, so `link.c` fails those builds. Pass `-DCONFIG_FAKE_SCAN=y` to build the fake scan and keep the UART console. To build the real scan, move the console to RTT and give UART0 the link's pins and its 1 Mbaud rate, which the UF2 variant's overlay holds: `-DCONFIG_UART_CONSOLE=n -DCONFIG_USE_SEGGER_RTT=y -DCONFIG_RTT_CONSOLE=y -DDTC_OVERLAY_FILE=$(pwd)/firmware/boards/supermini_nrf52840_nrf52840_uf2.overlay`. Without the overlay UART0 stays at the console's 115200 baud, and `link.c` fails that build too. The build with all four flags links, and no board has run it.
 
 To clean and rebuild:
 
@@ -113,7 +123,7 @@ west build -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd)
    cp build/firmware-fake/firmware/zephyr/zephyr.uf2 /Volumes/NICENANO/
    ```
 
-   The default build is `build/firmware/zephyr/zephyr.uf2`.
+   The default build is `build/firmware/zephyr/zephyr.uf2`. Flash it to the half that connects to the host, and flash `build/firmware-peripheral/firmware/zephyr/zephyr.uf2` to the other half.
 
    The board resets as soon as it has the whole image, so `cp` can exit with `could not copy extended attributes ... Device not configured` even after a good flash. Check that the board comes back as described below.
 
@@ -137,6 +147,8 @@ The fake scan presses no consumer key unless the mute check is built in. Two che
   ```
 
   After each `hallmark ` the fake scan taps Mute twice, 0.5 seconds apart, so the sound goes off and comes back on every 5 seconds. If a report is lost while the host is away, the two taps can end up one apart and leave the sound muted. Press Mute once to bring it back. Pass both options. `CONFIG_FAKE_SCAN_MUTE_CHECK` depends on `CONFIG_FAKE_SCAN`. Without `CONFIG_FAKE_SCAN=y` the build prints a Kconfig warning, drops the mute check, and runs the real scan. Each option stays set in a build directory once it is passed, which is why this build has its own.
+
+A board with the peripheral build enumerates as USB `2fe3:0004` (`CDC ACM serial backend`, manufacturer `Zephyr Project`) with one function, the serial console. Those are Zephyr's defaults for a board whose only USB function is its console. The host sees no keyboard on that board.
 
 This behavior is what the code is built to do. It has not been checked on a board yet.
 
@@ -187,6 +199,8 @@ Expected output of the fake scan build, about 4 seconds after reset. The log thr
 
 Each line starts with the timestamp it was logged at. The first three are logged a few milliseconds after boot. The last is logged when the host configures the board, and again after each bus reset. It also sends the lines before it to a host that took longer than 4 seconds. A build with the mute check logs `types "hallmark " then taps Mute twice` in the third line. The default build logs `Real scan: the left half is the central, the other half is on UART0` there, or `the right half` when built with `-DCONFIG_HALF_RIGHT=y`. Nothing else is logged while the host takes every report. A warning that the report queue is full means states queued faster than the host took them.
 
+The peripheral build logs the first two lines and then `Real scan: the right half is the peripheral, and sends its keys on UART0`, or `the left half` when built with `-DCONFIG_HALF_LEFT=y`. It logs nothing after that. No board has run the peripheral build, so this output is not checked.
+
 Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
 ## Tested versions
@@ -203,7 +217,7 @@ Press `Ctrl-A` then `Ctrl-\` to exit screen.
 | Host | macOS (Apple Silicon) |
 | Board | micro-nrf ProMicro nRF52840 (three boards), nice!nano UF2 bootloader 0.6.0, S140 6.1.1 |
 
-CI (`.github/workflows/build-and-test.yml`) builds both board variants in Nordic's `sdk-nrf-toolchain` container for the same nRF Connect SDK tag and Zephyr SDK, runs the host tests, and checks formatting with clang-format 23.1.5. Bump the workflow's versions, and its pinned Zephyr SDK checksums, when this table changes.
+CI (`.github/workflows/build-and-test.yml`) builds both board variants and both roles in Nordic's `sdk-nrf-toolchain` container for the same nRF Connect SDK tag and Zephyr SDK, runs the host tests, and checks formatting with clang-format 23.1.5. Bump the workflow's versions, and its pinned Zephyr SDK checksums, when this table changes.
 
 ## Board definition
 

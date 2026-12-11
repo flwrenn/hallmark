@@ -8,8 +8,8 @@
  * owns the SAADC.  USB power is the VBUS detect bit of the POWER
  * peripheral's USBREGSTATUS register.
  *
- * Nothing calls this module yet.  The scan loop it belongs to is the
- * peripheral half's, which the firmware does not have.
+ * Nothing calls this module yet.  No scan loop is wired to the Power
+ * Manager.
  */
 
 #ifndef POWER_HW_H
