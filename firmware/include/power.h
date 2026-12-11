@@ -2,7 +2,8 @@
  * Power Manager -- one half's scan rate, and its battery voltage.
  *
  * Pure C module, no RTOS dependencies.  Runs on each half.  The driver
- * (power_hw.h) reads USB power and takes the battery sample.
+ * (power_hw.h) says whether the half has external power and takes the
+ * battery sample.
  *
  * What sleep means here.  No key of a Hall effect board closes a switch,
  * so System OFF has no key to wake it.  A half has to keep scanning to
@@ -20,8 +21,8 @@
  *   IDLE    ──activity──▸                          ACTIVE
  *   SLEEP   ──activity──▸                          ACTIVE
  *
- * Activity is a key at or past wake_depth, or external power.  A board
- * on USB power has no battery to save, so it stays ACTIVE.  A scan with
+ * Activity is a key at or past wake_depth, or external power.  A half
+ * on external power has no battery to save, so it stays ACTIVE.  A scan with
  * activity returns POWER_ACTIVE on that same call, from any state.  Both
  * timeouts count from the last scan that saw activity, so SLEEP comes
  * sleep_after_ms after that scan, not sleep_after_ms after IDLE began.
@@ -65,7 +66,7 @@
  *
  * A reading costs one more conversion between two scans, and a cell's
  * voltage moves slowly.  power_battery_due() says when to take one: once
- * per battery_every_ms, and never on USB power.
+ * per battery_every_ms, and never on external power.
  *
  * No board has run this module.  Every value in power_default_config is
  * a placeholder.
@@ -194,7 +195,8 @@ void power_init(struct power *power, const struct power_config *cfg, uint32_t no
  * scan period of 2^32 ms can be skipped.
  *
  * @depth     The scan's depths (struct he_scan_result.depth).
- * @external  Whether the board has USB power.
+ * @external  Whether the half has external power: USB power, or the
+ *            power of a cable between the halves (power_hw.h).
  * @now_ms    When the scan was taken, on the clock power_init() was given.
  */
 enum power_state power_update(struct power *power, const uint16_t depth[HE_SCAN_KEYS],
@@ -224,11 +226,11 @@ struct power_battery power_battery_reading(int16_t sample, bool external);
  * True on the first call on battery, and then on the first call at least
  * battery_every_ms after the call that last returned true.  A call that
  * returns true starts the next period, so take the reading when it does.
- * Never true on USB power, when a reading would not be the battery.  The
- * clock may wrap.  After 2^32 ms less one period on USB power, the first
- * reading on battery can come up to one period late.
+ * Never true on external power, when the half has no battery to read.
+ * The clock may wrap.  After 2^32 ms less one period on external power,
+ * the first reading on battery can come up to one period late.
  *
- * @external  Whether the board has USB power.
+ * @external  Whether the half has external power, as for power_update().
  * @now_ms    The time, on the clock power_init() was given.
  */
 bool power_battery_due(struct power *power, bool external, uint32_t now_ms);
