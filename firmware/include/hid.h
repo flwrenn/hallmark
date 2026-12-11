@@ -59,22 +59,22 @@
  *     of a sleep shortcut does not wake it straight back up.
  *
  *   - A host that sets an idle rate on an interface receives that
- *     interface's report again each time the rate passes with no report
- *     handed over there, counted from the last one.  A repeat goes out
- *     in order like any report, waits while the bus is suspended, and
- *     never wakes the host.  The rate is 0, never repeat, at power-up,
- *     which is what the USB stack answers a Get Idle request with before
- *     a host sets one.  Neither resets it on a bus reset, so a host that
- *     sets none keeps the last host's rate, and the two never disagree.
- *     Before a host sets a rate the keyboard repeats nothing, where HID
- *     1.11 Appendix F has a boot keyboard report on every poll until Set
- *     Idle.  Two departures from section 7.2.4.  A new rate counts from
- *     the last report at once, even in the last 4 ms of a period, where
- *     the spec lets that period finish first, so a rate of 0 set then
- *     drops that period's repeat, which carries no new data.  And the
- *     one 100 ms wait for an interface the host does not poll, which a
- *     repeat there starts as a change would, holds up the other
- *     interface's reports and repeats too.
+ *     interface's report again each time the rate passes after it took
+ *     the last one there.  A repeat goes out in order like any report,
+ *     waits while the bus is suspended, and never wakes the host.  The
+ *     rate is 0, never repeat, at power-up, which is what the USB stack
+ *     answers a Get Idle request with before a host sets one.  Neither
+ *     resets it on a bus reset, so a host that sets none keeps the last
+ *     host's rate, and the two never disagree.  Before a host sets a
+ *     rate the keyboard repeats nothing, where HID 1.11 Appendix F has a
+ *     boot keyboard report on every poll until Set Idle.  Two departures
+ *     from section 7.2.4.  A new rate counts from the last report at
+ *     once, even in the last 4 ms of a period, where the spec lets that
+ *     period finish first, so a rate of 0 set then drops that period's
+ *     repeat, which carries no new data.  And the one 100 ms wait for an
+ *     interface the host does not poll, which a repeat there starts as a
+ *     change would, holds up the other interface's reports and repeats
+ *     too.
  *
  * hid_lock_leds() reads the lock LEDs (Num, Caps, Scroll Lock, Compose,
  * Kana) the host last set on the keyboard.  Nothing on the board shows
