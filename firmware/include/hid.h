@@ -64,6 +64,11 @@
  *     which is what the USB stack answers a Get Idle request with before
  *     a host sets one.  Neither resets it on a bus reset, so a host that
  *     sets none keeps the last host's rate, and the two never disagree.
+ *     Two departures from HID 1.11 section 7.2.4: a new rate counts from
+ *     the last report at once, even in the last 4 ms of a period, where
+ *     the spec lets that period finish first; and the one 100 ms wait
+ *     for an interface the host does not poll delays the other
+ *     interface's repeat too.
  *
  * hid_lock_leds() reads the lock LEDs (Num, Caps, Scroll Lock, Compose,
  * Kana) the host last set on the keyboard.  Nothing on the board shows
