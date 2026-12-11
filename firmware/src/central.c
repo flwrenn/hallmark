@@ -12,12 +12,7 @@
 #include "packet.h"
 
 #include <zephyr/kernel.h>
-#include <zephyr/sys/util.h>
 #include <stdbool.h>
-#include <string.h>
-
-BUILD_ASSERT(SIZEOF_FIELD(struct pkt_frame, depth) == SIZEOF_FIELD(struct he_scan_result, depth),
-             "a frame carries the scan's depths as they are");
 
 static struct merge merge;
 static struct handoff handoff;
@@ -63,13 +58,13 @@ int central_init(void)
 void central_scan(uint32_t now_ms, uint16_t depth[KEYMAP_KEYS])
 {
     struct he_scan_result scanned;
-    struct pkt_frame own = {.half = LINK_HALF_OWN};
+    struct pkt_frame own;
     struct pkt_frame other;
     uint32_t heard_ms;
     bool heard;
 
     (void)he_scan_hw_run(&scanned);
-    memcpy(own.depth, scanned.depth, sizeof(own.depth));
+    he_scan_frame(&scanned, LINK_HALF_OWN, &own);
     merge_put(&merge, &own, now_ms);
 
     K_SPINLOCK(&handoff_lock) {

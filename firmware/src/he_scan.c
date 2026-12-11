@@ -202,3 +202,11 @@ void he_scan_update(struct he_scan *scan, const int16_t *samples, struct he_scan
         }
     }
 }
+
+void he_scan_frame(const struct he_scan_result *result, enum pkt_half half, struct pkt_frame *frame)
+{
+    frame->half = half;
+    for (int key = 0; key < HE_SCAN_KEYS; key++) {
+        frame->depth[key] = result->depth[key];
+    }
+}
