@@ -199,7 +199,7 @@ Expected output of the fake scan build, about 4 seconds after reset. The log thr
 
 Each line starts with the timestamp it was logged at. The first three are logged a few milliseconds after boot. The last is logged when the host configures the board, and again after each bus reset. It also sends the lines before it to a host that took longer than 4 seconds. A build with the mute check logs `types "hallmark " then taps Mute twice` in the third line. The default build logs `Real scan: the left half is the central, the other half is on UART0` there, or `the right half` when built with `-DCONFIG_HALF_RIGHT=y`. Nothing else is logged while the host takes every report. A warning that the report queue is full means states queued faster than the host took them.
 
-The peripheral build logs the first two lines and then `Real scan: the right half is the peripheral, and sends its keys on UART0`, or `the left half` when built with `-DCONFIG_HALF_LEFT=y`. A board that boots on USB logs nothing after that: the Power Manager holds it at the 1 ms scan period and takes no battery reading. A half that slowed on battery logs `Scan period: 1000 us` once when USB power returns. No board has run the peripheral build, so this output is not checked.
+The peripheral build logs the first two lines and then `Real scan: the right half is the peripheral, and sends its keys on UART0`, or `the left half` when built with `-DCONFIG_HALF_LEFT=y`. It logs nothing after that: the Power Manager holds a peripheral at the 1 ms scan period and takes no battery reading. No board has run the peripheral build, so this output is not checked.
 
 Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
