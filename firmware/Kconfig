@@ -1,12 +1,39 @@
+choice ROLE
+	prompt "What this board does"
+	default ROLE_CENTRAL
+	help
+	  A keyboard is one central and one peripheral.  The role picks the
+	  sources firmware/CMakeLists.txt compiles, so each role is an image
+	  of its own.
+
+config ROLE_CENTRAL
+	bool "Central"
+	help
+	  The half on USB.  It scans its own keys, receives the other half's
+	  keys over the link, and sends the reports to the host.
+
+config ROLE_PERIPHERAL
+	bool "Peripheral"
+	help
+	  The half that is not the central.  It scans its own keys and sends
+	  them over the link.  It has no keymap and no USB keyboard.
+
+endchoice
+
 choice HALF
 	prompt "Which half this board is"
+	default HALF_RIGHT if ROLE_PERIPHERAL
 	default HALF_LEFT
 	help
-	  A board sends its own keys under this half's id, and a packet from
-	  the link counts only when it carries the other half's id.  On the
-	  central, the half on USB, the board's own scan enters the merge as
-	  this half.  Left is only the default.  Either half can be the
-	  central.
+	  The peripheral sends its keys under this half's id.  The central's
+	  own scan enters the merge as this half, and a packet from the link
+	  counts there only when it carries the other half's id.
+
+	  The defaults make one keyboard: a left central and a right
+	  peripheral.  Either half can be the central.  For a right central,
+	  build the central with CONFIG_HALF_RIGHT=y and the peripheral with
+	  CONFIG_HALF_LEFT=y.  A central drops the packets of a peripheral
+	  built as its own half.
 
 config HALF_LEFT
 	bool "Left"
@@ -18,6 +45,7 @@ endchoice
 
 config FAKE_SCAN
 	bool "Fake scan stands in for both halves"
+	depends on ROLE_CENTRAL
 	help
 	  The fake scan makes up the readings of both halves and types
 	  "hallmark " every 5 seconds.  The build needs no sensor, no MUX, and
@@ -35,5 +63,24 @@ config FAKE_SCAN_MUTE_CHECK
 	  the host goes off and comes back on, which shows on a bench that the
 	  consumer control report reaches the host.  Leave it off for a build
 	  that should only type.
+
+# The two symbols below belong to Zephyr.  Each entry only puts a default
+# in front of Zephyr's own, and repeats the symbol's dependency so that
+# the entry does not widen it.
+
+# On the UF2 variant the board turns this on, to bring up a USB device
+# that holds only the CDC ACM console.  The central's USB device belongs
+# to hid.c, which registers the console beside the keyboard, so there the
+# board's set-up stays off.  The peripheral has no hid.c, and the board's
+# set-up is what gives it a console.
+config CDC_ACM_SERIAL_INITIALIZE_AT_BOOT
+	default n if ROLE_CENTRAL
+	depends on USBD_CDC_ACM_CLASS
+
+# firmware/app.overlay describes the HID interfaces for every build.  The
+# peripheral registers none of them, so it leaves the HID class out.
+config USBD_HID_SUPPORT
+	default n if ROLE_PERIPHERAL
+	depends on DT_HAS_ZEPHYR_HID_DEVICE_ENABLED
 
 source "Kconfig.zephyr"

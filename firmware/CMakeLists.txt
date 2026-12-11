@@ -4,13 +4,8 @@ project(hallmark)
 
 target_include_directories(app PRIVATE include)
 
+# What both roles compile.
 target_sources(app PRIVATE
-  src/main.c
-  src/rapid_trigger.c
-  src/home_row_mod.c
-  src/socd.c
-  src/keymap_config.c
-  src/keymap.c
   src/packet.c
   src/calibration.c
   src/transport.c
@@ -19,6 +14,18 @@ target_sources(app PRIVATE
   src/he_scan_hw.c
   src/power.c
   src/power_hw.c
+)
+
+# CONFIG_ROLE_CENTRAL or CONFIG_ROLE_PERIPHERAL (firmware/Kconfig) picks the
+# rest.  Each role has a wiring file of its own, and only the central has the
+# merge, the keymap, and USB HID.
+target_sources_ifdef(CONFIG_ROLE_CENTRAL app PRIVATE
+  src/main.c
+  src/rapid_trigger.c
+  src/home_row_mod.c
+  src/socd.c
+  src/keymap_config.c
+  src/keymap.c
   src/boot_report.c
   src/consumer_report.c
   src/pipeline.c
@@ -27,4 +34,9 @@ target_sources(app PRIVATE
   src/central.c
   src/fake_scan.c
   src/hid.c
+)
+
+target_sources_ifdef(CONFIG_ROLE_PERIPHERAL app PRIVATE
+  src/main_peripheral.c
+  src/peripheral.c
 )
