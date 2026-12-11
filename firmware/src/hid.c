@@ -186,15 +186,16 @@ BUILD_ASSERT(ARRAY_SIZE(hid_ifaces) == HID_IFACE_COUNT, "hid_ifaces must list ev
  * @idle_ms    The idle rate the host set: while the keys stay as they
  *             are, the host gets the report again after this long.  0
  *             for never.
- * @sent_ms    Uptime when the last report was handed to the USB stack,
- *             which starts an idle period.
+ * @idle_from_ms  Uptime when the current idle period started: when
+ *             the host took the last report, or when the USB stack
+ *             refused one while the bus was not suspended.
  */
 struct hid_host {
     uint8_t report[HID_REPORT_MAX];
     bool in_flight;
     bool ready;
     uint32_t idle_ms;
-    int64_t sent_ms;
+    int64_t idle_from_ms;
 };
 
 static struct hid_host hid_hosts[HID_IFACE_COUNT];
@@ -307,8 +308,9 @@ static void on_set_protocol(const struct device *dev, const uint8_t proto)
 }
 
 /*
- * The host took the report in flight on the interface of dev.  A bus
- * reset that cancels the report ends here too.
+ * The host took the report in flight on the interface of dev, which
+ * starts an idle period there.  A bus reset that cancels the report ends
+ * here too.
  *
  * The semaphore is given after the lock is released.  That is safe only
  * because the USB stack's thread is cooperative: the sender cannot run
@@ -317,10 +319,12 @@ static void on_set_protocol(const struct device *dev, const uint8_t proto)
 static void on_report_done(const struct device *dev, const uint8_t *const report)
 {
     const enum hid_iface_id id = iface_of(dev);
+    const int64_t now = k_uptime_get();
 
     K_SPINLOCK(&hid_lock) {
         memcpy(hid_hosts[id].report, report, hid_ifaces[id].size);
         hid_hosts[id].in_flight = false;
+        hid_hosts[id].idle_from_ms = now;
     }
     k_sem_give(hid_ifaces[id].taken);
 }
@@ -369,7 +373,7 @@ static bool repeats(const struct hid_host *host)
 /* Uptime when the next idle period of *host ends.  Call under hid_lock, while repeats(host). */
 static int64_t repeat_due_ms(const struct hid_host *host)
 {
-    return host->sent_ms + host->idle_ms;
+    return host->idle_from_ms + host->idle_ms;
 }
 
 /*
@@ -415,29 +419,26 @@ static bool presses(const struct hid_state *before, const struct hid_state *afte
     return pressed;
 }
 
-/*
- * Marks a report in flight on interface id, handed over at uptime now,
- * which starts an idle period there.  Returns when the period before it
- * started.
- */
-static int64_t begin_flight(enum hid_iface_id id, int64_t now)
+static void begin_flight(enum hid_iface_id id)
 {
-    int64_t before = 0;
-
     K_SPINLOCK(&hid_lock) {
-        before = hid_hosts[id].sent_ms;
         hid_hosts[id].in_flight = true;
-        hid_hosts[id].sent_ms = now;
     }
-    return before;
 }
 
-/* Takes back a refused report on interface id, with its idle period started at sent_ms. */
-static void end_flight(enum hid_iface_id id, int64_t sent_ms)
+/*
+ * Takes back a refused report on interface id.  restart_idle starts a new
+ * idle period there.
+ */
+static void end_flight(enum hid_iface_id id, bool restart_idle)
 {
+    const int64_t now = k_uptime_get();
+
     K_SPINLOCK(&hid_lock) {
         hid_hosts[id].in_flight = false;
-        hid_hosts[id].sent_ms = sent_ms;
+        if (restart_idle) {
+            hid_hosts[id].idle_from_ms = now;
+        }
     }
 }
 
@@ -458,16 +459,14 @@ static void end_flight(enum hid_iface_id id, int64_t sent_ms)
 static bool submit(enum hid_iface_id id, const struct hid_state *want)
 {
     const struct hid_iface *iface = &hid_ifaces[id];
-    const int64_t now = k_uptime_get();
-    int64_t period_before;
     int err;
 
     memcpy(iface->tx, want->report[id], iface->size);
     k_sem_reset(iface->taken);
-    period_before = begin_flight(id, now);
+    begin_flight(id);
     err = hid_device_submit_report(iface->dev, iface->size, iface->tx);
     if (err != 0) {
-        end_flight(id, err == -EPERM ? period_before : now);
+        end_flight(id, err != -EPERM);
         return false;
     }
     return k_sem_take(iface->taken, K_MSEC(HID_STALL_MS)) == 0;
