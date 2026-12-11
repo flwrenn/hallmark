@@ -372,8 +372,15 @@ static int64_t repeat_due_ms(const struct hid_host *host)
     return host->sent_ms + host->idle_ms;
 }
 
+/*
+ * What interface id needs before its host has the report of *want.  No
+ * repeat is due while the bus is suspended, so a repeat that falls due
+ * then goes out once the bus resumes.  The bus is read here, for each
+ * interface, because a stall on the interface before can last 100 ms.
+ */
 static enum hid_need need_of(enum hid_iface_id id, const struct hid_state *want)
 {
+    const bool asleep = usbd_is_suspended(&hid_usbd);
     const int64_t now = k_uptime_get();
     enum hid_need need = HID_NEED_NOTHING;
 
@@ -384,7 +391,7 @@ static enum hid_need need_of(enum hid_iface_id id, const struct hid_state *want)
             need = HID_NEED_WAIT;
         } else if (memcmp(want->report[id], host->report, hid_ifaces[id].size) != 0) {
             need = HID_NEED_SUBMIT;
-        } else if (repeats(host) && now >= repeat_due_ms(host)) {
+        } else if (!asleep && repeats(host) && now >= repeat_due_ms(host)) {
             need = HID_NEED_SUBMIT;
         }
     }
@@ -408,21 +415,29 @@ static bool presses(const struct hid_state *before, const struct hid_state *afte
     return pressed;
 }
 
-/* Marks a report in flight on interface id, which starts an idle period there. */
-static void begin_flight(enum hid_iface_id id)
+/*
+ * Marks a report in flight on interface id, handed over at uptime now,
+ * which starts an idle period there.  Returns when the period before it
+ * started.
+ */
+static int64_t begin_flight(enum hid_iface_id id, int64_t now)
 {
-    const int64_t now = k_uptime_get();
+    int64_t before = 0;
 
     K_SPINLOCK(&hid_lock) {
+        before = hid_hosts[id].sent_ms;
         hid_hosts[id].in_flight = true;
         hid_hosts[id].sent_ms = now;
     }
+    return before;
 }
 
-static void end_flight(enum hid_iface_id id)
+/* Takes back a refused report on interface id, with its idle period started at sent_ms. */
+static void end_flight(enum hid_iface_id id, int64_t sent_ms)
 {
     K_SPINLOCK(&hid_lock) {
         hid_hosts[id].in_flight = false;
+        hid_hosts[id].sent_ms = sent_ms;
     }
 }
 
@@ -434,18 +449,22 @@ static void end_flight(enum hid_iface_id id)
  *
  * Returns false when the report was refused, or when the host has not
  * taken it yet.  It then stays in flight, and the host receives it when
- * it next polls the interface.  A refused report still starts an idle
+ * it next polls the interface.  A report refused while the bus is
+ * suspended leaves the idle period as it was, so a repeat due during the
+ * suspend goes out on the resume.  Any other refusal starts an idle
  * period, so a refused repeat is not tried again at once.
  */
 static bool submit(enum hid_iface_id id, const struct hid_state *want)
 {
     const struct hid_iface *iface = &hid_ifaces[id];
+    const int64_t now = k_uptime_get();
+    int64_t period_before;
 
     memcpy(iface->tx, want->report[id], iface->size);
     k_sem_reset(iface->taken);
-    begin_flight(id);
+    period_before = begin_flight(id, now);
     if (hid_device_submit_report(iface->dev, iface->size, iface->tx) != 0) {
-        end_flight(id);
+        end_flight(id, usbd_is_suspended(&hid_usbd) ? period_before : now);
         return false;
     }
     return k_sem_take(iface->taken, K_MSEC(HID_STALL_MS)) == 0;
@@ -476,9 +495,8 @@ static bool submit(enum hid_iface_id id, const struct hid_state *want)
  *
  * An interface whose idle period is over is handed its report again, in
  * the same order.  The host already has that report, so a repeat cannot
- * put two changes out of order.  While the bus is suspended the USB
- * stack refuses a repeat like any report, and a repeat never wakes the
- * host.
+ * put two changes out of order.  A repeat that falls due while the bus
+ * is suspended waits for the resume, and a repeat never wakes the host.
  *
  * Returns false when the sender should look again within HID_RETRY_MS:
  * the host lacks a report of *want, a report is in flight, or a repeat
