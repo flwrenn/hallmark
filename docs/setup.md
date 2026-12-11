@@ -133,7 +133,7 @@ After the reset the board enumerates as USB `1209:0001` (`Hallmark Keyboard`, ma
 
 The fake scan presses no consumer key unless the mute check is built in. Two checks cover the consumer control:
 
-- **The host sees it.** This works with any build and changes nothing on the host. On macOS:
+- **The host sees it.** This works with any build of the central and changes nothing on the host. A peripheral build has no HID interface. On macOS:
 
   ```sh
   hidutil list | grep -i hallmark
