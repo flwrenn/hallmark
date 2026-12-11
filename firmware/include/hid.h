@@ -53,7 +53,8 @@
  *   - A key press wakes a host that suspended the bus, if the host
  *     allowed remote wakeup.  The host then receives the newest state, so
  *     the key that woke it arrives only if it is still down when the bus
- *     resumes.  A release wakes no host, so letting go of a sleep
+ *     resumes, unless its report was in flight when the bus suspended,
+ *     as above.  A release wakes no host, so letting go of a sleep
  *     shortcut does not wake it straight back up.
  *
  *   - A host that sets an idle rate on an interface receives that
