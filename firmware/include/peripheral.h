@@ -16,9 +16,10 @@
  * The link is one way.  The central sends nothing, so this module gives
  * the link no callback.
  *
- * The Power Manager (power.h) sets the scan rate.  A half with no key
- * down and no USB power scans, and so sends, less often.  The central
- * reads such a half as power.h describes.
+ * The Power Manager (power.h) sets the scan rate.  The cable of the link
+ * powers the peripheral, so the Power driver holds it at the ACTIVE
+ * period (power_hw.h), and it scans and sends as often as the central
+ * scans.
  *
  * tests/halves/ runs the same calls on the host, from a scan's samples to
  * the scan the central reads, without the driver and the UART.  No board
@@ -44,10 +45,9 @@ int peripheral_init(void);
 /**
  * Run one scan, send its depths, and take the scan's power step.
  *
- * Blocks for the scan, and for a battery reading when one is due.  The
- * send only starts here, and the packet is on the wire for PKT_SIZE byte
- * times after it starts.  Call from one thread, after peripheral_init()
- * returned 0.
+ * Blocks for the scan.  The send only starts here, and the packet is on
+ * the wire for PKT_SIZE byte times after it starts.  Call from one
+ * thread, after peripheral_init() returned 0.
  *
  * A scan whose send the transport refuses is not sent again.  The next
  * scan sends newer depths, and the central holds a half's last packet for

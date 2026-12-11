@@ -24,10 +24,7 @@ int peripheral_init(void)
     return link_init(NULL);
 }
 
-/*
- * The send starts before the power step, so a battery reading does not
- * delay the packet.
- */
+/* The send starts before the power step, so the step does not delay the packet. */
 uint32_t peripheral_scan(uint32_t now_ms)
 {
     struct he_scan_result scanned;

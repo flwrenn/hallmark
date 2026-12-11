@@ -12,10 +12,10 @@
  * he_scan_hw.c, peripheral.c, power_hw.c, transport.c, and central.c.
  * None of the five is compiled here.  The test takes no battery reading.
  *
- * The sending half is on battery.  It scans at he_scan_default_config
- * and slows at power_default_config, the settings the firmware runs
- * with.  The central reads once per millisecond, as a central on USB
- * does.
+ * The sending half is on battery, which no half of a wired keyboard is
+ * (power_hw.h).  It scans at he_scan_default_config and slows at
+ * power_default_config, the settings the firmware runs with.  The
+ * central reads once per millisecond, as a central on USB does.
  */
 
 #include "handoff.h"
