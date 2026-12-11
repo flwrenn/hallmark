@@ -206,7 +206,8 @@ static atomic_t hid_leds;
 
 /*
  * Given whenever the sender may have something new to do: a state
- * queued, an idle rate set, an interface configured, or the bus resumed.
+ * queued, an idle rate set, an interface configured, a report taken, or
+ * the bus resumed.
  */
 K_SEM_DEFINE(hid_work, 0, 1);
 
@@ -315,6 +316,8 @@ static void on_set_protocol(const struct device *dev, const uint8_t proto)
  * The semaphore is given after the lock is released.  That is safe only
  * because the USB stack's thread is cooperative: the sender cannot run
  * between the two, submit the next report, and take this give for it.
+ * hid_work is given too, for a sender that stopped waiting on taken and
+ * sleeps until a retry while the next idle period may end sooner.
  */
 static void on_report_done(const struct device *dev, const uint8_t *const report)
 {
@@ -327,6 +330,7 @@ static void on_report_done(const struct device *dev, const uint8_t *const report
         hid_hosts[id].idle_from_ms = now;
     }
     k_sem_give(hid_ifaces[id].taken);
+    k_sem_give(&hid_work);
 }
 
 static const struct hid_device_ops hid_keyboard_ops = {
