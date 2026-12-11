@@ -76,7 +76,7 @@ static int scan_source_start(void)
         return err;
     }
     LOG_INF("Real scan: the %s half is the central, the other half is on UART0",
-            IS_ENABLED(CONFIG_CENTRAL_HALF_RIGHT) ? "right" : "left");
+            IS_ENABLED(CONFIG_HALF_RIGHT) ? "right" : "left");
     return 0;
 }
 

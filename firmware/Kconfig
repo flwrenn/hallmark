@@ -1,17 +1,17 @@
-choice CENTRAL_HALF
-	prompt "Which half the central is"
-	default CENTRAL_HALF_LEFT
+choice HALF
+	prompt "Which half this board is"
+	default HALF_LEFT
 	help
-	  The central is the half on USB.  It scans its own keys, receives the
-	  other half's keys over the link, and sends the reports to the host.
-	  Its own scan enters the merge as this half, and a packet from the
-	  link counts only when it carries the other half's id.  Left is only
-	  the default.  Either half can be the central.
+	  A board sends its own keys under this half's id, and a packet from
+	  the link counts only when it carries the other half's id.  On the
+	  central, the half on USB, the board's own scan enters the merge as
+	  this half.  Left is only the default.  Either half can be the
+	  central.
 
-config CENTRAL_HALF_LEFT
+config HALF_LEFT
 	bool "Left"
 
-config CENTRAL_HALF_RIGHT
+config HALF_RIGHT
 	bool "Right"
 
 endchoice

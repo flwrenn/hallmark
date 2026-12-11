@@ -11,10 +11,10 @@
  *                              handoff_take() ──▸ merge_put()   │
  *                                                          merge_read()
  *
- * CONFIG_CENTRAL_HALF_LEFT or CONFIG_CENTRAL_HALF_RIGHT says which half
- * the central is.  Its own scan goes to the merge as a frame of that
- * half.  The handoff listens for the other half and drops a packet that
- * carries the central's own half id.
+ * CONFIG_HALF_LEFT or CONFIG_HALF_RIGHT says which half this board is.
+ * Its own scan goes to the merge as a frame of that half.  The handoff
+ * listens for the other half and drops a packet that carries the
+ * central's own half id.
  *
  * The transport calls back from an interrupt.  The nRF UARTE driver
  * raises that callback from the UARTE interrupt and, through its receive
