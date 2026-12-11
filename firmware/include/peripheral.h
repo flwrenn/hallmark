@@ -18,8 +18,8 @@
  *
  * The Power Manager (power.h) sets the scan rate.  The cable of the link
  * powers the peripheral, so the Power driver holds it at the ACTIVE
- * period (power_hw.h), and it scans and sends as often as the central
- * scans.
+ * period (power_hw.h), and it scans and sends as often as a central on
+ * USB power scans.
  *
  * tests/halves/ runs the same calls on the host, from a scan's samples to
  * the scan the central reads, without the driver and the UART.  No board
