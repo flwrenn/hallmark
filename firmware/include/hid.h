@@ -56,7 +56,10 @@
  *     soon as the device starts the wakeup signal, so the key that woke
  *     the host reaches it if it is still down then, as it is after any
  *     press but the shortest.  A release wakes no host, so letting go
- *     of a sleep shortcut does not wake it straight back up.
+ *     of a sleep shortcut does not wake it straight back up.  The test
+ *     is on the reports, so with a keymap_socd_pairs entry, releasing
+ *     the later key of a pair brings back the earlier one, still held,
+ *     and that counts as a press.  The default layout has no such pair.
  *
  *   - A host that sets an idle rate on an interface receives that
  *     interface's report again each time the rate passes after it took
