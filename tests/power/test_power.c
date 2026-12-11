@@ -1,7 +1,8 @@
 /*
  * Unit tests for the Power Manager.  One half's scans go in, and its
  * state and scan period come out.  A VDDHDIV5 sample goes in, and
- * millivolts come out.
+ * millivolts come out.  The time goes in, and whether a battery reading
+ * is due comes out.
  *
  * The policy tests run on cfg, a fixture with short timeouts and its own
  * wake depth, so they do not move when a bench changes
@@ -23,9 +24,10 @@
 /* Fixture                                                               */
 /* --------------------------------------------------------------------- */
 
-#define WAKE           50
-#define IDLE_AFTER_MS  100
-#define SLEEP_AFTER_MS 1000
+#define WAKE             50
+#define IDLE_AFTER_MS    100
+#define SLEEP_AFTER_MS   1000
+#define BATTERY_EVERY_MS 300
 
 #define T0  1000
 #define KEY HE_SCAN_K08
@@ -35,6 +37,7 @@ static const struct power_config cfg = {
         .idle_after_ms = IDLE_AFTER_MS,
         .sleep_after_ms = SLEEP_AFTER_MS,
         .period_us = {[POWER_ACTIVE] = 1000, [POWER_IDLE] = 5000, [POWER_SLEEP] = 20000},
+        .battery_every_ms = BATTERY_EVERY_MS,
 };
 
 static struct power power;
@@ -407,6 +410,73 @@ void test_a_reading_is_valid_only_on_battery_and_keeps_its_millivolts(void)
 }
 
 /* --------------------------------------------------------------------- */
+/* Tests: when a battery reading is due                                  */
+/* --------------------------------------------------------------------- */
+
+void test_the_next_reading_is_due_battery_every_ms_after_the_last_and_not_before(void)
+{
+    TEST_ASSERT_TRUE(power_battery_due(&power, false, T0));
+
+    TEST_ASSERT_FALSE(power_battery_due(&power, false, T0 + 1));
+    TEST_ASSERT_FALSE(power_battery_due(&power, false, T0 + BATTERY_EVERY_MS - 1));
+    TEST_ASSERT_TRUE(power_battery_due(&power, false, T0 + BATTERY_EVERY_MS));
+    TEST_ASSERT_FALSE(power_battery_due(&power, false, T0 + BATTERY_EVERY_MS + 1));
+}
+
+void test_a_reading_that_comes_late_restarts_the_period_from_itself(void)
+{
+    TEST_ASSERT_TRUE(power_battery_due(&power, false, T0));
+    TEST_ASSERT_TRUE(power_battery_due(&power, false, T0 + BATTERY_EVERY_MS + 70));
+
+    TEST_ASSERT_FALSE(power_battery_due(&power, false, T0 + 2 * BATTERY_EVERY_MS + 69));
+    TEST_ASSERT_TRUE(power_battery_due(&power, false, T0 + 2 * BATTERY_EVERY_MS + 70));
+}
+
+void test_no_reading_is_due_on_usb_power(void)
+{
+    TEST_ASSERT_FALSE(power_battery_due(&power, true, T0));
+    TEST_ASSERT_FALSE(power_battery_due(&power, true, T0 + BATTERY_EVERY_MS));
+    TEST_ASSERT_FALSE(power_battery_due(&power, true, T0 + 10 * BATTERY_EVERY_MS));
+}
+
+void test_a_reading_is_due_on_the_first_scan_after_usb_power_goes(void)
+{
+    TEST_ASSERT_FALSE(power_battery_due(&power, true, T0));
+
+    TEST_ASSERT_TRUE(power_battery_due(&power, false, T0 + 1));
+}
+
+void test_usb_power_that_comes_and_goes_inside_a_period_brings_no_extra_reading(void)
+{
+    TEST_ASSERT_TRUE(power_battery_due(&power, false, T0));
+    TEST_ASSERT_FALSE(power_battery_due(&power, true, T0 + 10));
+
+    TEST_ASSERT_FALSE(power_battery_due(&power, false, T0 + 20));
+    TEST_ASSERT_TRUE(power_battery_due(&power, false, T0 + BATTERY_EVERY_MS));
+}
+
+void test_the_battery_period_counts_across_a_clock_wrap(void)
+{
+    uint32_t before_wrap = UINT32_MAX - 99;
+
+    power_init(&power, &cfg, before_wrap);
+    TEST_ASSERT_TRUE(power_battery_due(&power, false, before_wrap));
+
+    TEST_ASSERT_FALSE(power_battery_due(&power, false, before_wrap + BATTERY_EVERY_MS - 1));
+    TEST_ASSERT_TRUE(power_battery_due(&power, false, before_wrap + BATTERY_EVERY_MS));
+}
+
+void test_init_makes_a_reading_due_again(void)
+{
+    TEST_ASSERT_TRUE(power_battery_due(&power, false, T0));
+    TEST_ASSERT_FALSE(power_battery_due(&power, false, T0 + 1));
+
+    power_init(&power, &cfg, T0 + 2);
+
+    TEST_ASSERT_TRUE(power_battery_due(&power, false, T0 + 2));
+}
+
+/* --------------------------------------------------------------------- */
 /* Runner                                                                */
 /* --------------------------------------------------------------------- */
 
@@ -452,6 +522,14 @@ int main(void)
     RUN_TEST(test_millivolts_round_to_the_nearest);
     RUN_TEST(test_the_sample_nearest_a_full_cell_reads_4200_millivolts);
     RUN_TEST(test_a_reading_is_valid_only_on_battery_and_keeps_its_millivolts);
+
+    RUN_TEST(test_the_next_reading_is_due_battery_every_ms_after_the_last_and_not_before);
+    RUN_TEST(test_a_reading_that_comes_late_restarts_the_period_from_itself);
+    RUN_TEST(test_no_reading_is_due_on_usb_power);
+    RUN_TEST(test_a_reading_is_due_on_the_first_scan_after_usb_power_goes);
+    RUN_TEST(test_usb_power_that_comes_and_goes_inside_a_period_brings_no_extra_reading);
+    RUN_TEST(test_the_battery_period_counts_across_a_clock_wrap);
+    RUN_TEST(test_init_makes_a_reading_due_again);
 
     return UNITY_END();
 }
