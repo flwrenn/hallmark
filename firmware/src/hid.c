@@ -237,15 +237,16 @@ static int on_get_report(const struct device *dev, const uint8_t type, const uin
 
 /*
  * The only report a host sets is the keyboard's output report, the lock
- * LED byte, which has the same layout in boot and report protocol.
+ * LED byte, which has the same layout in boot and report protocol.  It
+ * has no report ID, so a request that names one, or that is not one
+ * byte long, is not that report.
  */
 static int on_set_report(const struct device *dev, const uint8_t type, const uint8_t id,
                          const uint16_t len, const uint8_t *const buf)
 {
     ARG_UNUSED(dev);
-    ARG_UNUSED(id);
 
-    if (type != HID_REPORT_TYPE_OUTPUT || len < HID_LED_REPORT_SIZE) {
+    if (type != HID_REPORT_TYPE_OUTPUT || id != 0 || len != HID_LED_REPORT_SIZE) {
         return -ENOTSUP;
     }
     atomic_set(&hid_leds, buf[0]);
