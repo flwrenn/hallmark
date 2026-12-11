@@ -7,6 +7,7 @@
  * the handoff between the link (link.h) and the merge (handoff.h).
  *
  *   own keys:    he_scan_hw_run() ────────────────────────▸ merge_put()
+ *                         └──▸ power_hw_scan() ──▸ the time to the next scan
  *   other half:  transport ──▸ handoff_put()                    │
  *                              handoff_take() ──▸ merge_put()   │
  *                                                          merge_read()
@@ -33,7 +34,7 @@
 #include <stdint.h>
 
 /**
- * Start the central's own scan and the link.
+ * Start the central's own scan, its power state, and the link.
  *
  * Call once, before central_scan().  he_scan_hw_init() starts the
  * calibration of this half's keys, which averages their rest level over
@@ -47,14 +48,21 @@ int central_init(void);
  * Run one scan and write the depth of every position.
  *
  * Scans the central's own keys, takes the other half's newest packet,
- * and reads the merge.  Blocks for the central's own scan.  Call from one
- * thread, once per scan period, after central_init() returned 0.
+ * reads the merge, and takes the scan's power step.  Blocks for the
+ * central's own scan, and for a battery reading when one is due, which
+ * is never on USB power.  Call from one thread, after central_init()
+ * returned 0.
  *
  * @now_ms  When the scan is taken, on the k_uptime_get_32() clock.  The
  *          other half's packets are stamped on that clock as they arrive.
  * @depth   Receives every position, indexed by enum keymap_pos, as
  *          merge_read() writes it.  pipeline_scan_depth() takes it.
+ *
+ * Returns the time from this scan to the next, in microseconds, as
+ * power_hw_scan() gives it for the central's own keys.  On USB power
+ * that is the ACTIVE period (power_hw.h).  The next scan is due that
+ * long after this one was due, not after this call returns.
  */
-void central_scan(uint32_t now_ms, uint16_t depth[KEYMAP_KEYS]);
+uint32_t central_scan(uint32_t now_ms, uint16_t depth[KEYMAP_KEYS]);
 
 #endif /* CENTRAL_H */
