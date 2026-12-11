@@ -29,6 +29,21 @@ static bool usb_power(void)
 }
 
 /*
+ * Whether this half has power that is not a battery, which holds the
+ * policy in ACTIVE.
+ *
+ * The link is a cable, and the cable powers the peripheral, so a wired
+ * peripheral has no battery to save and scans as fast as the central.
+ * The VBUS bit cannot say so: it sees the board's own USB connector, not
+ * the cable.  The role says so in its place.  The central has the
+ * connector, and the bit answers for it.
+ */
+static bool external_power(void)
+{
+    return IS_ENABLED(CONFIG_ROLE_PERIPHERAL) || usb_power();
+}
+
+/*
  * USB power is read before and after the conversion, and the reading is
  * valid only when neither read saw it.  A cable plugged in and pulled
  * again between the two reads is not seen.
@@ -50,7 +65,7 @@ static void log_battery_reading(void)
 
 uint32_t power_hw_scan(const uint16_t depth[HE_SCAN_KEYS], uint32_t now_ms)
 {
-    bool external = usb_power();
+    bool external = external_power();
     uint32_t period_before_us = power_period_us(&power);
     uint32_t period_us;
 

@@ -13,18 +13,23 @@
  * follows the policy.  A build with CONFIG_FAKE_SCAN=y compiles this
  * module and never calls it.
  *
- * USB power is the VBUS detect bit of the POWER peripheral's
- * USBREGSTATUS register, which follows the nRF52840's VBUS pin.  The
- * cable between the halves is not expected to reach that pin, so a
- * peripheral that takes its power from the cable would count as a half
- * on battery.  Not checked on a board.  The battery sample comes from
- * the HE Scan driver (he_scan_hw.h), which owns the SAADC.
+ * A wired keyboard does not slow.  External power holds the policy in
+ * ACTIVE, and both halves of a wired keyboard have it:
  *
- * What the central's period follows.  The policy sees the central's own
- * keys, not the other half's.  USB power holds the policy in ACTIVE, so
- * a central on USB scans at the ACTIVE period whatever its keys do.  A
- * central without USB power would slow while only the other half's keys
- * move.  central.h takes the central to be the half on USB.
+ *   Central     USB power, read from the VBUS detect bit of the POWER
+ *               peripheral's USBREGSTATUS register.  The policy sees the
+ *               central's own keys, not the other half's, so a central
+ *               without USB power would slow while only the other half's
+ *               keys move.  central.h takes the central to be the half
+ *               on USB.
+ *   Peripheral  The cable of the link powers it, and the VBUS bit does
+ *               not see the cable, so a peripheral build counts as on
+ *               external power without reading the bit.  A link with no
+ *               cable has to change this.
+ *
+ * So the slow states and the battery reading wait for a half that runs
+ * from a battery.  The battery sample comes from the HE Scan driver
+ * (he_scan_hw.h), which owns the SAADC.
  *
  * No board has run this module.
  */
