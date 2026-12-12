@@ -126,7 +126,9 @@ How a build selects its role was compared on throwaway builds of the UF2 variant
 | Sources picked by role, HID class left on | 66364 B | 24504 B | Links. The HID class is in the image and nothing registers it. |
 | Sources picked by role, HID class off | 63928 B | 23768 B | The one built. No symbol of `hid.c`, the keymap, or the HID class is in the image. |
 
-The second row is the prototype's size, not the firmware's. The prototype was thrown away and is not in the repository. The last two rows are builds of the firmware when the role was added, before the Power Manager was wired into the scan loops. The central's image was 72812 B and 28392 B in every row, the same as before the role existed. With the Power Manager wired in, the peripheral's image is 64528 B and 23792 B and the central's is 73396 B and 28416 B. These are link sizes. No board has run any of the images.
+The second row gives the size of a discarded prototype. The last two rows show the firmware when the peripheral role was added. The central used 72812 B of flash and 28392 B of RAM in every row, the same as before the role existed.
+
+When the Power Manager joined the scan loops, the UF2 builds used 64528 B of flash and 23792 B of RAM on the peripheral and 74300 B of flash and 28464 B of RAM on the central. The central also gained HID wakeup, lock LEDs, and idle repeats between these builds. These are link sizes. No board has run any of the images.
 
 Not built or not measured:
 
