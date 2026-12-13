@@ -61,21 +61,27 @@ static inline uint16_t stage3_frame_skipped(const struct pkt_frame *frame)
                       (frame->depth[STAGE3_SKIP_INDEX2] << STAGE3_WORD_BITS));
 }
 
+static inline bool stage3_frame_matches(const struct pkt_frame *frame,
+                                        const struct pkt_frame *expected)
+{
+    if (frame->half != expected->half) {
+        return false;
+    }
+    for (int k = 0; k < PKT_KEY_COUNT; k++) {
+        if (frame->depth[k] != expected->depth[k]) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /* True when frame is exactly what stage3_frame_make() builds for its own tick and skip count. */
 static inline bool stage3_frame_intact(const struct pkt_frame *frame)
 {
     struct pkt_frame expected;
 
     stage3_frame_make(stage3_frame_tick(frame), stage3_frame_skipped(frame), &expected);
-    if (frame->half != expected.half) {
-        return false;
-    }
-    for (int k = 0; k < PKT_KEY_COUNT; k++) {
-        if (frame->depth[k] != expected.depth[k]) {
-            return false;
-        }
-    }
-    return true;
+    return stage3_frame_matches(frame, &expected);
 }
 
 #endif
