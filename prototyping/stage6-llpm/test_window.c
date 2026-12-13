@@ -1,4 +1,6 @@
 #include "window.h"
+
+#undef NDEBUG
 #include <assert.h>
 
 int main(void)

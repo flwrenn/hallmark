@@ -1,5 +1,6 @@
 #include "channels.h"
 
+#undef NDEBUG
 #include <assert.h>
 
 #define CHANNEL(c) (UINT64_C(1) << (c))
