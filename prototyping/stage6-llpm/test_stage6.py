@@ -159,7 +159,7 @@ class Measure(unittest.TestCase):
         printed = io.StringIO()
         with tempfile.TemporaryDirectory() as out:
             args = argparse.Namespace(port="central", wait=0, avoid="", adapt=False,
-                                      control=False, interleave=False, runs=3, packets=10000,
+                                      control=False, interleave=False, dual=False, runs=3, packets=10000,
                                       pings=100, label="lost", out=out)
             with mock.patch.object(stage6, "Board", lambda port: LostLink()), \
                     mock.patch.object(stage6.time, "sleep"), \
@@ -177,6 +177,7 @@ class Interleave(unittest.TestCase):
     def measure(self, out, lines):
         class Replay(LostLink):
             run = stage6.Board.run
+            read_run = stage6.Board.read_run
             send = mock.Mock()
             read_line = mock.Mock(side_effect=lines)
 
@@ -223,6 +224,98 @@ class Interleave(unittest.TestCase):
                 runs = json.load(f)["measurements"][0]["runs"]
         self.assertEqual(len(runs), 2)
         self.assertEqual(runs[1]["adaptation"]["restore_err"], -5)
+
+
+class Dual(unittest.TestCase):
+    def setUp(self):
+        out = tempfile.TemporaryDirectory()
+        self.addCleanup(out.cleanup)
+        self.out = out.name
+        self.printed = io.StringIO()
+        self.port = mock.Mock()
+
+    def measure(self, replies, *options):
+        argv = ["stage6.py", "measure", "--dual", "--port", "central", "--runs", "1",
+                "--out", self.out, *options]
+        self.port.readline.side_effect = replies
+        with mock.patch.object(stage6.serial, "Serial", return_value=self.port, create=True), \
+                mock.patch.object(stage6.time, "sleep"), mock.patch.object(sys, "argv", argv), \
+                contextlib.redirect_stdout(self.printed), contextlib.redirect_stderr(io.StringIO()):
+            stage6.main()
+
+    def saved(self):
+        with open(glob.glob(os.path.join(self.out, "*.json"))[0]) as f:
+            return json.load(f)["measurements"][0]["runs"]
+
+    def info(self, power=8):
+        return (f"INFO,ready=1,links=2,tx_dbm={power},peer=A,second_peer=B,"
+                "reported_interval_us=4161250,second_reported_interval_us=4161250").encode()
+
+    def window(self, peer, handle, finished=1, err=0, **kwargs):
+        yield (f"LINK,peer={peer},handle={handle},interval_err={err},start_seq=42,"
+               f"finished={finished}").encode()
+        yield b"GAPS,ms0=0,ms1=10"
+        yield b"CHANNELS,c0=0/20"
+        yield b"MISSES,n=0"
+        reply = run(**kwargs)
+        yield ("RUN," + ",".join(f"{k}={v}" for k, v in reply.items()
+                                 if isinstance(v, int))).encode()
+
+    def test_both_intervals_and_delivery_follow_peer_across_swapped_handles(self):
+        self.measure([self.info(), *self.window("A", 5),
+                      *self.window("B", 42, interval_us=2000, lost=5000),
+                      self.info(), *self.window("B", 5, interval_us=2000, lost=5000),
+                      *self.window("A", 42)], "--runs", "2")
+        self.assertEqual([call.args[0] for call in self.port.write.call_args_list],
+                         [b"\n", b"info\n", b"dual 10000\n", b"info\n", b"dual 10000\n"])
+        runs = self.saved()
+        self.assertEqual([(r["peer"], r["pair"], r["interval_us"], r["delivery"]) for r in runs],
+                         [("A", 1, 1000, 1), ("B", 1, 2000, .5),
+                          ("B", 2, 2000, .5), ("A", 2, 1000, 1)])
+        self.assertIn("20000/20000 (100.000%)", self.printed.getvalue())
+        self.assertIn("10000/20000 (50.000%)", self.printed.getvalue())
+
+    def test_interruption_invalidates_both_rates_and_keeps_each_count(self):
+        self.measure([self.info(), *self.window("A", 5, finished=0, lost=100),
+                      *self.window("B", 42, finished=0, lost=500, connected=0)])
+        self.assertEqual([(r["received"], r["delivery"]) for r in self.saved()],
+                         [(9900, None), (9500, None)])
+        self.assertNotIn("PASS", self.printed.getvalue())
+        self.assertIn("link dropped", self.printed.getvalue())
+
+    def test_failed_interval_request_still_measures_fallback_and_missing_reports(self):
+        self.measure([self.info(), *self.window("A", 5, err=-5, interval_us=10000),
+                      *self.window("B", 42, reports=0, events=0)])
+        a, b = self.saved()
+        self.assertEqual(a["interval_us"], 10000)
+        self.assertIsNone(b["interval_us"])
+        self.assertIn("1 ms request failed (-5)", self.printed.getvalue())
+        self.assertIn("inconclusive", self.printed.getvalue())
+
+    def test_incomplete_serial_pair_is_saved_without_a_pass(self):
+        with self.assertRaises(TimeoutError):
+            self.measure([self.info(), *self.window("A", 5), TimeoutError()])
+        self.assertFalse(self.saved()[0]["pair_complete"])
+        self.assertNotIn("PASS", self.printed.getvalue())
+
+    def test_rejects_duplicate_peer_or_handle(self):
+        for peer, handle in (("A", 42), ("B", 5)):
+            with self.assertRaises(SystemExit):
+                self.measure([self.info(), *self.window("A", 5), *self.window(peer, handle)])
+        self.assertNotIn("PASS", self.printed.getvalue())
+
+    def test_rejects_short_windows_or_single_link_options_before_opening_port(self):
+        for options in (("--packets", "9999"), ("--runs", "0"), ("--adapt",),
+                        ("--control",), ("--interleave",), ("--avoid", "1")):
+            with self.assertRaises(SystemExit):
+                self.measure([], *options)
+        self.port.write.assert_not_called()
+
+    def test_requires_two_link_central_at_full_power(self):
+        for info in (self.info(0), b"INFO,ready=1,tx_dbm=8"):
+            with self.assertRaises(SystemExit):
+                self.measure([info])
+        self.assertNotIn(mock.call(b"dual 10000\n"), self.port.write.call_args_list)
 
 
 class Flash(unittest.TestCase):
