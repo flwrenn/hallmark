@@ -75,3 +75,11 @@ add_subdirectory(merge)
 add_subdirectory(handoff)
 add_subdirectory(halves)
 add_subdirectory(fake_scan)
+
+set(STAGE6_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../prototyping/stage6-llpm)
+foreach(module channels window)
+    add_executable(test_stage6_${module}
+        ${STAGE6_DIR}/src/${module}.c ${STAGE6_DIR}/test_${module}.c)
+    target_include_directories(test_stage6_${module} PRIVATE ${STAGE6_DIR}/src)
+    add_test(NAME stage6_${module} COMMAND test_stage6_${module})
+endforeach()
