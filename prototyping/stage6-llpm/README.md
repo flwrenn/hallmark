@@ -97,7 +97,7 @@ At 7.5 ms the link sends several packets per event, so the three-packet limit dr
 - Timestamps come from the 32768 Hz system clock, so one reading is good to about 30 us.
 - The link is encrypted without authentication, as in the sample, and nothing is bonded.
 - On a link that is about to drop, a `run` can take up to 50 s to answer while the stack times out.
-- The central reports whether the link is up after it has read the RSSI and unsubscribed. A link that drops in that time, after the window's last tick, makes a finished window read `INCOMPLETE`. The error is on the failing side.
+- The central records any disconnect through the RSSI read, unsubscribe, and channel reset. A drop after the last tick can mark a finished window `INCOMPLETE`. Reconnecting before the report cannot turn an interrupted window into a delivery rate.
 - The peripheral restarts its stream at 0 only if it saw the stop first. The central waits for the unsubscribe to complete and then 200 ms before it answers, which covers this.
 
 ## Serial protocol
