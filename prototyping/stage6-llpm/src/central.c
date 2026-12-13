@@ -3,9 +3,10 @@
  * `run` counts the peripheral's 1 kHz stream and the connection events that
  * carried it, `latency` times round trips through Nordic's latency service,
  * `interval` switches the connection interval, and `chmap` picks the data
- * channels.
+ * channels. `adaptive` changes the map during one stream window.
  */
 
+#include "channels.h"
 #include "stage6.h"
 
 #include <zephyr/bluetooth/bluetooth.h>
@@ -33,7 +34,9 @@
 #define UNSUBSCRIBE_TIMEOUT_S  35
 #define UNSUBSCRIBE_SETTLE_MS  200
 #define GAP_BUCKETS            10
-#define DATA_CHANNELS          37
+#define MAP_PERIOD_MS          1000
+#define MAP_SETTLE_MS          25
+#define MAP_LOG                16
 #define MISS_LOG               48
 #define PING_DEFAULT           100
 #define PING_MAX               10000
@@ -69,11 +72,25 @@ struct run {
     uint32_t crc_err;
     uint32_t nak;
     uint32_t rx_timeout;
-    uint16_t channel_events[DATA_CHANNELS];
-    uint16_t channel_missed[DATA_CHANNELS];
+    uint32_t channel_events[STAGE6_CHANNELS];
+    uint32_t channel_missed[STAGE6_CHANNELS];
     uint32_t missed;
     uint32_t miss_at[MISS_LOG];
     bool done;
+    bool adaptive;
+    struct stage6_sample sample;
+    int64_t sample_after_us;
+    uint32_t decisions;
+    uint32_t changes;
+    uint32_t errors;
+    int restore_err;
+    struct {
+        uint64_t mask;
+        uint32_t ms;
+        uint32_t reports;
+        uint32_t missed;
+        int err;
+    } log[MAP_LOG];
 };
 
 const char stage6_role_name[] = "central";
@@ -87,6 +104,9 @@ static bool ready;
 static int discovery_err;
 
 static struct run run;
+static struct k_spinlock sample_lock;
+static uint64_t channel_mask = STAGE6_ALL_CHANNELS;
+static int64_t next_map_us;
 static atomic_t run_active;
 static K_SEM_DEFINE(run_done, 0, 1);
 
@@ -190,11 +210,20 @@ static void run_count_event(const sdc_hci_subevent_vs_qos_conn_event_report_t *e
     run.crc_err += evt->crc_error_count;
     run.nak += evt->nak_count;
     run.rx_timeout += evt->rx_timeout;
-    if (evt->channel_index >= DATA_CHANNELS) {
+    if (evt->channel_index >= STAGE6_CHANNELS) {
         return;
     }
+    bool missed = evt->crc_error_count > 0 || evt->rx_timeout;
+
+    if (run.adaptive) {
+        K_SPINLOCK(&sample_lock) {
+            if (now >= run.sample_after_us) {
+                stage6_observe(&run.sample, evt->channel_index, missed);
+            }
+        }
+    }
     run.channel_events[evt->channel_index]++;
-    if (evt->crc_error_count > 0 || evt->rx_timeout) {
+    if (missed) {
         run.channel_missed[evt->channel_index]++;
         if (run.missed < MISS_LOG) {
             run.miss_at[run.missed] = run.events;
@@ -266,12 +295,20 @@ static uint32_t parse_count(const char *arg, uint32_t fallback, uint32_t max)
 
 static void run_print(bool timed_out, int rssi_err, int8_t rssi)
 {
+    if (run.adaptive) {
+        for (size_t i = 0; i < MIN(run.decisions, MAP_LOG); i++) {
+            printk("MAP,ms=%u,mask=%010llx,reports=%u,missed=%u,err=%d\n", run.log[i].ms,
+                   run.log[i].mask, run.log[i].reports, run.log[i].missed, run.log[i].err);
+        }
+        printk("ADAPT,decisions=%u,changes=%u,errors=%u,restore_err=%d\n", run.decisions,
+               run.changes, run.errors, run.restore_err);
+    }
     printk("GAPS");
     for (size_t i = 0; i < GAP_BUCKETS; i++) {
         printk(",ms%u=%u", (unsigned int)i, run.gap_ms[i]);
     }
     printk("\nCHANNELS");
-    for (size_t i = 0; i < DATA_CHANNELS; i++) {
+    for (size_t i = 0; i < STAGE6_CHANNELS; i++) {
         printk(",c%u=%u/%u", (unsigned int)i, run.channel_missed[i], run.channel_events[i]);
     }
     printk("\nMISSES,n=%u", run.missed);
@@ -287,6 +324,95 @@ static void run_print(bool timed_out, int rssi_err, int8_t rssi)
            run.rx_timeout, rssi_err, rssi, timed_out, stage6_conn != NULL);
 }
 
+/* LE Set Host Channel Classification requires one second between commands, even across runs. */
+static int set_channels(uint64_t mask)
+{
+    uint8_t map[5];
+    int err;
+
+    if (mask == channel_mask) {
+        return 0;
+    }
+    if (now_us() < next_map_us) {
+        k_sleep(K_TIMEOUT_ABS_US(next_map_us));
+    }
+    sys_put_le40(mask, map);
+    err = bt_le_set_chan_map(map);
+    next_map_us = now_us() + MAP_PERIOD_MS * USEC_PER_MSEC;
+    if (err == 0) {
+        channel_mask = mask;
+    }
+    return err;
+}
+
+/* The command thread owns the policy and synchronous HCI calls. Only the sample
+ * crosses into the report callback. Keep counting all events for delivery while
+ * the new classification propagates through the link layer. */
+static void update_channels(struct stage6_policy *policy, uint32_t elapsed_ms)
+{
+    struct stage6_policy next = *policy;
+    struct stage6_sample sample;
+    uint64_t mask;
+    int err = 0;
+
+    K_SPINLOCK(&sample_lock) {
+        sample = run.sample;
+        run.sample = (struct stage6_sample){0};
+    }
+    mask = stage6_choose(&next, &sample);
+    if (mask != channel_mask) {
+        err = set_channels(mask);
+        if (err == 0) {
+            int64_t after = now_us() + MAP_SETTLE_MS * USEC_PER_MSEC;
+
+            K_SPINLOCK(&sample_lock) {
+                run.sample = (struct stage6_sample){0};
+                run.sample_after_us = after;
+            }
+            run.changes++;
+        } else {
+            run.errors++;
+        }
+    }
+    if (err == 0) {
+        *policy = next;
+    }
+    if (run.decisions < MAP_LOG) {
+        size_t i = run.decisions;
+
+        run.log[i].ms = elapsed_ms;
+        run.log[i].mask = mask;
+        run.log[i].err = err;
+        for (size_t c = 0; c < STAGE6_CHANNELS; c++) {
+            run.log[i].reports += sample.events[c];
+            run.log[i].missed += sample.missed[c];
+        }
+    }
+    run.decisions++;
+}
+
+static bool wait_for_run(uint32_t timeout_ms)
+{
+    struct stage6_policy policy = {0};
+    int64_t start = now_us();
+    int64_t deadline = start + (int64_t)timeout_ms * USEC_PER_MSEC;
+
+    if (!run.adaptive) {
+        return k_sem_take(&run_done, K_MSEC(timeout_ms)) != 0;
+    }
+    for (;;) {
+        int64_t wake = MIN(deadline, now_us() + MAP_PERIOD_MS * USEC_PER_MSEC);
+
+        if (k_sem_take(&run_done, K_TIMEOUT_ABS_US(wake)) == 0) {
+            return false;
+        }
+        if (now_us() >= deadline) {
+            return true;
+        }
+        update_channels(&policy, (now_us() - start) / USEC_PER_MSEC);
+    }
+}
+
 /*
  * Subscribing starts the peripheral's stream at seq 0 and unsubscribing stops
  * it. bt_gatt_unsubscribe() zeroes the value it was given, so each run sets it
@@ -296,7 +422,7 @@ static void run_print(bool timed_out, int rssi_err, int8_t rssi)
  * settle time after that lets the peripheral's stream thread see the stop
  * before the next run restarts it.
  */
-static void cmd_run(const char *arg)
+static void cmd_run(const char *arg, bool adaptive)
 {
     uint32_t n = parse_count(arg, 0, RUN_MAX_PACKETS);
     int8_t rssi = 0;
@@ -312,7 +438,12 @@ static void cmd_run(const char *arg)
         printk("ERR,not ready: no connection with the stream discovered\n");
         return;
     }
+    if (adaptive && channel_mask != STAGE6_ALL_CHANNELS) {
+        printk("ERR,adaptive needs all channels; use chmap 1fffffffff\n");
+        return;
+    }
     memset(&run, 0, sizeof(run));
+    run.adaptive = adaptive;
     run.expected = n;
     k_sem_reset(&run_done);
     k_sem_reset(&unsubscribed);
@@ -324,13 +455,16 @@ static void cmd_run(const char *arg)
         printk("ERR,subscribe failed %d\n", err);
         return;
     }
-    timed_out =
-            k_sem_take(&run_done, K_MSEC(n * MSEC_PER_SEC / STAGE6_RATE_HZ + RUN_GRACE_MS)) != 0;
+    timed_out = wait_for_run(n * MSEC_PER_SEC / STAGE6_RATE_HZ + RUN_GRACE_MS);
     atomic_set(&run_active, 0);
     rssi_err = stage6_conn != NULL ? read_rssi(&rssi) : -ENOTCONN;
     if (stage6_conn != NULL && bt_gatt_unsubscribe(stage6_conn, &stream_sub) == 0) {
         k_sem_take(&unsubscribed, K_SECONDS(UNSUBSCRIBE_TIMEOUT_S));
         k_msleep(UNSUBSCRIBE_SETTLE_MS);
+    }
+    if (adaptive && channel_mask != STAGE6_ALL_CHANNELS) {
+        run.restore_err = set_channels(STAGE6_ALL_CHANNELS);
+        k_msleep(MAP_SETTLE_MS);
     }
     run_print(timed_out, rssi_err, rssi);
 }
@@ -448,15 +582,13 @@ static void cmd_chmap(const char *arg)
 {
     char *end;
     unsigned long long mask = strtoull(arg, &end, 16);
-    uint8_t map[5];
     int err;
 
-    if (arg[0] == '\0' || *end != '\0' || mask == 0 || mask >= BIT64(DATA_CHANNELS)) {
+    if (arg[0] == '\0' || *end != '\0' || (mask & (mask - 1)) == 0 || mask > STAGE6_ALL_CHANNELS) {
         printk("ERR,bad channel mask %s; use chmap <hex>, 1fffffffff for all 37\n", arg);
         return;
     }
-    sys_put_le40(mask, map);
-    err = bt_le_set_chan_map(map);
+    err = set_channels(mask);
     if (err != 0) {
         printk("ERR,channel map failed %d\n", err);
         return;
@@ -609,7 +741,9 @@ int stage6_role_start(void)
 bool stage6_role_command(const char *name, const char *arg)
 {
     if (strcmp(name, "run") == 0) {
-        cmd_run(arg);
+        cmd_run(arg, false);
+    } else if (strcmp(name, "adaptive") == 0) {
+        cmd_run(arg, true);
     } else if (strcmp(name, "latency") == 0) {
         cmd_latency(arg);
     } else if (strcmp(name, "interval") == 0) {
