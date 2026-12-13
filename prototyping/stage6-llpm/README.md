@@ -54,7 +54,7 @@ Both boards connect on their own within a few seconds of power-up. The red LED b
 | `--packets`, `--runs`, `--pings` | Window length, windows per interval, and latency pings |
 | `--avoid 24-33` | Leaves those data channels out of the hop set for the whole measurement |
 | `--adapt` | Measures on all channels, then repeats with every channel that missed more than 1% of its events left out. `--adapt-threshold` changes the 1% |
-| `--interleave` | Runs `--runs` pairs. Each pair starts on all 37 channels, then repeats with the central choosing channels during the window. Use it alone without `--avoid`, `--adapt`, or `--control` |
+| `--interleave` | Runs `--runs` pairs of baseline and adaptive windows. The baseline runs first in odd pairs and second in even pairs. Use it without `--avoid`, `--adapt`, or `--control` |
 | `--control` | Repeats the measurement at the 7.5 ms standard interval, then returns to 1 ms |
 | `--label`, `--out` | Output file name and directory |
 
@@ -72,13 +72,13 @@ A row is graded on the worst window. `between` means above the fail line and bel
 ### Compare adaptive and all-channel delivery
 
 1. Build and flash both roles as above. Check that each board reports `tx_dbm=8`. Leave the central on USB. Put the peripheral on a power bank at 3 m with line of sight and both antenna ends clear. Keep both boards in place for the whole comparison.
-2. Run five pairs in the same room with 2.4 GHz traffic.
+2. Run six pairs in the same room with 2.4 GHz traffic. An even number gives each mode the first slot equally often, reducing bias if interference drifts.
 
    ```sh
-   ~/.ncs/.venv/bin/python prototyping/stage6-llpm/stage6.py measure --interleave --runs 5 --packets 10000 --label p8-3m-interleaved
+   ~/.ncs/.venv/bin/python prototyping/stage6-llpm/stage6.py measure --interleave --runs 6 --packets 10000 --label p8-3m-interleaved
    ```
 
-3. Check the measured interval in both tables. In the JSON, compare each `baseline` window with the next `adaptive` window. Keep failed windows and check for missing reports, map errors, and link drops. A failed reset to all channels stops the comparison.
+3. Check the measured interval in both tables. In the JSON, compare the two windows in each consecutive pair by their `mode` fields. Keep failed windows and check for missing reports, map errors, and link drops. A failed reset to all channels stops the comparison.
 4. Inspect `maps` for the times channels left and rejoined the requested set. Compare the missed fraction in successive samples with the timing of changes in interference. A quiet run with no map changes cannot show recovery. Save the JSON in `results/` and record delivery, placement, and how fast the policy needs to react under Stage 6 in [the plan](../README.md#stage-6-llpm-wireless-parallel).
 
 Every adaptive window starts with all channels and a fresh policy. About once a second the central ranks channels by the fraction of reports with a CRC error or receive timeout. It drops a channel with at least eight reports, at least two misses, and at least 10% loss, worst first. It keeps at least ten channels, as `--adapt` does. Excluded channels get no reports, so after three decisions the central adds them back for a fresh sample. These thresholds are starting values for the bench.
