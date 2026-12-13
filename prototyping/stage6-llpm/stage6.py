@@ -96,15 +96,21 @@ class Board:
     def info(self):
         return self.ask("info", "INFO")
 
-    def run(self, packets):
-        """One stream window. The GAPS, CHANNELS, and MISSES lines arrive just before RUN."""
-        self.send(f"run {packets}")
+    def run(self, packets, adaptive=False):
+        """Read one stream window, including repeated MAP lines for adaptive runs."""
+        command = "adaptive" if adaptive else "run"
+        self.send(f"{command} {packets}")
         parts = {}
+        maps = []
         while True:
             line = self.read_line(packets / 1000 + RUN_REPLY_MARGIN_S)
             tag = line.split(",", 1)[0]
             if tag == "ERR":
                 raise RuntimeError(line)
+            if tag == "MAP":
+                maps.append({k: v if k == "mask" else int(v)
+                             for k, v in parse_fields(line).items()})
+                continue
             if tag != "RUN":
                 parts[tag] = parse_fields(line)
                 continue
@@ -116,6 +122,11 @@ class Board:
             run["channel_events"] = [int(events) for _, events in pairs]
             run["missed"] = int(misses["n"])
             run["miss_at"] = [int(misses[f"m{i}"]) for i in range(len(misses) - 1)]
+            if adaptive:
+                if "ADAPT" not in parts:
+                    raise RuntimeError("adaptive run missing channel map summary")
+                run["adaptation"] = {k: int(v) for k, v in parts["ADAPT"].items()}
+                run["maps"] = maps
             return run
 
 
@@ -289,6 +300,14 @@ def summarize(run):
         problems.append("window timed out")
     if not run["connected"]:
         problems.append("link dropped")
+    if "adaptation" in run:
+        adaptation = run["adaptation"]
+        if not adaptation["decisions"] or not run["reports"]:
+            problems.append("no channel decision with QoS reports")
+        if adaptation["errors"]:
+            problems.append(f"failed map updates: {adaptation['errors']}")
+        if adaptation["restore_err"]:
+            problems.append(f"all-channel restore failed ({adaptation['restore_err']})")
     if run["stray"]:
         problems.append(f"{run['stray']} stray packets")
     if events and run["reports"] != events + 1:
@@ -320,6 +339,10 @@ def describe(run):
             f"nak {run['nak']}), max gap {run['max_gap_us']} us, "
             f"rssi {'?' if run['rssi_err'] else run['rssi']} dBm, "
             f"gaps by ms {run['gaps_ms']}")
+    if "adaptation" in run:
+        adaptation = run["adaptation"]
+        text += (f", {adaptation['changes']} map changes in "
+                 f"{adaptation['decisions']} decisions")
     if any(run["channel_missed"]):
         steps = [b - a for a, b in zip(run["miss_at"], run["miss_at"][1:])]
         text += (f"\n    missed events by data channel 0-36: {run['channel_missed']}"
@@ -440,12 +463,18 @@ def measure_at(board, args, interval_us, record, avoid=None):
     record.append({"interval_us": interval_us, "info": info, "latency": latency, "runs": runs})
     if avoid is not None:
         record[-1]["avoid"] = avoid
+    modes = ("baseline", "adaptive") if args.interleave else ("",)
     for i in range(args.runs):
-        run = board.run(args.packets)
-        runs.append(run)
-        print(f"  run {i + 1}: {describe(run)}")
-        if not run["connected"]:
-            wait_ready(board, args.wait)
+        for mode in modes:
+            run = board.run(args.packets, adaptive=mode == "adaptive")
+            if mode:
+                run["mode"] = mode
+            runs.append(run)
+            print(f"  {mode + ' ' if mode else ''}run {i + 1}: {describe(run)}")
+            if mode == "adaptive" and run["adaptation"]["restore_err"]:
+                raise RuntimeError("cannot continue comparison without all 37 channels")
+            if not run["connected"]:
+                wait_ready(board, args.wait)
     return runs
 
 
@@ -470,11 +499,17 @@ def report(args, record):
             continue
         if "avoid" in measurement:
             print(f"\nwith the worst channels left out ({measurement['avoid']}):")
-        rows = grade_runs(runs)
-        if len(runs) < args.runs:
-            for row in rows:
-                row.result += f" (stopped after {len(runs)} of {args.runs} windows)"
-        print_table(rows)
+        groups = {}
+        for run in runs:
+            groups.setdefault(run.get("mode"), []).append(run)
+        for mode, group in groups.items():
+            if mode:
+                print(f"\n{mode} windows:")
+            rows = grade_runs(group)
+            if len(group) < args.runs:
+                for row in rows:
+                    row.result += f" (stopped after {len(group)} of {args.runs} windows)"
+            print_table(rows)
 
 
 def cmd_measure(args):
@@ -519,6 +554,8 @@ def main():
     measure.add_argument("--wait", type=int, default=30, help="seconds to wait for a connection")
     measure.add_argument("--avoid", default="",
                          help="data channels to leave out of the hop set, such as 24-33")
+    measure.add_argument("--interleave", action="store_true",
+                         help="alternate all-channel and adaptive 1 ms windows, --runs pairs")
     measure.add_argument("--adapt", action="store_true",
                          help="then repeat with the channels that missed most left out")
     measure.add_argument("--adapt-threshold", type=float, default=0.01,
@@ -529,6 +566,8 @@ def main():
     measure.set_defaults(func=cmd_measure)
 
     args = ap.parse_args()
+    if args.command == "measure" and args.interleave and (args.avoid or args.adapt or args.control):
+        measure.error("--interleave cannot be combined with --avoid, --adapt or --control")
     args.func(args)
 
 
