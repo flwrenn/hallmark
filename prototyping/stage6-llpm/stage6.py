@@ -299,13 +299,19 @@ def grade(value, pass_ok, fail_bad):
 def summarize(run):
     """Derived figures of one RUN reply.
 
-    interval_us is the central's own clock time per connection event. A window
+    The event counter includes skipped slots. For dual windows, use the
+    observed spacing between reports and keep the counter interval too. A window
     is complete when it ran to its last tick on a link that stayed up; only
     then is delivery, the share of the peripheral's 1 ms ticks that arrived, a
     rate over the whole window. intact is the share of reported connection
     events with no CRC error and no receive timeout.
     """
     events = run["events"]
+    scheduled = run["event_span_us"] / events if events else None
+    interval = scheduled
+    if "pair_complete" in run:
+        gaps = run["reports"] - 1
+        interval = run["event_span_us"] / gaps if gaps > 0 else None
     lost = run["expected"] - run["received"]
     complete = bool(run["connected"]) and not run["timed_out"] and run["received"] > 0
     problems = []
@@ -336,7 +342,8 @@ def summarize(run):
         problems.append("the sender's skip count runs past the window, so it bounds the loss "
                         "without matching it")
     return {
-        "interval_us": run["event_span_us"] / events if events else None,
+        "interval_us": interval,
+        "scheduled_interval_us": scheduled,
         "complete": complete,
         "delivery": run["received"] / run["expected"],
         "lost": lost,
@@ -348,11 +355,16 @@ def summarize(run):
 def describe(run):
     s = summarize(run)
     interval = f"{s['interval_us']:.1f}" if s["interval_us"] else "?"
+    timing = f"interval {interval} us over {run['events']} events"
+    if "pair_complete" in run:
+        scheduled = f"{s['scheduled_interval_us']:.1f}" if s["scheduled_interval_us"] else "?"
+        timing = (f"report spacing {interval} us over {run['reports']} reports, "
+                  f"scheduled {scheduled} us")
     intact = f"{100 * s['intact']:.3f}%" if s["intact"] is not None else "?"
     delivered = (f"delivered {run['received']}/{run['expected']} ({100 * s['delivery']:.3f}%)"
                  if s["complete"] else
                  f"INCOMPLETE: {run['received']} packets arrived before the window ended early")
-    text = (f"interval {interval} us over {run['events']} events, {delivered}, "
+    text = (f"{timing}, {delivered}, "
             f"events intact {intact} (crc_err {run['crc_err']}, rx_timeout {run['rx_timeout']}, "
             f"nak {run['nak']}), max gap {run['max_gap_us']} us, "
             f"rssi {'?' if run['rssi_err'] else run['rssi']} dBm, "
@@ -377,19 +389,23 @@ def grade_runs(runs):
     sums = [summarize(r) for r in runs]
     intervals = [s["interval_us"] for r, s in zip(runs, sums)
                  if s["interval_us"] and r.get("pair_complete", True)]
+    dual = "pair_complete" in runs[0]
+    metric = "Observed report spacing" if dual else "Connection interval"
+    fail_us = 0.99 * STANDARD_US
+    fail_if = f"At least {fail_us:.0f} us" if dual else "Falls back to 7.5ms"
     rows = []
     if len(intervals) == len(runs):
         far = max(intervals, key=lambda v: abs(v - LLPM_US))
-        rows.append(Row("Connection interval",
-                        f"{statistics.mean(intervals):.1f} us per event (worst run {far:.1f})",
-                        "1ms", "Falls back to 7.5ms",
+        unit = "us" if dual else "us per event"
+        rows.append(Row(metric,
+                        f"{statistics.mean(intervals):.1f} {unit} (worst run {far:.1f})",
+                        "1ms", fail_if,
                         grade(far, lambda v: abs(v - LLPM_US) <= 0.01 * LLPM_US,
-                              lambda v: v >= 0.99 * STANDARD_US)))
+                              lambda v: v >= fail_us)))
     else:
         missing = ("incomplete pair" if any(not r.get("pair_complete", True) for r in runs)
                    else "no connection events counted")
-        rows.append(Row("Connection interval", missing, "1ms",
-                        "Falls back to 7.5ms", "inconclusive"))
+        rows.append(Row(metric, missing, "1ms", fail_if, "inconclusive"))
     done = [r for r, s in zip(runs, sums) if s["complete"]]
     measured = "no window ran to its end"
     if done:
@@ -516,8 +532,10 @@ def measure_dual(board, args, record):
         pair = []
         for _ in range(2):
             run = board.read_run(args.packets, dual=True)
-            run.update(pair=number, pair_complete=False, delivery=None,
-                       interval_us=summarize(run)["interval_us"])
+            run.update(pair=number, pair_complete=False, delivery=None)
+            timing = summarize(run)
+            run["interval_us"] = timing["interval_us"]
+            run["scheduled_interval_us"] = timing["scheduled_interval_us"]
             runs.append(run)
             pair.append(run)
         if {r["peer"] for r in pair} != peers or pair[0]["handle"] == pair[1]["handle"]:
