@@ -108,6 +108,7 @@ static struct k_spinlock sample_lock;
 static uint64_t channel_mask = STAGE6_ALL_CHANNELS;
 static int64_t next_map_us;
 static atomic_t run_active;
+static atomic_t run_disconnected;
 static K_SEM_DEFINE(run_done, 0, 1);
 
 static K_SEM_DEFINE(unsubscribed, 0, 1);
@@ -321,7 +322,8 @@ static void run_print(bool timed_out, int rssi_err, int8_t rssi)
            run.expected, run.received, run.stray, run.src_dropped,
            (uint32_t)(run.last_rx_us - run.first_rx_us), run.max_gap_us, run.reports, run.events,
            (uint32_t)(run.last_event_us - run.first_event_us), run.crc_ok, run.crc_err, run.nak,
-           run.rx_timeout, rssi_err, rssi, timed_out, stage6_conn != NULL);
+           run.rx_timeout, rssi_err, rssi, timed_out,
+           stage6_conn != NULL && !atomic_get(&run_disconnected));
 }
 
 /* LE Set Host Channel Classification requires one second between commands, even across runs. */
@@ -345,9 +347,8 @@ static int set_channels(uint64_t mask)
     return err;
 }
 
-/* The command thread owns the policy and synchronous HCI calls. Only the sample
- * crosses into the report callback. Keep counting all events for delivery while
- * the new classification propagates through the link layer. */
+/* The command thread owns the policy and synchronous HCI calls. Delivery counts
+ * all reports, even while the new classification propagates through the link layer. */
 static void update_channels(struct stage6_policy *policy, uint32_t elapsed_ms)
 {
     struct stage6_policy next = *policy;
@@ -434,6 +435,7 @@ static void cmd_run(const char *arg, bool adaptive)
         printk("ERR,bad count %s; use run <packets> from 1 to %d\n", arg, RUN_MAX_PACKETS);
         return;
     }
+    atomic_set(&run_disconnected, 0);
     if (!ready) {
         printk("ERR,not ready: no connection with the stream discovered\n");
         return;
@@ -668,6 +670,7 @@ static void disconnected(struct bt_conn *conn, uint8_t reason)
     ARG_UNUSED(conn);
     ARG_UNUSED(reason);
     ready = false;
+    atomic_set(&run_disconnected, 1);
     k_sem_give(&run_done);
     bt_scan_start(BT_SCAN_TYPE_SCAN_PASSIVE);
 }
