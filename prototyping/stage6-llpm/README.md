@@ -2,13 +2,15 @@
 
 A Zephyr app and a host script that measure the Stage 6 rows in [prototyping/README.md](../README.md#stage-6-llpm-wireless-parallel). The app is a measurement instrument, not keyboard firmware, so it lives outside `firmware/`.
 
-The app is a port of the nRF Connect SDK sample `samples/bluetooth/llpm`. It keeps the sample's link setup: Nordic's SoftDevice Controller in LLPM mode, a connection made at the 1 ms vendor interval `0x0D01`, LE 2M PHY, an encrypted link, and the latency service. It differs in three ways:
+The app is a port of the nRF Connect SDK sample `samples/bluetooth/llpm`. The one-link build keeps the sample's link setup: Nordic's SoftDevice Controller in LLPM mode, a connection made at the 1 ms vendor interval `0x0D01`, LE 2M PHY, an encrypted link, and the latency service. It differs in three ways:
 
 - The role is fixed per build, so no board waits for a console prompt. The peripheral starts advertising at power-up and runs from a power bank.
 - The peripheral streams one 20-byte notification per millisecond, and the central counts them. The sample measures latency only.
 - The central counts connection events from the controller's per-event reports, which gives the real interval and where packets were lost.
 
 Transmit power is +8 dBm. Build with `-DCONFIG_BT_CTLR_TX_PWR_0=y` for the SDK default of 0 dBm.
+
+For the three-board bench, see [Measure two links at the desk](#measure-two-links-at-the-desk).
 
 ## Build and flash
 
@@ -69,6 +71,41 @@ Each window reports:
 
 A row is graded on the worst window. `between` means above the fail line and below the pass line. Delivery fails outright when any window did not run to its end.
 
+### Measure two links at the desk
+
+Use three SuperMinis for [#94](https://github.com/flwrenn/hallmark/issues/94). Board 2 is the central. Boards 1 and 3 each send 20 bytes at 1 kHz. Use the same peripheral image on both. The two-link central has its own build directory so the one-link image remains available.
+
+1. Build the peripheral as above. Build the two-link central from the repo root.
+
+   ```sh
+   ~/.ncs/.venv/bin/python -m west build -b supermini_nrf52840/nrf52840/uf2 -d build/stage6-dual prototyping/stage6-llpm -- -DBOARD_ROOT=$(pwd) '-DEXTRA_CONF_FILE=central.conf;dual.conf'
+   ```
+
+2. Identify the ports with `boards`. Replace each port below with the one for that board. If board 3 still runs the heartbeat image, double-tap RST when the flash tool asks. Wait for each flash to finish before starting the next.
+
+   ```sh
+   bench=prototyping/stage6-llpm/stage6.py
+   ~/.ncs/.venv/bin/python "$bench" flash peripheral --port /dev/cu.usbmodemBOARD1
+   ~/.ncs/.venv/bin/python "$bench" flash peripheral --port /dev/cu.usbmodemBOARD3
+   ~/.ncs/.venv/bin/python "$bench" flash central --port /dev/cu.usbmodemBOARD2 --uf2 build/stage6-dual/stage6-llpm/zephyr/zephyr.uf2
+   ~/.ncs/.venv/bin/python "$bench" boards
+   ```
+
+3. Keep the central on USB. Place each peripheral about 20 cm from the central with all antenna ends clear. Record the distances, power sources, and the `addr` of each board. Check all three show `tx_dbm=8`, `lfclk=xtal`, and zero startup errors. The host can check only the central's power during measurement. Verify that the central shows `links=2`, `ready=1`, both peripheral addresses in `peer` and `second_peer`, and PHY 2 and security level 2 or higher on both links.
+4. Collect three paired windows on all channels. Use the central's current port after flashing.
+
+   ```sh
+   ~/.ncs/.venv/bin/python "$bench" measure --dual --port /dev/cu.usbmodemBOARD2 --runs 3 --packets 10000 --label p8-desk-dual
+   ```
+
+5. Match each table to a board by address. Keep the JSON in [results/](results/). Under [Stage 6](../README.md#stage-6-llpm-wireless-parallel), record the placement and each peer's measured interval, received and expected counts, delivery, and any request errors, missing reports, or drops. Keep failed attempts. A result needs at least one complete pair with 10,000 or more ticks per link and a measured interval for each.
+
+The central connects at 10 ms and completes encrypted stream discovery on each peer in turn. Each `dual` command requests 1 ms on both links before subscribing to either stream. A failed request appears as `interval_err` and the run still measures the interval the controller provides. The setup interval and the stack values in `info` cannot answer #94.
+
+The two subscriptions start at different times. The central discards the lead-in until it has heard from both senders. It then counts each sender's next 10,000 ticks by default, subtracting earlier sender skips. Both streams stay subscribed until both windows finish, a link drops, or the shared deadline expires. Each link has its own event counter, clock span, gaps, channel counts, and RSSI.
+
+In the JSON, `pair` groups simultaneous windows and `peer` identifies the sender across runs. Handles can change on reconnect. Each run's `interval_us` is `event_span_us / events` for that handle. Missing timing evidence gives a null interval. A broken pair has `pair_complete=false` and no delivery rate for either peer. The raw counts remain available. The two-link image omits latency pings and channel changes. Use the original central build for the one-link modes.
+
 ### Compare adaptive and all-channel delivery
 
 1. Build and flash both roles as above. Check that each board reports `tx_dbm=8`. Leave the central on USB. Put the peripheral on a power bank at 3 m with line of sight and both antenna ends clear. Keep both boards in place for the whole comparison.
@@ -108,12 +145,14 @@ Both roles:
 
 | Command | Reply |
 |---|---|
-| `info` | `INFO,app=stage6-llpm,role=,addr=,lfclk=,tx_dbm=,bt_err=,llpm_err=,role_err=,connects=,last_disconnect=,connected=` and, while connected, `reported_interval_us=,tx_phy=,rx_phy=,security=`. The central adds `ready=,discovery_err=` and the peripheral `streaming=,ticks=,dropped=` |
+| `info` | `INFO,app=stage6-llpm,role=,addr=,lfclk=,tx_dbm=,bt_err=,llpm_err=,role_err=,connects=,last_disconnect=,connected=` and, while connected, `reported_interval_us=,tx_phy=,rx_phy=,security=`. The central adds `links=,ready=,discovery_err=` and the peripheral `streaming=,ticks=,dropped=` |
 | `b` | `BOOTLOADER`, then a reboot into the UF2 bootloader |
 
 `reported_interval_us` is the host stack's view, not a measurement. For the 1 ms interval it holds the vendor code in 1.25 ms units and reads 4161250. `lfclk` is `xtal` when the 32 kHz crystal runs. `llpm_err` is 0 when the controller accepted LLPM mode.
 
-Central only:
+The two-link central reports `links=2` in `INFO`. Each connected link includes its `peer` address. It prefixes the second connection's fields with `second_`. Its `ready` flag requires both streams to be discovered. Its only measurement command is `dual <packets>`, with 10000 to 3600000 ticks per link. The reply contains two consecutive blocks. Each starts with `LINK,peer=,handle=,interval_err=,start_seq=,finished=` followed by the four lines of a `run` reply. `start_seq` is the first tick in the window. `finished` says whether the sender reached the end of the window.
+
+One-link central only:
 
 | Command | Reply |
 |---|---|
@@ -130,7 +169,9 @@ mkdir -p build
 stage=prototyping/stage6-llpm
 cc -std=c11 -Wall -Wextra -Werror -I"$stage/src" "$stage/src/channels.c" "$stage/test_channels.c" -o build/test-channels
 build/test-channels
+cc -std=c11 -Wall -Wextra -Werror -I"$stage/src" "$stage/src/window.c" "$stage/test_window.c" -o build/test-window
+build/test-window
 ~/.ncs/.venv/bin/python -m unittest discover -s prototyping/stage6-llpm
 ```
 
-The C test feeds simulated reports to the central's policy. It moves interference between blocks, leaves excluded channels silent, and checks recovery and the minimum hop set. The Python tests use simulated serial replies to check the commands, saved windows, and grades. Neither test needs a board.
+The window test interleaves two streams with different delivery and event rates and checks counter rollover. The channel test feeds simulated reports to the central's policy. It moves interference between blocks, leaves excluded channels silent, and checks recovery and the minimum hop set. The Python tests use simulated serial replies to check the commands, saved windows, and grades. These tests run without boards.

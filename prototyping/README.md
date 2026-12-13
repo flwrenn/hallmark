@@ -305,7 +305,7 @@ Every placement, on all 37 data channels and with the listed channels left out o
 - A Nordic development kit or dongle as a reference pair, so the result does not separate the SuperMini's antenna from the room. It was one pair of boards, one room, and one night, in two sessions under three hours apart, and the placements were measured minutes apart with the boards set down by hand.
 - +8 dBm at 1 m, 0 dBm beyond 2 m with line of sight, and any distance beyond 5 m.
 - The 7.5 ms fallback's delivery. The instrument's sender queue is sized for 1 ms, so its 7.5 ms control run only shows the interval and latency.
-- Two LLPM links at once, which the Phase 3 dongle needs. Nordic documents 1 ms as the lowest interval for one link.
+- Two simultaneous LLPM links for the Phase 3 dongle ([#94](https://github.com/flwrenn/hallmark/issues/94)). The [three-board desk check](stage6-llpm/README.md#measure-two-links-at-the-desk) measures interval and delivery separately for each peripheral over at least 10,000 ticks at +8 dBm. The hardware result is still open.
 - The link with SAADC scanning active, a battery instead of USB power, a case, and hands on the keys.
 
 **Run output.** [stage6-llpm/results/](stage6-llpm/results/) holds one row per `measure` window for the figures above. The 3000-packet check typed by hand is in its transcript only. The JSON files of every run before the second 3 m set were deleted with the working copy they sat in, and their rows come from the printed output of those runs. That output has the misses per channel for most runs and the spacing of the first misses for 10 windows, and lacks the events per channel and the single ping times.
