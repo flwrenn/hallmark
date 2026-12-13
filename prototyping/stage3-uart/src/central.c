@@ -5,11 +5,12 @@
  * CRC with a broken test pattern.
  *
  * The transport calls frame_received() from the UART interrupt. The
- * window and the latest frame live behind one spinlock shared with the
+ * window, pending ping and latest frame live behind one spinlock shared with the
  * console thread.
  */
 
 #include "stage3.h"
+#include "stage3_ping.h"
 
 #include "transport.h"
 
@@ -19,9 +20,10 @@
 #include <string.h>
 
 /* How long past the window's own length a run waits for its last tick. */
-#define RUN_MARGIN_MS 2000
-#define RUN_MAX       10000000
-#define LED_RECENT_MS 100
+#define RUN_MARGIN_MS   2000
+#define RUN_MAX         10000000
+#define LED_RECENT_MS   100
+#define PING_TIMEOUT_MS 20
 
 const char stage3_role_name[] = "central";
 
@@ -63,6 +65,9 @@ static struct window window;
 static struct pkt_frame latest;
 static int64_t latest_ms = -1;
 static K_SEM_DEFINE(window_closed, 0, 1);
+static struct stage3_ping ping;
+static K_SEM_DEFINE(echo_received, 0, 1);
+static int transport_err;
 
 static void window_close(uint32_t tick, uint16_t skipped)
 {
@@ -107,17 +112,57 @@ static void frame_received(const struct pkt_frame *frame)
     uint32_t now = k_cycle_get_32();
 
     K_SPINLOCK(&lock) {
-        latest = *frame;
-        latest_ms = k_uptime_get();
-        if (window.active) {
-            window_count(frame, now);
+        if (stage3_ping_receive(&ping, frame, now)) {
+            k_sem_give(&echo_received);
+        } else if (frame->half == STAGE3_HALF ||
+                   !stage3_ping_matches(frame, stage3_frame_tick(frame), STAGE3_ECHO)) {
+            latest = *frame;
+            latest_ms = k_uptime_get();
+            if (window.active) {
+                window_count(frame, now);
+            }
         }
     }
 }
 
 int stage3_role_start(const struct device *uart)
 {
-    return transport_init(uart, frame_received);
+    transport_err = transport_init(uart, frame_received);
+    return transport_err;
+}
+
+static void cmd_ping(void)
+{
+    static uint32_t seq;
+    struct pkt_frame request;
+    struct stage3_ping result;
+    int err;
+    bool answered;
+
+    if (transport_err != 0) {
+        printk("ERR,transport did not start %d\n", transport_err);
+        return;
+    }
+    if (++seq == 0) {
+        seq++;
+    }
+    stage3_ping_make(seq, STAGE3_REQUEST, &request);
+    k_sem_reset(&echo_received);
+    K_SPINLOCK(&lock) {
+        ping = (struct stage3_ping){.pending = seq, .sent_cycle = k_cycle_get_32()};
+    }
+    err = transport_send(&request);
+    answered = err == 0 && k_sem_take(&echo_received, K_MSEC(PING_TIMEOUT_MS)) == 0;
+    K_SPINLOCK(&lock) {
+        result = ping;
+        ping.pending = 0;
+    }
+    printk("PING,seq=%u,send_err=%d,timed_out=%d,mismatched=%u", seq, err, err == 0 && !answered,
+           result.mismatched);
+    if (answered) {
+        printk(",rtt_us=%u", k_cyc_to_us_floor32(result.rtt_cycles));
+    }
+    printk("\n");
 }
 
 /*
@@ -159,6 +204,10 @@ static void cmd_run(const char *arg)
 
 bool stage3_role_command(const char *name, const char *arg)
 {
+    if (strcmp(name, "ping") == 0) {
+        cmd_ping();
+        return true;
+    }
     if (strcmp(name, "run") == 0) {
         cmd_run(arg);
         return true;

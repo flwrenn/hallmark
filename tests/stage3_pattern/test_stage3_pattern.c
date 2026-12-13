@@ -6,6 +6,7 @@
 
 #include "packet.h"
 #include "stage3_pattern.h"
+#include "stage3_ping.h"
 #include "unity.h"
 
 #define TICK    0x0004C3A7u
@@ -100,6 +101,46 @@ void test_a_skip_count_changed_under_a_passing_crc_is_not_intact(void)
     TEST_ASSERT_FALSE(stage3_frame_intact(&received));
 }
 
+void test_ping_survives_the_wire_but_cannot_answer_itself_or_count_as_a_stream_tick(void)
+{
+    struct pkt_frame frame;
+    uint8_t wire[PKT_SIZE];
+    struct stage3_ping ping = {.pending = UINT32_MAX, .sent_cycle = UINT32_MAX - 10};
+
+    stage3_ping_make(UINT32_MAX, STAGE3_REQUEST, &frame);
+    pkt_pack(&frame, wire);
+    TEST_ASSERT_EQUAL_INT(PKT_OK, pkt_unpack(wire, &frame));
+    TEST_ASSERT_TRUE(stage3_ping_matches(&frame, UINT32_MAX, STAGE3_REQUEST));
+    TEST_ASSERT_FALSE(stage3_ping_receive(&ping, &frame, 0));
+
+    stage3_ping_make(stage3_frame_tick(&frame), STAGE3_ECHO, &frame);
+    pkt_pack(&frame, wire);
+    TEST_ASSERT_EQUAL_INT(PKT_OK, pkt_unpack(wire, &frame));
+    TEST_ASSERT_FALSE(stage3_frame_intact(&frame));
+    TEST_ASSERT_TRUE(stage3_ping_receive(&ping, &frame, 15));
+    TEST_ASSERT_FALSE(stage3_ping_receive(&ping, &frame, 30));
+    TEST_ASSERT_EQUAL_UINT32(26, ping.rtt_cycles);
+}
+
+void test_only_the_expected_echo_stops_the_clock(void)
+{
+    struct stage3_ping ping = {.pending = TICK, .sent_cycle = 20};
+    struct pkt_frame frame;
+
+    stage3_frame_make(TICK, STAGE3_ECHO, &frame);
+    TEST_ASSERT_FALSE(stage3_ping_receive(&ping, &frame, 21));
+    stage3_ping_make(TICK - 1, STAGE3_ECHO, &frame);
+    TEST_ASSERT_FALSE(stage3_ping_receive(&ping, &frame, 24));
+    stage3_ping_make(TICK, STAGE3_ECHO, &frame);
+    frame.depth[PKT_KEY_COUNT - 1] ^= 1;
+    TEST_ASSERT_FALSE(stage3_ping_receive(&ping, &frame, 28));
+    TEST_ASSERT_EQUAL_UINT32(2, ping.mismatched);
+
+    stage3_ping_make(TICK, STAGE3_ECHO, &frame);
+    TEST_ASSERT_TRUE(stage3_ping_receive(&ping, &frame, 60));
+    TEST_ASSERT_EQUAL_UINT32(40, ping.rtt_cycles);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -109,5 +150,7 @@ int main(void)
     RUN_TEST(test_the_whole_tick_and_skip_count_read_back);
     RUN_TEST(test_every_word_fits_a_packet_depth);
     RUN_TEST(test_a_skip_count_changed_under_a_passing_crc_is_not_intact);
+    RUN_TEST(test_ping_survives_the_wire_but_cannot_answer_itself_or_count_as_a_stream_tick);
+    RUN_TEST(test_only_the_expected_echo_stops_the_clock);
     return UNITY_END();
 }

@@ -6,6 +6,7 @@
  */
 
 #include "stage3.h"
+#include "stage3_ping.h"
 
 #include "transport.h"
 
@@ -21,8 +22,19 @@ const char stage3_role_name[] = "peripheral";
 
 static atomic_t ticks;
 static atomic_t skipped;
+static atomic_t echo_pending;
 static int last_send_err;
 static K_SEM_DEFINE(stream_start, 0, 1);
+
+/* Only the stream thread transmits. The central waits for each echo before sending again. */
+static void request_received(const struct pkt_frame *frame)
+{
+    uint32_t seq = stage3_frame_tick(frame);
+
+    if (stage3_ping_matches(frame, seq, STAGE3_REQUEST)) {
+        atomic_set(&echo_pending, (atomic_val_t)seq);
+    }
+}
 
 /*
  * Sends one packet per STAGE3_PERIOD_US on an absolute schedule from the
@@ -43,7 +55,13 @@ static void stream_thread(void *p1, void *p2, void *p3)
     slot_us = k_ticks_to_us_floor64(k_uptime_ticks());
     for (;;) {
         k_sleep(K_TIMEOUT_ABS_US(slot_us));
-        stage3_frame_make((uint32_t)atomic_get(&ticks), (uint16_t)atomic_get(&skipped), &frame);
+        uint32_t seq = (uint32_t)atomic_clear(&echo_pending);
+
+        if (seq != 0) {
+            stage3_ping_make(seq, STAGE3_ECHO, &frame);
+        } else {
+            stage3_frame_make((uint32_t)atomic_get(&ticks), (uint16_t)atomic_get(&skipped), &frame);
+        }
         err = transport_send(&frame);
         if (err != 0) {
             last_send_err = err;
@@ -59,7 +77,7 @@ K_THREAD_DEFINE(stream_tid, STREAM_STACK_SIZE, stream_thread, NULL, NULL, NULL, 
 
 int stage3_role_start(const struct device *uart)
 {
-    int err = transport_init(uart, NULL);
+    int err = transport_init(uart, request_received);
 
     if (err == 0) {
         k_sem_give(&stream_start);
