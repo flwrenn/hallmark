@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Flash the stage3-uart app and measure packet loss on the inter-half UART.
+"""Flash the stage3-uart app and measure packet loss and UART round trips.
 
 Needs pyserial; the NCS venv has it:
     ~/.ncs/.venv/bin/python prototyping/stage3-uart/stage3.py boards
     ~/.ncs/.venv/bin/python prototyping/stage3-uart/stage3.py flash central
     ~/.ncs/.venv/bin/python prototyping/stage3-uart/stage3.py measure --label trrs-1m
+    ~/.ncs/.venv/bin/python prototyping/stage3-uart/stage3.py latency --label trrs-1m
 Board discovery and flashing come from the Stage 6 script next door, which
 handles any app that answers INFO and the 'b' bootloader command.
 README.md next to this file maps the measurement to the Stage 3 row.
@@ -124,15 +125,18 @@ def run_window(board, packets):
     return {k: int(v) for k, v in reply.items()}
 
 
+def save_results(args, suffix, **fields):
+    os.makedirs(args.out, exist_ok=True)
+    path = os.path.join(args.out, f"{args.label}{suffix}-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    with open(path, "w") as f:
+        json.dump({"label": args.label, **fields}, f, indent=1)
+    print(f"\nraw: {path}")
+
+
 def report(args, info, runs):
     if not runs:
         return
-    os.makedirs(args.out, exist_ok=True)
-    path = os.path.join(args.out, f"{args.label}-{time.strftime('%Y%m%d-%H%M%S')}.json")
-    with open(path, "w") as f:
-        json.dump({"label": args.label, "packets": args.packets, "runs_requested": args.runs,
-                   "info": info, "runs": runs}, f, indent=1)
-    print(f"\nraw: {path}")
+    save_results(args, "", packets=args.packets, runs_requested=args.runs, info=info, runs=runs)
     rows = grade_runs(runs)
     if len(runs) < args.runs:
         for row in rows:
@@ -145,15 +149,22 @@ def cmd_flash(args):
     stage6.cmd_flash(args)
 
 
+def central_info(board):
+    info = board.info()
+    print(f"central: {info}")
+    if not is_central(info):
+        sys.exit(f"expected a {APP} central on {board.port}")
+    if info.get("transport_err") != "0":
+        sys.exit(f"the central's transport did not start: {info}")
+    return info
+
+
 def cmd_measure(args):
     board = stage6.Board(find_central(args.port))
     runs = []
     info = {}
     try:
-        info = board.info()
-        print(f"central: {info}")
-        if info.get("transport_err") != "0":
-            sys.exit(f"the central's transport did not start: {info}")
+        info = central_info(board)
         for i in range(args.runs):
             run = run_window(board, args.packets)
             runs.append(run)
@@ -161,6 +172,41 @@ def cmd_measure(args):
     finally:
         board.close()
         report(args, info, runs)
+
+
+def report_latency(args, info, pings):
+    save_results(args, "-latency", info=info, pings_requested=args.pings, pings=pings)
+    samples = [p["rtt_us"] for p in pings if not p["send_err"] and not p["timed_out"]]
+    timeouts = sum(p["timed_out"] for p in pings)
+    errors = sum(p["send_err"] != 0 for p in pings)
+    mismatched = sum(p["mismatched"] for p in pings)
+    print(f"{len(samples)}/{len(pings)} matched, timeouts={timeouts}, "
+          f"send errors={errors}, mismatched replies={mismatched}")
+    if len(pings) < args.pings:
+        print(f"Stopped after {len(pings)} of {args.pings} pings")
+    if samples:
+        print(f"Measured UART round trip (us)  min {min(samples)}, "
+              f"mean {sum(samples) / len(samples):.1f}, max {max(samples)}")
+        print("Includes the wait for the peripheral's next transmit slot. "
+              "Scan-to-decode latency remains unmeasured.")
+    else:
+        print("No matching echoes. No round-trip timing available.")
+
+
+def cmd_latency(args):
+    if args.pings < 1:
+        sys.exit("--pings must be positive")
+    board = stage6.Board(find_central(args.port))
+    pings = []
+    try:
+        info = central_info(board)
+        for _ in range(args.pings):
+            reply = board.ask("ping", "PING")
+            pings.append({k: int(v) for k, v in reply.items()})
+    finally:
+        board.close()
+        if pings:
+            report_latency(args, info, pings)
 
 
 def main():
@@ -176,12 +222,16 @@ def main():
     flash.set_defaults(func=cmd_flash)
 
     measure = sub.add_parser("measure", help="count packet loss from the central")
-    measure.add_argument("--port", help="the central's serial port; default: found by app and role")
-    measure.add_argument("--label", default="bench", help="names the output file, such as trrs-1m")
+    latency = sub.add_parser("latency", help="time UART round trips on the central")
+    for command in (measure, latency):
+        command.add_argument("--port", help="central serial port, found by app and role by default")
+        command.add_argument("--label", default="bench", help="output file label, such as trrs-1m")
+        command.add_argument("--out", default=DEFAULT_OUT, help=f"output directory ({DEFAULT_OUT})")
     measure.add_argument("--packets", type=int, default=100000, help="packets per window")
     measure.add_argument("--runs", type=int, default=3, help="windows")
-    measure.add_argument("--out", default=DEFAULT_OUT, help=f"output directory ({DEFAULT_OUT})")
     measure.set_defaults(func=cmd_measure)
+    latency.add_argument("--pings", type=int, default=100, help="number of round trips to request")
+    latency.set_defaults(func=cmd_latency)
 
     args = ap.parse_args()
     args.func(args)

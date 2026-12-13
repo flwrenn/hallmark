@@ -98,6 +98,45 @@ class Measure(unittest.TestCase):
         self.assertIn("UART RX restart refused (1 total, reception is off)", stdout.getvalue())
 
 
+class Latency(unittest.TestCase):
+    def measure(self, *replies):
+        stdout = io.StringIO()
+        with tempfile.TemporaryDirectory() as out, redirect_stdout(stdout):
+            argv = ["stage3.py", "latency", "--port", "test", "--pings", str(len(replies)),
+                    "--out", out]
+            with patch.object(sys, "argv", argv), \
+                    patch.object(stage3.stage6.serial, "Serial", create=True) as serial:
+                serial.return_value.readline.side_effect = [
+                    b"INFO,app=stage3-uart,role=central,transport_err=0\n", *replies,
+                ]
+                stage3.main()
+                commands = [call.args[0] for call in serial.return_value.write.call_args_list]
+                self.assertEqual(commands.count(b"ping\n"), len(replies))
+            (path,) = Path(out).glob("*.json")
+            return stdout.getvalue(), json.loads(path.read_text())
+
+    def test_only_matched_echoes_contribute_to_round_trip_times(self):
+        output, report = self.measure(
+            b"PING,seq=1,send_err=0,timed_out=0,mismatched=1,rtt_us=900\n",
+            b"PING,seq=2,send_err=0,timed_out=1,mismatched=2\n",
+            b"PING,seq=3,send_err=-16,timed_out=0,mismatched=0\n",
+            b"PING,seq=4,send_err=0,timed_out=0,mismatched=0,rtt_us=1500\n",
+        )
+        self.assertIn("2/4 matched, timeouts=1, send errors=1, mismatched replies=3", output)
+        self.assertIn("round trip (us)  min 900, mean 1200.0, max 1500", output)
+        self.assertIn("Scan-to-decode latency remains unmeasured", output)
+        self.assertEqual(report["pings_requested"], 4)
+        self.assertEqual(report["pings"][2]["send_err"], -16)
+        self.assertEqual(report["pings"][3]["rtt_us"], 1500)
+
+    def test_no_echo_has_no_latency_or_grade(self):
+        output, report = self.measure(b"PING,seq=1,send_err=0,timed_out=1,mismatched=0\n")
+        self.assertIn("0/1 matched", output)
+        self.assertIn("No round-trip timing available", output)
+        self.assertNotIn("PASS", output)
+        self.assertNotIn("rtt_us", report["pings"][0])
+
+
 class FindCentral(unittest.TestCase):
     def test_matches_only_the_stage3_central(self):
         self.assertTrue(stage3.is_central({"app": "stage3-uart", "role": "central"}))
