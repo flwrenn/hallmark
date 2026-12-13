@@ -283,6 +283,17 @@ class Dual(unittest.TestCase):
         self.assertNotIn("PASS", self.printed.getvalue())
         self.assertIn("link dropped", self.printed.getvalue())
 
+    def test_dual_grades_observed_spacing_even_when_both_counters_advance_at_1ms(self):
+        self.measure([self.info(), *self.window("A", 5, reports=5001, lost=5000),
+                      *self.window("B", 42)])
+        a, b = self.saved()
+        self.assertEqual((a["interval_us"], b["interval_us"]), (2000, 1000))
+        self.assertEqual((a["scheduled_interval_us"], b["scheduled_interval_us"]), (1000, 1000))
+        self.assertIn("5000 event reports missing", self.printed.getvalue())
+        self.assertIn("between", self.printed.getvalue())
+        self.assertIn("scheduled 1000.0 us", self.printed.getvalue())
+        self.assertEqual(stage6.summarize(run(reports=5001))["interval_us"], 1000)
+
     def test_failed_interval_request_still_measures_fallback_and_missing_reports(self):
         self.measure([self.info(), *self.window("A", 5, err=-5, interval_us=10000),
                       *self.window("B", 42, reports=0, events=0)])

@@ -104,7 +104,16 @@ The central connects at 10 ms and completes encrypted stream discovery on each p
 
 The two subscriptions start at different times. The central discards the lead-in until it has heard from both senders. It then counts each sender's next 10,000 ticks by default, subtracting earlier sender skips. Both streams stay subscribed until both windows finish, a link drops, or the shared deadline expires. Each link has its own event counter, clock span, gaps, channel counts, and RSSI.
 
-In the JSON, `pair` groups simultaneous windows and `peer` identifies the sender across runs. Handles can change on reconnect. Each run's `interval_us` is `event_span_us / events` for that handle. Missing timing evidence gives a null interval. A broken pair has `pair_complete=false` and no delivery rate for either peer. The raw counts remain available. The two-link image omits latency pings and channel changes. Use the original central build for the one-link modes.
+In the JSON, `pair` groups simultaneous windows and `peer` identifies the sender across runs. Handles can change on reconnect. A broken pair has `pair_complete=false` and no delivery rate for either peer. The raw counts remain available.
+
+Record both timings for each peer. The central times the first and last QoS reports for that handle.
+
+- `interval_us` is the observed report spacing, `event_span_us / (reports - 1)`. The dual table grades this value. Fewer than two reports give a null interval.
+- `scheduled_interval_us` is `event_span_us / events`, where `events` counts advances of the link layer event counter. The one-link modes still grade this value.
+
+For example, 5,001 reports over 10 seconds with 10,000 counter advances give 2 ms observed and 1 ms scheduled. The controller omits reports for skipped events and can overwrite an unread report. If the counts disagree, report the gap. These data alone cannot distinguish a scheduling conflict from a lost report. Use the packet counts to check delivery separately.
+
+The two-link image omits latency pings and channel changes. Use the original central build for the one-link modes.
 
 ### Compare adaptive and all-channel delivery
 
