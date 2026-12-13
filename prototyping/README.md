@@ -298,7 +298,7 @@ Every placement, on all 37 data channels and with the listed channels left out o
 3. Send the current key state in every packet, so that a missed event delays a report by 1 ms. A key state that outlasts the gap still arrives; a press and release that both fall inside one gap do not. The longest gap between packets at +8 dBm was 2 ms at the desk, 4 ms at 2 m, 7 ms at 3 m, and 5 ms at 5 m.
 4. Keep choosing the hop set from the controller's per-event reports. Neither a fixed list nor one choice per session works, because the busy channels changed between placements and between windows at one placement.
 
-**Adaptive follow-up ([#95](https://github.com/flwrenn/hallmark/issues/95)).** The [interleaved bench check](stage6-llpm/README.md#compare-adaptive-and-all-channel-delivery) alternates all-channel and adaptive windows at one placement. The central samples once a second and retries excluded channels after three samples. Simulated reports exercise removal and recovery. Delivery at +8 dBm and the reaction time needed in the room remain unmeasured for this policy.
+**Adaptive follow-up ([#95](https://github.com/flwrenn/hallmark/issues/95)).** The [interleaved bench check](stage6-llpm/README.md#compare-adaptive-and-all-channel-delivery) compares all-channel and adaptive windows at one placement, reversing the order each pair. The central samples once a second and retries excluded channels after three samples. Simulated reports exercise removal and recovery. Delivery at +8 dBm and the reaction time needed in the room remain unmeasured for this policy.
 
 **Not measured.**
 

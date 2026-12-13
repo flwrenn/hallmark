@@ -465,14 +465,14 @@ def measure_at(board, args, interval_us, record, avoid=None):
         record[-1]["avoid"] = avoid
     modes = ("baseline", "adaptive") if args.interleave else ("",)
     for i in range(args.runs):
-        for mode in modes:
+        for mode in (reversed(modes) if i % 2 else modes):
             run = board.run(args.packets, adaptive=mode == "adaptive")
             if mode:
                 run["mode"] = mode
             runs.append(run)
             print(f"  {mode + ' ' if mode else ''}run {i + 1}: {describe(run)}")
             if mode == "adaptive" and run["adaptation"]["restore_err"]:
-                raise RuntimeError("cannot continue comparison without all 37 channels")
+                sys.exit("Channel reset failed. Restore all 37 channels before continuing.")
             if not run["connected"]:
                 wait_ready(board, args.wait)
     return runs
@@ -555,7 +555,8 @@ def main():
     measure.add_argument("--avoid", default="",
                          help="data channels to leave out of the hop set, such as 24-33")
     measure.add_argument("--interleave", action="store_true",
-                         help="alternate all-channel and adaptive 1 ms windows, --runs pairs")
+                         help="compare all-channel and adaptive 1 ms windows in pairs, "
+                              "reversing the order each pair (use an even --runs for balance)")
     measure.add_argument("--adapt", action="store_true",
                          help="then repeat with the channels that missed most left out")
     measure.add_argument("--adapt-threshold", type=float, default=0.01,

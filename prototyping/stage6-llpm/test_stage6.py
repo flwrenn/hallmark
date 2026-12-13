@@ -159,8 +159,8 @@ class Measure(unittest.TestCase):
         printed = io.StringIO()
         with tempfile.TemporaryDirectory() as out:
             args = argparse.Namespace(port="central", wait=0, avoid="", adapt=False,
-                                      control=False, interleave=False, runs=3, packets=10000, pings=100,
-                                      label="lost", out=out)
+                                      control=False, interleave=False, runs=3, packets=10000,
+                                      pings=100, label="lost", out=out)
             with mock.patch.object(stage6, "Board", lambda port: LostLink()), \
                     mock.patch.object(stage6.time, "sleep"), \
                     contextlib.redirect_stdout(printed), self.assertRaises(SystemExit):
@@ -189,8 +189,8 @@ class Interleave(unittest.TestCase):
         return [call.args[0] for call in board.send.call_args_list]
 
     def replies(self, restore_err=0):
-        for _ in range(2):
-            for adaptive in (False, True):
+        for pair in ((False, True), (True, False)):
+            for adaptive in pair:
                 if adaptive:
                     yield "MAP,ms=1000,mask=1ffffffffe,reports=990,missed=4,err=0"
                     yield "MAP,ms=2000,mask=1ffffffffc,reports=970,missed=3,err=-5"
@@ -206,8 +206,9 @@ class Interleave(unittest.TestCase):
             commands = self.measure(out, self.replies())
             with open(glob.glob(os.path.join(out, "*.json"))[0]) as f:
                 runs = json.load(f)["measurements"][0]["runs"]
-        self.assertEqual(commands, ["run 10000", "adaptive 10000"] * 2)
-        self.assertEqual([r["mode"] for r in runs], ["baseline", "adaptive"] * 2)
+        self.assertEqual(commands, ["run 10000", "adaptive 10000", "adaptive 10000", "run 10000"])
+        self.assertEqual([r["mode"] for r in runs],
+                         ["baseline", "adaptive", "adaptive", "baseline"])
         self.assertEqual([m["mask"] for m in runs[1]["maps"]], ["1ffffffffe", "1ffffffffc"])
         self.assertEqual(runs[1]["maps"][1]["err"], -5)
         self.assertIn("failed map updates: 1", printed.getvalue())
@@ -216,7 +217,7 @@ class Interleave(unittest.TestCase):
 
     def test_failed_restore_stops_before_next_baseline_and_saves_the_pair(self):
         with tempfile.TemporaryDirectory() as out, contextlib.redirect_stdout(io.StringIO()):
-            with self.assertRaises(RuntimeError):
+            with self.assertRaisesRegex(SystemExit, "Channel reset failed"):
                 self.measure(out, self.replies(restore_err=-5))
             with open(glob.glob(os.path.join(out, "*.json"))[0]) as f:
                 runs = json.load(f)["measurements"][0]["runs"]
