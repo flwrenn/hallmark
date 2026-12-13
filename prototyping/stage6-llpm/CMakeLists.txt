@@ -4,7 +4,7 @@ project(stage6_llpm)
 
 target_sources(app PRIVATE src/main.c)
 if(CONFIG_BT_CENTRAL AND NOT CONFIG_BT_PERIPHERAL)
-  target_sources(app PRIVATE src/central.c src/channels.c)
+  target_sources(app PRIVATE src/central.c src/channels.c src/window.c)
 elseif(CONFIG_BT_PERIPHERAL AND NOT CONFIG_BT_CENTRAL)
   target_sources(app PRIVATE src/peripheral.c)
 else()

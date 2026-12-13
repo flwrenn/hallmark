@@ -26,7 +26,21 @@
 #define CONSOLE_POLL_MS         5
 #define LED_BLINK_MS            500
 
-struct bt_conn *stage6_conn;
+static struct bt_conn *connections[CONFIG_BT_MAX_CONN];
+static struct k_spinlock conn_lock;
+static atomic_t connected_count;
+
+struct bt_conn *stage6_conn_ref(size_t index)
+{
+    struct bt_conn *conn = NULL;
+
+    K_SPINLOCK(&conn_lock) {
+        if (connections[index] != NULL) {
+            conn = bt_conn_ref(connections[index]);
+        }
+    }
+    return conn;
+}
 
 static const struct device *const console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
 static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
@@ -40,19 +54,22 @@ static uint8_t last_disconnect;
 static void connected(struct bt_conn *conn, uint8_t err)
 {
     if (err == 0) {
-        stage6_conn = bt_conn_ref(conn);
+        K_SPINLOCK(&conn_lock) {
+            connections[bt_conn_index(conn)] = bt_conn_ref(conn);
+        }
+        atomic_inc(&connected_count);
         connects++;
     }
 }
 
 static void disconnected(struct bt_conn *conn, uint8_t reason)
 {
-    ARG_UNUSED(conn);
     last_disconnect = reason;
-    if (stage6_conn != NULL) {
-        bt_conn_unref(stage6_conn);
-        stage6_conn = NULL;
+    K_SPINLOCK(&conn_lock) {
+        connections[bt_conn_index(conn)] = NULL;
     }
+    atomic_dec(&connected_count);
+    bt_conn_unref(conn);
 }
 
 BT_CONN_CB_DEFINE(conn_callbacks) = {
@@ -74,7 +91,8 @@ static int enable_llpm_mode(void)
 /* The LED is solid while connected and blinks while scanning or advertising. */
 static void led_update(void)
 {
-    gpio_pin_set_dt(&led, stage6_conn != NULL || (k_uptime_get() / LED_BLINK_MS) % 2 == 0);
+    gpio_pin_set_dt(&led, atomic_get(&connected_count) == CONFIG_BT_MAX_CONN ||
+                                  (k_uptime_get() / LED_BLINK_MS) % 2 == 0);
 }
 
 /*
@@ -162,11 +180,22 @@ static void cmd_info(void)
            "role_err=%d,connects=%u,last_disconnect=0x%02x",
            stage6_role_name, addr_str, lfclk_source(), CONFIG_BT_CTLR_TX_PWR_DBM, bt_err, llpm_err,
            role_err, connects, last_disconnect);
-    if (stage6_conn != NULL && bt_conn_get_info(stage6_conn, &info) == 0) {
-        printk(",connected=1,reported_interval_us=%u,tx_phy=%u,rx_phy=%u,security=%u",
-               info.le.interval_us, info.le.phy->tx_phy, info.le.phy->rx_phy, info.security.level);
-    } else {
-        printk(",connected=0");
+    for (size_t i = 0; i < ARRAY_SIZE(connections); i++) {
+        struct bt_conn *conn = stage6_conn_ref(i);
+        const char *prefix = i == 0 ? "" : "second_";
+
+        if (conn != NULL && bt_conn_get_info(conn, &info) == 0) {
+            printk(",%sconnected=1,%sreported_interval_us=%u,%stx_phy=%u,%srx_phy=%u,%ssecurity=%u",
+                   prefix, prefix, info.le.interval_us, prefix, info.le.phy->tx_phy, prefix,
+                   info.le.phy->rx_phy, prefix, info.security.level);
+            bt_addr_le_to_str(bt_conn_get_dst(conn), addr_str, sizeof(addr_str));
+            printk(",%speer=%s", prefix, addr_str);
+        } else {
+            printk(",%sconnected=0", prefix);
+        }
+        if (conn != NULL) {
+            bt_conn_unref(conn);
+        }
     }
     stage6_role_info();
     printk("\n");

@@ -65,13 +65,13 @@ static void packet_acked(struct bt_conn *conn, void *user_data)
 }
 
 /* Queues the packet unless MAX_UNACKED earlier ones still wait for their ack. */
-static bool send_packet(struct bt_gatt_notify_params *params)
+static bool send_packet(struct bt_conn *conn, struct bt_gatt_notify_params *params)
 {
     if (atomic_get(&unacked) >= MAX_UNACKED) {
         return false;
     }
     atomic_inc(&unacked);
-    if (bt_gatt_notify_cb(stage6_conn, params) != 0) {
+    if (bt_gatt_notify_cb(conn, params) != 0) {
         atomic_dec(&unacked);
         return false;
     }
@@ -93,16 +93,21 @@ static void stream_run(void)
     };
     int64_t slot_us = k_ticks_to_us_floor64(k_uptime_ticks());
 
+    struct bt_conn *conn = stage6_conn_ref(0);
+    if (conn == NULL) {
+        return;
+    }
     packet.seq = 0;
     packet.dropped = 0;
-    while (atomic_get(&streaming) && stage6_conn != NULL) {
+    while (atomic_get(&streaming)) {
         k_sleep(K_TIMEOUT_ABS_US(slot_us));
-        if (!send_packet(&params)) {
+        if (!send_packet(conn, &params)) {
             packet.dropped++;
         }
         packet.seq++;
         slot_us += STAGE6_PERIOD_US;
     }
+    bt_conn_unref(conn);
 }
 
 static void stream_thread(void *p1, void *p2, void *p3)
@@ -134,6 +139,13 @@ static void connected(struct bt_conn *conn, uint8_t err)
     }
 }
 
+static void disconnected(struct bt_conn *conn, uint8_t reason)
+{
+    ARG_UNUSED(conn);
+    ARG_UNUSED(reason);
+    atomic_clear(&streaming);
+}
+
 /*
  * With one connection object, advertising can restart only once the stack has
  * released it, which is after the disconnected callback returns.
@@ -145,6 +157,7 @@ static void recycled(void)
 
 BT_CONN_CB_DEFINE(peripheral_callbacks) = {
         .connected = connected,
+        .disconnected = disconnected,
         .recycled = recycled,
 };
 

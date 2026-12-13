@@ -39,8 +39,8 @@ struct stage6_packet {
 
 BUILD_ASSERT(sizeof(struct stage6_packet) == STAGE6_PAYLOAD_LEN);
 
-/* The one connection, owned by main.c. NULL while disconnected. */
-extern struct bt_conn *stage6_conn;
+/* Hold a reference across commands so a reconnect cannot reuse the slot. */
+struct bt_conn *stage6_conn_ref(size_t index);
 
 extern const char stage6_role_name[];
 
