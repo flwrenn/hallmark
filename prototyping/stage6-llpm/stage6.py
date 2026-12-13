@@ -100,10 +100,14 @@ class Board:
         """Read one stream window, including repeated MAP lines for adaptive runs."""
         command = "adaptive" if adaptive else "run"
         self.send(f"{command} {packets}")
+        return self.read_run(packets, adaptive=adaptive)
+
+    def read_run(self, packets, adaptive=False, dual=False):
         parts = {}
         maps = []
+        margin = RUN_REPLY_MARGIN_S * (2 if dual else 1)
         while True:
-            line = self.read_line(packets / 1000 + RUN_REPLY_MARGIN_S)
+            line = self.read_line(packets / 1000 + margin)
             tag = line.split(",", 1)[0]
             if tag == "ERR":
                 raise RuntimeError(line)
@@ -112,9 +116,18 @@ class Board:
                              for k, v in parse_fields(line).items()})
                 continue
             if tag != "RUN":
+                if tag == "LINK" and "LINK" in parts:
+                    raise RuntimeError("missing RUN before next LINK")
                 parts[tag] = parse_fields(line)
                 continue
             run = {k: int(v) for k, v in parse_fields(line).items()}
+            if dual:
+                link = parts.get("LINK", {})
+                if not link.get("peer") or run["expected"] != packets:
+                    raise RuntimeError("missing peer or wrong dual window length")
+                run["peer"] = link["peer"]
+                for key in ("handle", "interval_err", "start_seq", "finished"):
+                    run[key] = int(link[key])
             gaps, channels, misses = (parts.get(t, {}) for t in ("GAPS", "CHANNELS", "MISSES"))
             run["gaps_ms"] = [int(gaps[f"ms{i}"]) for i in range(len(gaps))]
             pairs = [channels[f"c{i}"].split("/") for i in range(len(channels))]
@@ -296,6 +309,11 @@ def summarize(run):
     lost = run["expected"] - run["received"]
     complete = bool(run["connected"]) and not run["timed_out"] and run["received"] > 0
     problems = []
+    if not run.get("pair_complete", True):
+        complete = False
+        problems.append("incomplete pair")
+    if run.get("interval_err"):
+        problems.append(f"1 ms request failed ({run['interval_err']})")
     if run["timed_out"]:
         problems.append("window timed out")
     if not run["connected"]:
@@ -357,7 +375,8 @@ def grade_runs(runs):
     Its packet count is not a rate, so it stays out of the percentage.
     """
     sums = [summarize(r) for r in runs]
-    intervals = [s["interval_us"] for s in sums if s["interval_us"]]
+    intervals = [s["interval_us"] for r, s in zip(runs, sums)
+                 if s["interval_us"] and r.get("pair_complete", True)]
     rows = []
     if len(intervals) == len(runs):
         far = max(intervals, key=lambda v: abs(v - LLPM_US))
@@ -367,7 +386,9 @@ def grade_runs(runs):
                         grade(far, lambda v: abs(v - LLPM_US) <= 0.01 * LLPM_US,
                               lambda v: v >= 0.99 * STANDARD_US)))
     else:
-        rows.append(Row("Connection interval", "no connection events counted", "1ms",
+        missing = ("incomplete pair" if any(not r.get("pair_complete", True) for r in runs)
+                   else "no connection events counted")
+        rows.append(Row("Connection interval", missing, "1ms",
                         "Falls back to 7.5ms", "inconclusive"))
     done = [r for r, s in zip(runs, sums) if s["complete"]]
     measured = "no window ran to its end"
@@ -478,6 +499,38 @@ def measure_at(board, args, interval_us, record, avoid=None):
     return runs
 
 
+def measure_dual(board, args, record):
+    """Keep the two replies together, even if the second one never arrives."""
+    runs = []
+    measurement = {"requested_interval_us": LLPM_US, "dual": True, "runs": runs, "info": []}
+    record.append(measurement)
+    for number in range(1, args.runs + 1):
+        info = wait_ready(board, args.wait)
+        if info.get("links") != "2" or info.get("tx_dbm") != "8":
+            sys.exit("Dual measurement requires the +8 dBm two-link central image.")
+        peers = {info.get("peer"), info.get("second_peer")}
+        if None in peers or len(peers) != 2:
+            sys.exit(f"Expected two distinct peripheral addresses: {info}")
+        measurement["info"].append(info)
+        board.send(f"dual {args.packets}")
+        pair = []
+        for _ in range(2):
+            run = board.read_run(args.packets, dual=True)
+            run.update(pair=number, pair_complete=False, delivery=None,
+                       interval_us=summarize(run)["interval_us"])
+            runs.append(run)
+            pair.append(run)
+        if {r["peer"] for r in pair} != peers or pair[0]["handle"] == pair[1]["handle"]:
+            sys.exit("Dual reply does not identify both connected peripherals.")
+        complete = all(r["finished"] and r["connected"] and not r["timed_out"]
+                       and r["received"] for r in pair)
+        for run in pair:
+            run["pair_complete"] = complete
+            if complete:
+                run["delivery"] = summarize(run)["delivery"]
+            print(f"  pair {number}, {run['peer']}: {describe(run)}")
+
+
 def report(args, record):
     """Writes the windows measured so far and grades the 1 ms ones.
 
@@ -495,13 +548,13 @@ def report(args, record):
     print(f"\nraw: {path}")
     for measurement in record:
         runs = measurement["runs"]
-        if measurement["interval_us"] != LLPM_US or not runs:
+        if not runs or (not measurement.get("dual") and measurement["interval_us"] != LLPM_US):
             continue
         if "avoid" in measurement:
             print(f"\nwith the worst channels left out ({measurement['avoid']}):")
         groups = {}
         for run in runs:
-            groups.setdefault(run.get("mode"), []).append(run)
+            groups.setdefault(run.get("peer", run.get("mode")), []).append(run)
         for mode, group in groups.items():
             if mode:
                 print(f"\n{mode} windows:")
@@ -516,7 +569,11 @@ def cmd_measure(args):
     board = Board(find_port("central", args.port))
     record = []
     try:
-        wait_ready(board, args.wait)
+        if args.dual:
+            measure_dual(board, args, record)
+            return
+        if wait_ready(board, args.wait).get("links") == "2":
+            sys.exit("Use --dual with the two-link central image.")
         set_channels(board, args.avoid)
         runs = measure_at(board, args, LLPM_US, record)
         if args.adapt:
@@ -554,6 +611,8 @@ def main():
     measure.add_argument("--wait", type=int, default=30, help="seconds to wait for a connection")
     measure.add_argument("--avoid", default="",
                          help="data channels to leave out of the hop set, such as 24-33")
+    measure.add_argument("--dual", action="store_true",
+                         help="measure two simultaneous +8 dBm links without latency pings")
     measure.add_argument("--interleave", action="store_true",
                          help="compare all-channel and adaptive 1 ms windows in pairs, "
                               "reversing the order each pair (use an even --runs for balance)")
@@ -569,6 +628,11 @@ def main():
     args = ap.parse_args()
     if args.command == "measure" and args.interleave and (args.avoid or args.adapt or args.control):
         measure.error("--interleave cannot be combined with --avoid, --adapt or --control")
+    if args.command == "measure" and args.dual:
+        if args.interleave or args.avoid or args.adapt or args.control:
+            measure.error("--dual requires a dedicated all-channel run")
+        if not 10000 <= args.packets <= 3600000 or args.runs < 1:
+            measure.error("--dual needs at least one window of 10000 to 3600000 packets per link")
     args.func(args)
 
 
