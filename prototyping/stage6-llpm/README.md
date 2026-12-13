@@ -54,6 +54,7 @@ Both boards connect on their own within a few seconds of power-up. The red LED b
 | `--packets`, `--runs`, `--pings` | Window length, windows per interval, and latency pings |
 | `--avoid 24-33` | Leaves those data channels out of the hop set for the whole measurement |
 | `--adapt` | Measures on all channels, then repeats with every channel that missed more than 1% of its events left out. `--adapt-threshold` changes the 1% |
+| `--interleave` | Runs `--runs` pairs. Each pair starts on all 37 channels, then repeats with the central choosing channels during the window. Use it alone without `--avoid`, `--adapt`, or `--control` |
 | `--control` | Repeats the measurement at the 7.5 ms standard interval, then returns to 1 ms |
 | `--label`, `--out` | Output file name and directory |
 
@@ -67,6 +68,22 @@ Each window reports:
 - **RSSI.** The central's reading after the window.
 
 A row is graded on the worst window. `between` means above the fail line and below the pass line. Delivery fails outright when any window did not run to its end.
+
+### Compare adaptive and all-channel delivery
+
+1. Build and flash both roles as above. Check that each board reports `tx_dbm=8`. Leave the central on USB. Put the peripheral on a power bank at 3 m with line of sight and both antenna ends clear. Keep both boards in place for the whole comparison.
+2. Run five pairs in the same room with 2.4 GHz traffic.
+
+   ```sh
+   ~/.ncs/.venv/bin/python prototyping/stage6-llpm/stage6.py measure --interleave --runs 5 --packets 10000 --label p8-3m-interleaved
+   ```
+
+3. Check the measured interval in both tables. In the JSON, compare each `baseline` window with the next `adaptive` window. Keep failed windows and check for missing reports, map errors, and link drops. A failed reset to all channels stops the comparison.
+4. Inspect `maps` for the times channels left and rejoined the requested set. Compare the missed fraction in successive samples with the timing of changes in interference. A quiet run with no map changes cannot show recovery. Save the JSON in `results/` and record delivery, placement, and how fast the policy needs to react under Stage 6 in [the plan](../README.md#stage-6-llpm-wireless-parallel).
+
+Every adaptive window starts with all channels and a fresh policy. About once a second the central ranks channels by the fraction of reports with a CRC error or receive timeout. It drops a channel with at least eight reports, at least two misses, and at least 10% loss, worst first. It keeps at least ten channels, as `--adapt` does. Excluded channels get no reports, so after three decisions the central adds them back for a fresh sample. These thresholds are starting values for the bench.
+
+The [Bluetooth Core Specification, Vol 4, Part E, section 7.8.19](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-62/out/en/host-controller-interface/host-controller-interface-functional-specification.html) requires at least one second between host classification commands. The central skips unchanged maps. After an accepted change it leaves 25 ms for the link to switch before it samples again. Delivery still counts the whole window. The trace shows host requests and errors. The exact event when a map takes effect needs a radio check.
 
 ### What delivery means at 1 ms
 
@@ -101,14 +118,19 @@ Central only:
 | Command | Reply |
 |---|---|
 | `run <packets>` | `GAPS,ms0=..ms9=`, `CHANNELS,c0=<missed>/<events>..c36=`, `MISSES,n=,m0=..` with the event numbers of the first 48 misses, then `RUN,expected=,received=,stray=,src_dropped=,rx_span_us=,max_gap_us=,reports=,events=,event_span_us=,crc_ok=,crc_err=,nak=,rx_timeout=,rssi_err=,rssi=,timed_out=,connected=` |
+| `adaptive <packets>` | Requires all 37 channels. Before the usual `run` reply, prints `MAP,ms=,mask=,reports=,missed=,err=` for the first 16 decisions and `ADAPT,decisions=,changes=,errors=,restore_err=` for the whole window. `ms` counts from subscription. Each mask is the proposed set for the next sample. A rejection leaves the previous set in use. The final reset is separate from `changes` |
 | `latency [pings]` | `LATENCY,n=,answered=,min_us=,mean_us=,max_us=`. Each figure is half a round trip through the latency service, as in the sample. Default 100 pings |
 | `interval <us>` | `INTERVAL,requested_us=,reported_units=`. 1000 to 7000 are LLPM intervals and 7500 is the shortest standard one |
-| `chmap <hex>` | `CHMAP,mask=`. Sets the data channels in use, channel 0 in the lowest bit. `1fffffffff` is all 37 |
+| `chmap <hex>` | `CHMAP,mask=`. Sets at least two data channels, channel 0 in the lowest bit. `1fffffffff` is all 37 |
 
-## Host script tests
+## Host tests
 
 ```sh
+mkdir -p build
+stage=prototyping/stage6-llpm
+cc -std=c11 -Wall -Wextra -Werror -I"$stage/src" "$stage/src/channels.c" "$stage/test_channels.c" -o build/test-channels
+build/test-channels
 ~/.ncs/.venv/bin/python -m unittest discover -s prototyping/stage6-llpm
 ```
 
-They check the grading and the channel mask against made-up replies and need no board.
+The C test feeds simulated reports to the central's policy. It moves interference between blocks, leaves excluded channels silent, and checks recovery and the minimum hop set. The Python tests use simulated serial replies to check the commands, saved windows, and grades. Neither test needs a board.
