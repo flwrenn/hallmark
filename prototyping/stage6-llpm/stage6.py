@@ -361,9 +361,12 @@ def describe(run):
         timing = (f"report spacing {interval} us over {run['reports']} reports, "
                   f"scheduled {scheduled} us")
     intact = f"{100 * s['intact']:.3f}%" if s["intact"] is not None else "?"
-    delivered = (f"delivered {run['received']}/{run['expected']} ({100 * s['delivery']:.3f}%)"
-                 if s["complete"] else
-                 f"INCOMPLETE: {run['received']} packets arrived before the window ended early")
+    if s["complete"]:
+        delivered = f"delivered {run['received']}/{run['expected']} ({100 * s['delivery']:.3f}%)"
+    elif "pair_complete" in run:
+        delivered = f"INCOMPLETE PAIR: {run['received']} packets arrived on this link"
+    else:
+        delivered = f"INCOMPLETE: {run['received']} packets arrived before the window ended early"
     text = (f"{timing}, {delivered}, "
             f"events intact {intact} (crc_err {run['crc_err']}, rx_timeout {run['rx_timeout']}, "
             f"nak {run['nak']}), max gap {run['max_gap_us']} us, "
@@ -407,7 +410,7 @@ def grade_runs(runs):
                    else "no connection events counted")
         rows.append(Row(metric, missing, "1ms", fail_if, "inconclusive"))
     done = [r for r, s in zip(runs, sums) if s["complete"]]
-    measured = "no window ran to its end"
+    measured = "no complete pair" if dual else "no window ran to its end"
     if done:
         packets = sum(r["expected"] for r in done)
         received = sum(r["received"] for r in done)
@@ -416,7 +419,8 @@ def grade_runs(runs):
                     f"worst run {100 * worst:.3f}%")
     if len(done) < len(runs):
         result = "FAIL"
-        measured += f"; {len(runs) - len(done)} of {len(runs)} windows ended early"
+        outcome = "pairs incomplete" if dual else "windows ended early"
+        measured += f"; {len(runs) - len(done)} of {len(runs)} {outcome}"
     else:
         result = grade(worst, lambda v: v > 0.999, lambda v: v < 0.99)
     rows.append(Row("Packet delivery", measured, ">99.9%", "<99%", result))

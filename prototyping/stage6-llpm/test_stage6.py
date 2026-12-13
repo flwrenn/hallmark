@@ -275,13 +275,15 @@ class Dual(unittest.TestCase):
         self.assertIn("20000/20000 (100.000%)", self.printed.getvalue())
         self.assertIn("10000/20000 (50.000%)", self.printed.getvalue())
 
-    def test_interruption_invalidates_both_rates_and_keeps_each_count(self):
-        self.measure([self.info(), *self.window("A", 5, finished=0, lost=100),
+    def test_one_interrupted_link_invalidates_both_rates_and_keeps_each_count(self):
+        self.measure([self.info(), *self.window("A", 5),
                       *self.window("B", 42, finished=0, lost=500, connected=0)])
         self.assertEqual([(r["received"], r["delivery"]) for r in self.saved()],
-                         [(9900, None), (9500, None)])
+                         [(10000, None), (9500, None)])
         self.assertNotIn("PASS", self.printed.getvalue())
         self.assertIn("link dropped", self.printed.getvalue())
+        self.assertIn("no complete pair", self.printed.getvalue())
+        self.assertNotIn("ended early", self.printed.getvalue())
 
     def test_dual_grades_observed_spacing_even_when_both_counters_advance_at_1ms(self):
         self.measure([self.info(), *self.window("A", 5, reports=5001, lost=5000),
