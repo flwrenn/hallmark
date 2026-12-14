@@ -1,6 +1,19 @@
-The files in this directory are licensed under the Nordic 5-Clause license
-(SPDX: LicenseRef-Nordic-5-Clause), reproduced below. The app is a port of the
-nRF Connect SDK sample samples/bluetooth/llpm.
+The firmware app in this directory is a port of the nRF Connect SDK sample
+samples/bluetooth/llpm. These files make up the port and are licensed under the
+Nordic 5-Clause license (SPDX: LicenseRef-Nordic-5-Clause), reproduced below:
+
+  CMakeLists.txt
+  prj.conf
+  central.conf
+  peripheral.conf
+  dual.conf
+  src/main.c
+  src/central.c
+  src/peripheral.c
+  src/stage6.h
+
+Every other file in this directory is under the Apache License 2.0 in the
+LICENSE file at the root of the repository.
 
 Copyright (c) 2019, Nordic Semiconductor ASA
 Copyright (c) 2026, Ethan Nguyen
