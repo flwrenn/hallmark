@@ -1,0 +1,11 @@
+SuperMini nRF52840 board definition
+
+Parts of this board definition are adapted from the Zephyr Project's Pro Micro
+nRF52840 board definition (boards/others/promicro_nrf52840), which is licensed
+under Apache-2.0:
+
+  Copyright (c) 2024 MASSDRIVER EI (massdriver.space)
+  Copyright (c) 2018-2023 Nordic Semiconductor ASA
+  Copyright (c) 2017 Linaro Limited
+
+The header pinout was checked against ZMK's nice!nano board definition.
