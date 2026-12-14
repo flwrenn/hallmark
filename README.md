@@ -60,3 +60,10 @@ hallmark/
 - [Glossary](docs/glossary.md) -- acronyms and terms
 
 See [GitHub Issues](../../issues) for task tracking and progress.
+
+## License
+
+- Firmware, tests, host scripts, and docs -- [Apache License 2.0](LICENSE)
+- Hardware design files under `hardware/` -- [CERN-OHL-P v2](hardware/LICENSE)
+
+The nRF Connect SDK that the firmware builds against keeps its own licenses.
