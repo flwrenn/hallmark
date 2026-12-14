@@ -1,4 +1,14 @@
 /*
+ * Copyright (c) 2024 MASSDRIVER EI (massdriver.space)
+ * Copyright (c) 2018-2023 Nordic Semiconductor ASA
+ * Copyright (c) 2017 Linaro Limited
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Modified from Zephyr's Pro Micro nRF52840 board definition
+ * (boards/others/promicro_nrf52840) for the SuperMini nRF52840.
+ */
+
+/*
  * Common devicetree for SuperMini nRF52840.
  * Pin-compatible with Nice!Nano v2.
  *

@@ -1,3 +1,10 @@
+# Copyright (c) 2024 MASSDRIVER EI (massdriver.space)
+# Copyright (c) 2018-2023 Nordic Semiconductor ASA
+# SPDX-License-Identifier: Apache-2.0
+#
+# Modified from Zephyr's Pro Micro nRF52840 board definition
+# (boards/others/promicro_nrf52840) for the SuperMini nRF52840.
+
 if BOARD_SUPERMINI_NRF52840
 
 # Enable USB CDC ACM serial console for the UF2 variant
