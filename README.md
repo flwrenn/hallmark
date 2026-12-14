@@ -65,6 +65,6 @@ See [GitHub Issues](../../issues) for task tracking and progress.
 
 - Everything outside `hardware/` -- [Apache License 2.0](LICENSE), with the one exception below
 - Hardware design files under `hardware/` -- [CERN-OHL-P v2](hardware/LICENSE)
-- `prototyping/stage6-llpm/` -- [Nordic 5-Clause](prototyping/stage6-llpm/LICENSE), because the app is a port of a Nordic sample. It may only be used with a Nordic chip.
+- The firmware app in `prototyping/stage6-llpm/` -- [Nordic 5-Clause](prototyping/stage6-llpm/LICENSE), because it is a port of a Nordic sample. Those files may only be used with a Nordic chip, and that file lists them.
 
 The SuperMini board definition is adapted from Zephyr's Pro Micro nRF52840 board, and its files carry Zephyr's copyright notices. The nRF Connect SDK that the firmware builds against keeps its own licenses.
