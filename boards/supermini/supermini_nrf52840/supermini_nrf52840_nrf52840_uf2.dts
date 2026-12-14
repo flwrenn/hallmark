@@ -1,4 +1,12 @@
 /*
+ * Copyright (c) 2024 MASSDRIVER EI (massdriver.space)
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Modified from Zephyr's Pro Micro nRF52840 board definition
+ * (boards/others/promicro_nrf52840) for the SuperMini nRF52840.
+ */
+
+/*
  * SuperMini nRF52840 -- UF2 bootloader variant.
  * Application offset at 0x26000 to avoid overwriting the Adafruit nRF52 Bootloader.
  * Console output via USB CDC ACM serial.

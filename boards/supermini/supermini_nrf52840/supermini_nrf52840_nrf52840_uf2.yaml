@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Modified from Zephyr's Pro Micro nRF52840 board definition
+# (boards/others/promicro_nrf52840) for the SuperMini nRF52840.
+
 identifier: supermini_nrf52840/nrf52840/uf2
 name: SuperMini nRF52840 UF2
 type: mcu

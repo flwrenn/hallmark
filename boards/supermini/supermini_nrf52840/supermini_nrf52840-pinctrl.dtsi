@@ -1,4 +1,12 @@
 /*
+ * Copyright (c) 2024 MASSDRIVER EI (massdriver.space)
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Modified from Zephyr's Pro Micro nRF52840 board definition
+ * (boards/others/promicro_nrf52840) for the SuperMini nRF52840.
+ */
+
+/*
  * Pin control for SuperMini nRF52840.
  * UART0: TX=P0.06 on header D1, RX=P0.08 on header D0 (as on Nice!Nano v2).
  */
