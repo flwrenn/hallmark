@@ -37,4 +37,4 @@ One sensor per key (36 total), read through 3x CD74HC4051 multiplexers per half.
 - **MUX settling:** CD74HC4051 on-resistance ~70 Ohm vs SAADC input impedance ~400k Ohm. Need to measure actual settling time (Stage 2).
 - **Magnetic crosstalk:** At 19.05mm MX pitch, adjacent magnets may interfere. Measured in Stage 2, mitigated with software compensation or mu-metal shielding if needed.
 - **Noise floor:** Determines minimum rapid trigger sensitivity (Stage 1).
-- **Errata 86:** nRF52840 SAADC offset drift. Run `CALIBRATEOFFSET` periodically.
+- **SAADC offset:** The SAADC's offset changes with temperature. The [SAADC chapter](https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/saadc.html) of the nRF52840 Product Specification says to run `CALIBRATEOFFSET` before first use and again when the ambient temperature changes by more than 10 °C. The firmware runs it only at start. See [HE Scan: not measured](firmware.md#he-scan-not-measured).

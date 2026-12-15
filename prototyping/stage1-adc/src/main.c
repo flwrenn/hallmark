@@ -288,9 +288,10 @@ static int read_line(char *buf, size_t size)
 }
 
 /*
- * Offset calibration once at boot (nRF52840 errata 86). The device_next CDC
- * ACM driver arms its OUT endpoint only once RX is enabled, so without
- * uart_irq_rx_enable() no command ever arrives.
+ * Offset calibration runs once at boot, as the nRF52840 Product Specification
+ * asks before first use. The device_next CDC ACM driver arms its OUT endpoint
+ * only once RX is enabled, so without uart_irq_rx_enable() no command ever
+ * arrives.
  */
 int main(void)
 {
