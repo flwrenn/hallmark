@@ -66,6 +66,7 @@ No board has run HE Scan. Host tests cover `he_scan.c`. The driver is compiled, 
 - **Sensor polarity.** `polarity` assumes that the A1304 output rises on a press. Stage 1 with a sensor decides.
 - **Key map.** `he_scan_key_map` is a placeholder until the PCB is routed. A right half whose PCB mirrors the left one needs a map of its own.
 - **Calibration settings.** They are the fixture values from `tests/calibration/`, not tuned ones.
+- **Offset calibration.** The driver runs `CALIBRATEOFFSET` once, when it starts, and nothing calls `he_scan_hw_calibrate_offset()` after that. The nRF52840 Product Specification says to calibrate again when the ambient temperature changes by more than 10 °C. Calibration follows a slow offset drift while a key is at rest, because it tracks each key's rest baseline. How far the offset drifts on a board is not measured.
 - **Interrupts.** The driver turns interrupts off for one address step at a time. What that costs the UART link and USB is not measured, and neither is BLE with scanning active.
 
 ### Power Manager: not built or not measured
