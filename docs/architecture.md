@@ -15,6 +15,24 @@ Hall Effect 36-key split keyboard with analog sensing.
 
 ## Block Diagram
 
+Each half scans + calibrates + transmits each key's depth above rest. The central merges the two halves into one 36-key scan, and all logic (rapid trigger, HRM, SOCD, keymap, HID) runs there. In Phase 1 the central is one of the halves, and in Phase 3 it is the dongle. [Joining the halves](firmware.md#joining-the-halves) names the firmware modules on each side.
+
+### Phase 1: Wired
+
+The firmware on `dev` builds this layout. The TRRS cable carries the UART link and powers the peripheral. The default builds make the left half the central, and [setup.md](setup.md#6-build-the-firmware) shows how to swap the halves.
+
+```
+LEFT HALF (central)                     RIGHT HALF (peripheral)
+18x Owlab Ti HE + A1304 + 3x MUX        18x Owlab Ti HE + A1304 + 3x MUX
+nRF52840 <------ UART over TRRS ------- nRF52840
+    | USB HID
+   PC
+```
+
+### Phase 3: Full Wireless
+
+Phase 3 is the target. Phase 2, in [phases.md](phases.md), replaces the cable with BLE and keeps the central on USB.
+
 ```
 LEFT HALF                               RIGHT HALF
 18x Owlab Ti HE + A1304 + 3x MUX       18x Owlab Ti HE + A1304 + 3x MUX
@@ -24,5 +42,3 @@ nRF52840                                nRF52840
                             | USB HID
                            PC
 ```
-
-Each half scans + calibrates + transmits each key's depth above rest. The central merges the two halves into one 36-key scan, and all logic (rapid trigger, HRM, SOCD, keymap, HID) runs there.
