@@ -9,7 +9,7 @@ Hall Effect 36-key split keyboard with analog sensing.
 | Layout | Chocofi 36-key (5x3+3 per half), MX hotswap |
 | Switch | Owlab Ti HE 40g (3.4mm travel) |
 | Sensor | Allegro A1304 (SOT-23), 1 per key |
-| MCU | nRF52840 (SuperMini or bare -- TBD by prototyping Stage 5) |
+| MCU | nRF52840 on a SuperMini or a bare chip, open in [#37](https://github.com/flwrenn/hallmark/issues/37). On paper, the [Stage 5 pin audit](../prototyping/README.md#stage-5-pin-audit) fits one half on a SuperMini. |
 | MUX | 3x CD74HC4051 per half (18 keys -> 3 ADC channels) |
 | Wireless | BLE, dongle = XIAO nRF52840 |
 
