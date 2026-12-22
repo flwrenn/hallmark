@@ -14,6 +14,7 @@ import sys
 import tempfile
 import types
 import unittest
+from collections import deque
 
 try:
     import serial  # noqa: F401
@@ -33,7 +34,7 @@ class FakeBoard(stage1.Board):
 
     def __init__(self, raw, drop=(), late=0):
         self.port = "fake"
-        self.lines = [f"STREAM_START,channel=ain0,rate_hz=1000,n={len(raw)}"]
+        self.lines = deque([f"STREAM_START,channel=ain0,rate_hz=1000,n={len(raw)}"])
         self.lines += [f"S,{i},{v}" for i, v in enumerate(raw) if i not in drop]
         self.lines.append(f"STREAM_END,n={len(raw)},late={late}")
 
@@ -41,7 +42,7 @@ class FakeBoard(stage1.Board):
         pass
 
     def read_line(self, timeout):
-        return self.lines.pop(0)
+        return self.lines.popleft()
 
 
 def flat(value, ms):
@@ -81,7 +82,8 @@ class Capture:
                 rows = measure(FakeBoard(raw, **board), {}, args)
             (name,) = os.listdir(out)
             with open(os.path.join(out, name)) as f:
-                self.csv = list(csv.reader(line for line in f if not line.startswith("#")))
+                self.settings = f.readline()
+                self.csv = list(csv.reader(f))
         self.rows = {r.metric: r for r in rows}
 
     def result(self, metric):
@@ -202,6 +204,10 @@ class Timeline(unittest.TestCase):
     def test_late_samples_make_a_passing_capture_inconclusive(self):
         c = Capture(stage1.measure_repeat, noisy(presses([600] * 20)), late=3)
         self.assertEqual(c.result("Repeatability"), "inconclusive")
+
+    def test_csv_says_how_many_samples_were_late_or_dropped(self):
+        c = Capture(stage1.measure_taps, noisy(taps(50)), drop={1500, 1501}, late=3)
+        self.assertIn("'late': '3', 'dropped': '2'", c.settings)
 
 
 if __name__ == "__main__":

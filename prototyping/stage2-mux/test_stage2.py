@@ -15,6 +15,7 @@ import sys
 import tempfile
 import types
 import unittest
+from collections import deque
 
 try:
     import serial  # noqa: F401
@@ -49,7 +50,7 @@ class FakeBoard(stage2.Board):
         self.settle = 0
         self.os = int(INFO["oversampling"])
         self.step_os = set()
-        self.lines = []
+        self.lines = deque()
 
     def send(self, line):
         cmd, *args = line.split()
@@ -73,7 +74,7 @@ class FakeBoard(stage2.Board):
             self.lines.append(f"STREAM_END,n={n},late={self.late}")
 
     def read_line(self, timeout):
-        return self.lines.pop(0)
+        return self.lines.popleft()
 
 
 def run(measure, board, info=INFO, **opts):
@@ -347,6 +348,14 @@ class Timeline(unittest.TestCase):
         self.assertEqual(indices[1499:1501], [1499, 1501])
         self.assertEqual(table[0], ["t_ms", "scan_ns", "conv_ns", "ch0", "ch1", "ch2", "ch3",
                                     "ch4", "ch5"])
+
+    def test_a_recording_says_how_many_scans_were_late_or_dropped(self):
+        with tempfile.TemporaryDirectory() as out, contextlib.redirect_stdout(io.StringIO()):
+            args = argparse.Namespace(yes=True, seconds=None, out=out)
+            board = FakeBoard(scans(60_000, 30_000), drop={1500, 1501}, late=3)
+            stage2.measure_scan(board, INFO, args)
+            with open(os.path.join(out, *os.listdir(out))) as f:
+                self.assertIn("'late': '3', 'dropped': '2'", f.readline())
 
 
 if __name__ == "__main__":
