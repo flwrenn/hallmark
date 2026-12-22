@@ -31,16 +31,19 @@ void stage6_observe(struct stage6_sample *sample, uint8_t channel, bool missed)
     }
 }
 
-/* Excluded channels have no reports. Reopen them for a fresh sample after the hold. */
+/* Excluded channels have no reports. Reopen them for a fresh sample after the hold, but do not
+ * count them as kept in that decision, or they make room to drop channels measured as better. */
 uint64_t stage6_choose(struct stage6_policy *policy, const struct stage6_sample *sample)
 {
     uint64_t mask = STAGE6_ALL_CHANNELS;
     int kept = STAGE6_CHANNELS;
 
     for (int c = 0; c < STAGE6_CHANNELS; c++) {
-        if (policy->hold[c] && --policy->hold[c]) {
-            mask &= ~(UINT64_C(1) << c);
+        if (policy->hold[c]) {
             kept--;
+            if (--policy->hold[c]) {
+                mask &= ~(UINT64_C(1) << c);
+            }
         }
     }
     while (kept > MIN_CHANNELS) {
