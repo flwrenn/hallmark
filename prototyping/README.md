@@ -149,6 +149,8 @@ Held past time_threshold without depth             -> HOLD (fallback)
 
 Type "the cat sat" x100 sentences. Count false modifier activations. Compare to time-only baseline.
 
+**Tool:** [stage4-replay/](stage4-replay/) replays Stage 1 and Stage 2 recordings through the firmware's calibration, rapid trigger, and home row mod code on the computer, and prints the rows below. Its `stage4.py taps` grades the two rapid trigger rows, `typing` grades false activations, and `holds` grades activation speed. The last two score the time-only baseline on the same recordings. No real recording exists yet, so no row has a result. The six Stage 2 keys can type "the cat sat" without its spaces, and mixed prose waits for a full board.
+
 | Metric | Pass | Fail |
 |--------|------|------|
 | RT min sensitivity | <=0.2mm | >0.5mm |
