@@ -77,9 +77,32 @@ static void keep_best_ten(void)
     assert(second(&policy, map, STAGE6_ALL_CHANNELS) == map);
 }
 
+/* Every channel loses 10% or more. Channels 0 to 9 lose the least. */
+static void returning_channels_keep_best(void)
+{
+    const uint64_t best = 0x3ff;
+    struct stage6_policy policy = {0};
+    uint64_t map = STAGE6_ALL_CHANNELS;
+
+    for (int s = 1; s <= 9; s++) {
+        struct stage6_sample sample = {0};
+
+        for (int i = 0; i < 25; i++) {
+            for (int c = 0; c < STAGE6_CHANNELS; c++) {
+                if (map & CHANNEL(c)) {
+                    stage6_observe(&sample, c, i < ((best & CHANNEL(c)) ? 3 : 10));
+                }
+            }
+        }
+        map = stage6_choose(&policy, &sample);
+        assert(map == (s % 4 == 0 ? STAGE6_ALL_CHANNELS : best));
+    }
+}
+
 int main(void)
 {
     moving_interference();
     sparse_reports();
     keep_best_ten();
+    returning_channels_keep_best();
 }
