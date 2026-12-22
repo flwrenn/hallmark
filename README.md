@@ -43,6 +43,7 @@ hallmark/
 │   ├── stage1-adc/      # Stage 1 SAADC measurement app and host script
 │   ├── stage2-mux/      # Stage 2 MUX scan measurement app and host script
 │   ├── stage3-uart/     # Stage 3 UART link measurement app and host script
+│   ├── stage4-replay/   # Stage 4 grading: recordings replayed through the firmware's C
 │   └── stage6-llpm/     # Stage 6 LLPM link measurement app and host script
 └── images/              # Photos, renders, diagrams
 ```
