@@ -314,7 +314,8 @@ def capture_stream(board, info, args, name, seconds, action):
     print(f"  {len(samples)} samples, late {end['late']}, dropped {end['dropped']}")
     if gaps:
         print("  WARNING: the 1 kHz timeline has gaps; its results are inconclusive")
-    write_csv(args, name, info, ["t_ms", "raw"], samples)
+    write_csv(args, name, {**info, "late": end["late"], "dropped": end["dropped"]},
+              ["t_ms", "raw"], samples)
     if len(samples) <= REST_MS:
         sys.exit("capture shorter than the hands-off second")
     trace = Trace.from_raw([value for _, value in samples])

@@ -37,7 +37,7 @@ Each command prints what to do, waits for Enter, captures, writes a CSV to `tmp/
 | `stage1.py repeat` | Press to the same depth 20 times, holding each (40 s) | Repeatability |
 | `stage1.py all` | All four in order, then one combined table | All of the above |
 
-`--seconds` changes a stream's length, `--rounds` the noise runs, and `--yes` skips the Enter prompt. Stream CSVs have one row per received sample (`t_ms,raw`), where `t_ms` is the app's sample index, so a dropped sample leaves a gap in `t_ms` instead of shifting later rows. A `#` line above the header records the app's configuration.
+`--seconds` changes a stream's length, `--rounds` the noise runs, and `--yes` skips the Enter prompt. Stream CSVs have one row per received sample (`t_ms,raw`), where `t_ms` is the app's sample index, so a dropped sample leaves a gap in `t_ms` instead of shifting later rows. A `#` line above the header records the app's configuration and how many samples were late or dropped.
 
 The script detects which way the output moves on press and works in counts away from rest. A press starts at 50% of the largest travel and ends at 25%. Taps shorter than 5 ms count as chatter, and the tap row passes only on exactly 50 taps. Repeatability compares each press's plateau, the median of its samples within 10% of its peak, and is graded only when exactly 20 presses are found; any other count is `inconclusive`, since a press shallower than half the deepest one goes undetected.
 

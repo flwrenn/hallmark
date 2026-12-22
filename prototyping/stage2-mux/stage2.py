@@ -325,7 +325,8 @@ def capture_stream(board, info, args, name, seconds, text):
     print(f"  {len(frames)} scans, late {end['late']}, dropped {end['dropped']}")
     if gaps:
         print("  WARNING: the 1 kHz timeline has gaps; its graded rows are inconclusive")
-    write_csv(args, name, info, ["t_ms", "scan_ns", "conv_ns", *(f"ch{c}" for c in channels)],
+    write_csv(args, name, {**info, "late": end["late"], "dropped": end["dropped"]},
+              ["t_ms", "scan_ns", "conv_ns", *(f"ch{c}" for c in channels)],
               [[f.idx, f.scan_ns, f.conv_ns, *f.raw] for f in frames])
     if len(frames) <= REST_MS:
         sys.exit("capture shorter than the hands-off second")
