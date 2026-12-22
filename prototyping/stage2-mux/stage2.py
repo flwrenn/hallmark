@@ -564,7 +564,16 @@ def measure_channels(board, info, args):
     return gate(cap, [grade_channels(cap)])
 
 
+def measure_record(board, info, args):
+    """Grades nothing: stage4-replay reads the CSV."""
+    capture_stream(board, info, args, "record", args.seconds or 60,
+                   "hands off for the first second, then press the keys as the procedure you "
+                   "are recording for says.")
+    return []
+
+
 MEASUREMENTS = {
+    "record": measure_record,
     "channels": measure_channels,
     "scan": measure_scan,
     "settle": measure_settle,
@@ -595,7 +604,8 @@ def run(args):
         rows = MEASUREMENTS[args.command](board, info, args)
     finally:
         board.close()
-    print_table(rows)
+    if rows:
+        print_table(rows)
 
 
 def main():

@@ -44,6 +44,7 @@ Each command prints what to do, waits for Enter, captures, writes a CSV to `tmp/
 | `stage2.py settle --from A --to B` | Hold the key on channel A at bottom-out for the whole sweep, and leave B at rest | MUX settling |
 | `stage2.py scan --settle S` | Hands off (2 s) | 18-key scan time |
 | `stage2.py crosstalk --key K --near J --settle S` | Hands off for 1 s, then press K to bottom-out and hold it about 1 s, 5 times. Touch no other key (20 s) | Electrical crosstalk, Magnetic crosstalk at 19mm |
+| `stage2.py record --settle S` | Hands off for 1 s, then what the procedure you are recording for says (60 s) | None. [stage4-replay](../stage4-replay/README.md) reads the CSV |
 
 `--seconds` changes a stream's length, `--yes` skips the Enter prompt, and `--port` picks the board. `--settle`, `--acq`, and `--os` set the app before the measurement and stay set until the board resets. The CSV's `#` line records the app's settings and, for a stream, how many scans were late or dropped. Stream CSVs have one row per scan, `t_ms,scan_ns,conv_ns,ch0,...,ch5`, where `t_ms` is the app's scan index. A dropped scan, or a frame line that arrives malformed, leaves a gap in `t_ms`, and a dropped or late scan marks that capture's graded rows `inconclusive`. `scan` is the exception: each frame times itself, so gaps do not change it.
 

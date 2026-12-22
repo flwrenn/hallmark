@@ -353,7 +353,7 @@ class Timeline(unittest.TestCase):
         with tempfile.TemporaryDirectory() as out, contextlib.redirect_stdout(io.StringIO()):
             args = argparse.Namespace(yes=True, seconds=None, out=out)
             board = FakeBoard(scans(60_000, 30_000), drop={1500, 1501}, late=3)
-            stage2.measure_scan(board, INFO, args)
+            self.assertEqual(stage2.measure_record(board, INFO, args), [])
             with open(os.path.join(out, *os.listdir(out))) as f:
                 self.assertIn("'late': '3', 'dropped': '2'", f.readline())
 
