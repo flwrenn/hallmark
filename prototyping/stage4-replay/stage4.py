@@ -2,7 +2,7 @@
 """Replay Stage 1 and Stage 2 recordings through the firmware's C and grade Stage 4.
 
 Needs a C compiler and no board:
-    prototyping/stage4-replay/stage4.py taps --counts-per-mm 147 --count 50 tmp/stage4/taps/*.csv
+    python3 prototyping/stage4-replay/stage4.py taps --counts-per-mm 147 --count 50 tmp/stage4/taps/*.csv
 README.md next to this file has the bench procedure and says how each row is graded.
 """
 
@@ -97,9 +97,10 @@ class Outcome:
         return after[0] - self.presses[0] if after else math.inf
 
     def early_ms(self):
-        """How long before the finger lifted the modifier went up."""
-        after = [r for r in self.releases if self.holds and r > self.holds[0]]
-        return max(self.lift - after[0], 0) if after else 0
+        """The longest time the modifier was up between its first press and the finger's lift."""
+        gaps = [min([h for h in self.holds if h > r] + [self.lift]) - r
+                for r in self.releases if self.holds and r > self.holds[0]]
+        return max([0, *gaps])
 
 
 @dataclass
@@ -345,12 +346,14 @@ def measure_taps(replay, args):
 def replay_home_row(replay, args, count_of):
     """The Outcome of every stroke on a home row key, under both kinds of hold."""
     outcomes = {DEPTH: [], TIME_ONLY: []}
+    unused = set(args.tries)
     for channel, letter in args.keys.items():
         hold = args.tries.get(letter, FIRMWARE_HOLD)
         config, _ = replay("", letter, hold=hold)
         count = count_of(letter)
         if not config["home_row"] or not count:
             continue
+        unused.discard(letter)
         tracks = read_tracks(args, channel, count)
         seen = {DEPTH: [], TIME_ONLY: []}
         for approach, settings in ((DEPTH, {"hold": hold}), (TIME_ONLY, TIME_ONLY_SETTINGS)):
@@ -360,6 +363,8 @@ def replay_home_row(replay, args, count_of):
                 seen[approach] += map(Outcome, *split, track.strokes.lifts)
             outcomes[approach] += seen[approach]
         print_key(args, channel, letter, config, tracks, [o.presses for o in seen[DEPTH]])
+    if unused:
+        sys.exit(f"--try names {', '.join(sorted(unused))}, which is not a graded key")
     return outcomes
 
 
@@ -381,7 +386,7 @@ def measure_typing(replay, args):
     for approach, outcomes in replay_home_row(
             replay, args, lambda letter: text.count(letter) * args.times).items():
         typed = sum(bool(o.presses) for o in outcomes)
-        false = sum(bool(o.holds) for o in outcomes)
+        false = sum(len(o.holds) for o in outcomes)
         measured = f'{false} in {typed} home row keystrokes of "{args.text}"'
         metric = f"HRM false activations, {approach}"
         if approach == TIME_ONLY:
@@ -491,6 +496,8 @@ def parse(argv):
         sub.add_argument("recordings", nargs="+", type=load, metavar="CSV",
                          help="Stage 1 or Stage 2 stream recording")
     args = ap.parse_args(argv)
+    if len({os.path.realpath(r.path) for r in args.recordings}) < len(args.recordings):
+        ap.error("a recording is given twice")
     args.problems = [f"{r.path}: {r.problem}" for r in args.recordings if r.problem]
     wanted = {args.channel} if args.command == "taps" else set(args.keys)
     for rec in args.recordings:
