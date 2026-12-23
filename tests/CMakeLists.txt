@@ -88,4 +88,3 @@ endforeach()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME stage4_replay COMMAND ${Python3_EXECUTABLE} -m unittest discover
     -s ${CMAKE_CURRENT_SOURCE_DIR}/../prototyping/stage4-replay)
-set_tests_properties(stage4_replay PROPERTIES ENVIRONMENT "CC=${CMAKE_C_COMPILER}")
