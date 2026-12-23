@@ -62,7 +62,7 @@ class Recording:
 @dataclass
 class Strokes:
     """What the finger did. peaks has each stroke's depth in counts, lifts the t_ms at which it
-    last was half that deep, and valleys the t_ms of the lowest point between neighbours."""
+    first came up to half that, and valleys the t_ms of the lowest point between neighbours."""
     peaks: list
     lifts: list
     valleys: list
@@ -231,7 +231,7 @@ def find_strokes(t_ms, depth, count, noise, counts_per_mm):
             f"{largest_other / counts_per_mm:.2f} mm. Record it again")
     peaks = sorted(i for _, i in moves)
     valleys = [min(range(a, b), key=depth.__getitem__) for a, b in pairwise(peaks)]
-    lifts = [max(i for i in range(peak, end) if depth[i] >= depth[peak] / 2)
+    lifts = [next((i for i in range(peak, end) if depth[i] < depth[peak] / 2), end - 1)
              for peak, end in zip(peaks, [*valleys, len(depth)])]
     return Strokes([depth[i] for i in peaks], [t_ms[i] for i in lifts],
                    [t_ms[i] for i in valleys]), problem
@@ -302,9 +302,9 @@ def grade_min_sensitivity(scores, calculated, sigma):
     clean = [s for s in scores if not s.false and s.mm >= calculated]
     finest = min(clean, key=lambda s: s.mm, default=None)
     coarsest = max(scores, key=lambda s: s.mm)
-    measured = f"{calculated:.2f} mm calculated (3 x {sigma:.2f} counts), "
+    measured = f"{calculated:.3g} mm calculated (3 x {sigma:.2f} counts), "
     if finest:
-        measured += (f"{finest.mm:.2f} mm had no false trigger in {finest.pressed} taps"
+        measured += (f"{finest.mm:.3g} mm had no false trigger in {finest.pressed} taps"
                      + needs(finest.pressed, TAPS_TO_PASS))
         result = "PASS" if finest.mm <= 0.2 else "between"
         if finest.pressed < TAPS_TO_PASS:
@@ -322,12 +322,12 @@ def grade_min_sensitivity(scores, calculated, sigma):
 def measure_taps(replay, args):
     tracks = read_tracks(args, args.channel, args.count)
     sigma = statistics.median(t.sigma for t in tracks)
-    calculated = max(1, math.ceil(3 * sigma)) / args.counts_per_mm
+    calculated = max(1, 3 * sigma) / args.counts_per_mm
     scores = [score_taps(replay, tracks, mm) for mm in (calculated, *SENSITIVITIES_MM)]
     at_calculated, *graded = scores
     rows = [
         grade_min_sensitivity(scores, calculated, sigma),
-        Row(f"RT false triggers at the calculated {calculated:.2f} mm",
+        Row(f"RT false triggers at the calculated {calculated:.3g} mm",
             f"{at_calculated.false} in {at_calculated.pressed} taps", "-", "-", "-"),
     ]
     rows += [Row(f"RT false triggers at {s.mm} mm",
