@@ -10,16 +10,16 @@ It needs Python 3.10 or later and a C compiler, which `CC` names if it is not `c
 
 ## Record and grade
 
-A recording alone does not say what the finger did, and a false trigger only counts against that. So each recording holds one kind of press, and you count the presses. Keep your hands off for the first second, press only what the step says, and take your hands off before the end. Delete a recording in which you lost count or mistyped.
+A recording alone does not say what the finger did, and a false trigger only counts against that. So each recording holds one kind of press, and you count the presses. In steps 2 to 4, keep your hands off for the first second, press only what the step says, and take your hands off before the end. Delete a recording in which you lost count or mistyped.
 
-1. Measure counts/mm. Run `stage1.py curve` and divide the usable ADC range by the switch's 3.4 mm of travel. Pass the result as `--counts-per-mm` in every step below.
+1. Measure counts/mm. Run `stage1.py curve`, which has you hold the key down until the capture ends, and divide the usable ADC range by the switch's 3.4 mm of travel. Pass the result as `--counts-per-mm` in every step below.
 2. Record taps. Run `stage1.py taps --out tmp/stage4/taps` 22 times and tap 50 times in each, as fast as you type. A pass needs 1000 taps that the firmware saw, so two recordings are spare. Let the key come all the way up between taps.
 
    ```sh
    python3 prototyping/stage4-replay/stage4.py taps --counts-per-mm N --count 50 tmp/stage4/taps/*.csv
    ```
 
-3. Record letters. Wire the six Stage 2 keys as T, H, E, C, A, and S on channels 0 to 5, placed where your fingers reach them on the Colemak-DH layout. Run `stage2.py record --settle S --out tmp/stage4/letters` 10 times. In each, type "the cat sat" 10 times without the spaces, at your normal speed, and hold nothing as a modifier.
+3. Record letters. Wire the six Stage 2 keys as T, H, E, C, A, and S on channels 0 to 5, placed where your fingers reach them on the Colemak-DH layout. Run `stage2.py record --settle S --out tmp/stage4/letters` 10 times. In each, type "the cat sat" 10 times without the spaces, at your normal speed, and hold nothing as a modifier. Each sentence ends and starts with T, so pause between sentences until T is all the way up.
 
    ```sh
    python3 prototyping/stage4-replay/stage4.py typing --counts-per-mm N --keys thecas --times 10 tmp/stage4/letters/*.csv
@@ -61,7 +61,7 @@ A row with too few strokes reads `inconclusive`, unless the errors already seen 
 
 - **RT missed actuations.** Strokes with no press. It says how many never reached the actuation point, which the first press from rest needs at any sensitivity.
 - **Time-only 150 ms.** The baseline for [#35](https://github.com/flwrenn/hallmark/issues/35), scored on the same recordings.
-- **HRM modifier up before the finger lifts.** The longest time a held modifier was up while the key was still more than half as deep as its deepest point. Rapid trigger releases a key when it comes up by the sensitivity, 0.15 mm in the firmware now, so a finger that relaxes on a held modifier lets go of it.
+- **HRM modifier up before the finger lifts.** The longest time a held modifier was up before the key first came up to half its deepest point. Rapid trigger releases a key when it comes up by the sensitivity, 0.15 mm in the firmware now, so a finger that relaxes on a held modifier lets go of it.
 
 Every graded row reads `inconclusive` when any recording on the command line has a problem, and a `WARNING` line names the file and the reason. The reasons are:
 

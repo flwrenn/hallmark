@@ -120,7 +120,7 @@ class RapidTrigger(Stage4):
         for mm in (0.1, 0.2, 0.5):
             self.assertRow(rows[f"RT false triggers at {mm} mm"], "PASS", "^0 in 1000 taps$")
             self.assertRow(rows[f"RT missed actuations at {mm} mm"], "-", "^0 of 1000 taps$")
-        self.assertRow(rows["RT min sensitivity"], "PASS", "0.10 mm had .* in 1000 taps$")
+        self.assertRow(rows["RT min sensitivity"], "PASS", "0.1 mm had .* in 1000 taps$")
 
     def test_recordings_add_up_to_the_thousand_taps_a_pass_needs(self):
         fifty = [self.one_key(counts(finger(*HANDS_OFF, *TAP * 50), sigma=2)) for _ in range(20)]
@@ -145,13 +145,19 @@ class RapidTrigger(Stage4):
         rows = self.taps(1000, self.one_key(counts(finger(*HANDS_OFF, *shaky * 1000))))
         self.assertEqual(rows["RT false triggers at 0.1 mm"].result, "FAIL")
         self.assertRow(rows["RT false triggers at 0.2 mm"], "PASS", "^0 in 1000 taps$")
-        self.assertRow(rows["RT min sensitivity"], "PASS", "0.20 mm had no false trigger")
+        self.assertRow(rows["RT min sensitivity"], "PASS", "0.2 mm had no false trigger")
 
     def test_the_minimum_is_no_finer_than_three_sigma_at_rest(self):
         noisy_rest = counts(finger(*HANDS_OFF), sigma=8)
         rows = self.taps(1000, self.one_key(noisy_rest + counts(finger(*TAP * 1000))))
         self.assertRow(rows["RT false triggers at 0.1 mm"], "PASS", "^0 in 1000 taps$")
-        self.assertRow(rows["RT min sensitivity"], "PASS", "0.1[67] mm had no false trigger")
+        self.assertRow(rows["RT min sensitivity"], "PASS", "0.16. mm had no false trigger")
+
+    def test_a_calculated_minimum_just_under_a_line_is_graded_unrounded(self):
+        """3 sigma is 30.0 counts, or 0.196 mm. One more count would be 0.203 mm."""
+        rest = [REST + 10, REST - 10] * 500
+        rows = self.taps(1000, self.one_key(rest + counts(finger(*TAP * 1000), cpm=153)), cpm=153)
+        self.assertRow(rows["RT min sensitivity"], "PASS", "0.196 mm had no false trigger")
 
     def test_noise_past_every_sensitivity_fails_every_row(self):
         shaky = [(3.0, 15), *ripple(2.7, 40, swing=0.6), (0, 15), (0, 30)]
@@ -163,7 +169,7 @@ class RapidTrigger(Stage4):
     def test_a_minimum_between_the_lines_reads_between(self):
         shaky = [(3.0, 10), *ripple(3.0, 40, swing=0.3), (0, 10), (0, 20)]
         rows = self.taps(1000, self.one_key(counts(finger(*HANDS_OFF, *shaky * 1000))))
-        self.assertRow(rows["RT min sensitivity"], "between", "0.50 mm had no false trigger")
+        self.assertRow(rows["RT min sensitivity"], "between", "0.5 mm had no false trigger")
 
     def test_partial_releases_are_missed_by_a_coarse_sensitivity_and_grade_nothing(self):
         flutter = [(3.4, 10), *[(3.1, 10), (3.4, 10)] * 999, (0, 10), (0, 100)]
@@ -355,13 +361,16 @@ class Holds(Stage4):
     def test_a_modifier_that_drops_under_a_relaxed_finger_is_reported(self):
         early = "HRM modifier up before the finger lifts"
         firm = self.held("t", [(3.4, 34), (3.4, 300), (0, 20), (0, 200)], sigma=2)
-        self.assertRow(firm[early], "-", "^by up to [5-9] ms$")
+        self.assertRow(firm[early], "-", "^by up to ([5-9]|10) ms$")
         relaxed = self.held("t", [(3.4, 34), (3.2, 10), (3.2, 300), (0, 20), (0, 200)])
         self.assertRow(relaxed[self.DEPTH], "PASS", "^20 of 20 ")
         self.assertRow(relaxed[self.TIME], "-", "^20 of 20 .*slowest 150 ms")
         self.assertRow(relaxed[early], "-", "^by up to 31[0-9] ms$")
         flicked = self.held("t", [(3.4, 34), (3.2, 10), (3.4, 10), (3.4, 300), (0, 20), (0, 200)])
         self.assertRow(flicked[early], "-", "^by up to 10 ms$")
+        lifted = self.held("t", [(3.4, 34), (3.4, 300), (1.45, 10), (1.45, 350), (1.85, 10),
+                                 (0, 12), (0, 100)])
+        self.assertRow(lifted[early], "-", "^by up to [5-9] ms$")
 
     def test_too_few_holds_are_not_graded(self):
         rows = self.held("t", [(3.4, 34), (3.4, 300), (0, 20), (0, 200)], count=19)
