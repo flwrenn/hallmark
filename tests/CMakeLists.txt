@@ -85,6 +85,6 @@ foreach(module channels window)
 endforeach()
 
 # stage4.py compiles the firmware modules it replays through, so these tests need no target.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 add_test(NAME stage4_replay COMMAND ${Python3_EXECUTABLE} -m unittest discover
     -s ${CMAKE_CURRENT_SOURCE_DIR}/../prototyping/stage4-replay)
