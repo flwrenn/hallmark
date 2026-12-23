@@ -3,32 +3,32 @@
 A host script and a small C program that grade the Stage 4 rows in [prototyping/README.md](../README.md#stage-4-rapid-trigger--home-row-mods) from Stage 1 and Stage 2 recordings. The firmware's own calibration, rapid trigger, and home row mod code replays each recording on the computer. Nothing here needs a board.
 
 ```sh
-prototyping/stage4-replay/stage4.py taps --counts-per-mm 147 --count 50 tmp/stage4/taps/*.csv
+python3 prototyping/stage4-replay/stage4.py taps --counts-per-mm 147 --count 50 tmp/stage4/taps/*.csv
 ```
 
-It needs Python 3.10 and a C compiler, which `CC` names if it is not `cc`. Each run compiles [replay.c](replay.c) with the modules in `firmware/src/`, so a run always scores the firmware in your working tree.
+It needs Python 3.10 or later and a C compiler, which `CC` names if it is not `cc`. Each run compiles [replay.c](replay.c) with the modules in `firmware/src/`, so a run always scores the firmware in your working tree.
 
 ## Record and grade
 
 A recording alone does not say what the finger did, and a false trigger only counts against that. So each recording holds one kind of press, and you count the presses. Keep your hands off for the first second, press only what the step says, and take your hands off before the end. Delete a recording in which you lost count or mistyped.
 
 1. Measure counts/mm. Run `stage1.py curve` and divide the usable ADC range by the switch's 3.4 mm of travel. Pass the result as `--counts-per-mm` in every step below.
-2. Record taps. Run `stage1.py taps --out tmp/stage4/taps` 20 times and tap 50 times in each, as fast as you type. Let the key come all the way up between taps.
+2. Record taps. Run `stage1.py taps --out tmp/stage4/taps` 22 times and tap 50 times in each, as fast as you type. A pass needs 1000 taps that the firmware saw, so two recordings are spare. Let the key come all the way up between taps.
 
    ```sh
-   prototyping/stage4-replay/stage4.py taps --counts-per-mm N --count 50 tmp/stage4/taps/*.csv
+   python3 prototyping/stage4-replay/stage4.py taps --counts-per-mm N --count 50 tmp/stage4/taps/*.csv
    ```
 
 3. Record letters. Wire the six Stage 2 keys as T, H, E, C, A, and S on channels 0 to 5, placed where your fingers reach them on the Colemak-DH layout. Run `stage2.py record --settle S --out tmp/stage4/letters` 10 times. In each, type "the cat sat" 10 times without the spaces, at your normal speed, and hold nothing as a modifier.
 
    ```sh
-   prototyping/stage4-replay/stage4.py typing --counts-per-mm N --keys thecas --times 10 tmp/stage4/letters/*.csv
+   python3 prototyping/stage4-replay/stage4.py typing --counts-per-mm N --keys thecas --times 10 tmp/stage4/letters/*.csv
    ```
 
 4. Record modifiers. Run `stage2.py record --settle S --out tmp/stage4/modifiers` twice. In each, hold T, E, A, and S 10 times each, the way you hold a modifier for a shortcut.
 
    ```sh
-   prototyping/stage4-replay/stage4.py holds --counts-per-mm N --keys thecas --count 10 tmp/stage4/modifiers/*.csv
+   python3 prototyping/stage4-replay/stage4.py holds --counts-per-mm N --keys thecas --count 10 tmp/stage4/modifiers/*.csv
    ```
 
 With one key, `stage1.py repeat` records 20 holds. Grade them with `holds --keys t --count 20`.
@@ -54,14 +54,14 @@ Each firmware event then belongs to the stroke it falls in, so a false trigger a
 |---|---|---|
 | RT false triggers | Presses after the first in a stroke, at 0.1, 0.2, and 0.5 mm | 1000 taps the firmware saw |
 | RT min sensitivity | The finest setting with no false trigger, among those three and the calculated 3 x sigma. Never finer than the calculated one. Sigma is the median over the recordings' first seconds | 1000 taps the firmware saw |
-| HRM false activations | Strokes that became a modifier in a `typing` recording | 500 home row keystrokes |
+| HRM false activations | Times a modifier went down in a `typing` recording. One keystroke can do it twice | 500 home row keystrokes |
 | HRM activation speed | The slowest hold, from the first press to the modifier. A hold that never became a modifier fails the row | 20 holds |
 
 A row with too few strokes reads `inconclusive`, unless the errors already seen would cross the fail line over 100 taps or 50 keystrokes. Rows that the plan sets no limit for show `-`:
 
 - **RT missed actuations.** Strokes with no press. It says how many never reached the actuation point, which the first press from rest needs at any sensitivity.
 - **Time-only 150 ms.** The baseline for [#35](https://github.com/flwrenn/hallmark/issues/35), scored on the same recordings.
-- **HRM modifier up before the finger lifts.** The longest time a modifier was up while the key was still more than half as deep as its deepest point. Rapid trigger releases a key when it comes up by the sensitivity, 0.15 mm in the firmware now, so a finger that relaxes on a held modifier lets go of it.
+- **HRM modifier up before the finger lifts.** The longest time a held modifier was up while the key was still more than half as deep as its deepest point. Rapid trigger releases a key when it comes up by the sensitivity, 0.15 mm in the firmware now, so a finger that relaxes on a held modifier lets go of it.
 
 Every graded row reads `inconclusive` when any recording on the command line has a problem, and a `WARNING` line names the file and the reason. The reasons are:
 

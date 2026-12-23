@@ -88,14 +88,15 @@ class Stage4(unittest.TestCase):
         frames = [(60_000, 30_000, list(raw)) for raw in zip(*columns)]
         return self.capture(stage2, test_stage2.FakeBoard(frames, **board), test_stage2.INFO)
 
-    def sentences(self, times, letter, **reading):
-        """Six keys on which "the cat sat" is typed, each key pressed as letter."""
-        gap = sum(ms for _, ms in letter)
+    def sentences(self, times, letter, first=None, **reading):
+        """Six keys on which "the cat sat" is typed, each key pressed as letter, except that the
+        first one is pressed as first."""
+        presses = [first or letter] + [letter] * (len(SENTENCE) * times - 1)
         columns = []
         for key in SIX_KEYS:
             moves = list(HANDS_OFF)
-            for typed in SENTENCE * times:
-                moves += letter if typed == key else [(0, gap)]
+            for typed, press in zip(SENTENCE * times, presses):
+                moves += press if typed == key else [(0, sum(ms for _, ms in press))]
             columns.append(counts(finger(*moves), **reading))
         return self.six_keys(columns)
 
@@ -290,6 +291,11 @@ class Typing(Stage4):
                        '^0 in 700 home row keystrokes of "the cat sat"$')
         self.assertRow(rows[self.TIME], "-", "^0 in 700 ")
 
+    def test_a_letter_that_turns_the_modifier_on_twice_counts_twice(self):
+        twice = [(1.6, 10), (1.35, 10), (1.6, 10), (0, 10), (0, 10)]
+        rows = self.typed(100, LETTER, first=twice)
+        self.assertRow(rows[self.DEPTH], "between", "^2 in 700 ")
+
     def test_too_few_letters_are_not_graded(self):
         self.assertRow(self.typed(10, LETTER)[self.DEPTH], "inconclusive", "^0 in 70 .*needs 500")
 
@@ -321,9 +327,9 @@ class Holds(Stage4):
     DEPTH = "HRM activation speed, depth-based"
     TIME = "HRM activation speed, time-only 150 ms"
 
-    def held(self, letter, hold, count=20, **reading):
-        raw = counts(finger(*HANDS_OFF, *hold * count), **reading)
-        return self.score("holds", "--keys", letter, "--count", count, self.one_key(raw))
+    def held(self, letter, hold, count=20, cpm=CPM, **reading):
+        raw = counts(finger(*HANDS_OFF, *hold * count), cpm=cpm, **reading)
+        return self.score("holds", "--keys", letter, "--count", count, self.one_key(raw), cpm=cpm)
 
     def test_quick_deep_holds_pass_and_beat_time_alone(self):
         rows = self.held("a", [(3.4, 34), (3.4, 300), (0, 20), (0, 200)])
@@ -332,8 +338,11 @@ class Holds(Stage4):
 
     def test_a_slow_deep_press_takes_as_long_as_the_finger(self):
         slow = [(3.4, 340), (3.4, 300), (0, 20), (0, 200)]
-        self.assertRow(self.held("t", slow)[self.DEPTH], "PASS", "slowest (19|20|21) ms")
-        self.assertRow(self.held("a", slow)[self.DEPTH], "between", "slowest (79|80|81) ms")
+        for cpm in (CPM, 250):
+            self.assertRow(self.held("t", slow, cpm=cpm)[self.DEPTH], "PASS",
+                           "slowest (19|20|21) ms")
+            self.assertRow(self.held("a", slow, cpm=cpm)[self.DEPTH], "between",
+                           "slowest (79|80|81) ms")
 
     def test_a_long_shallow_hold_falls_back_to_time_and_fails(self):
         rows = self.held("t", [(1.1, 10), (1.1, 500), (0, 20), (0, 200)])
@@ -351,6 +360,8 @@ class Holds(Stage4):
         self.assertRow(relaxed[self.DEPTH], "PASS", "^20 of 20 ")
         self.assertRow(relaxed[self.TIME], "-", "^20 of 20 .*slowest 150 ms")
         self.assertRow(relaxed[early], "-", "^by up to 31[0-9] ms$")
+        flicked = self.held("t", [(3.4, 34), (3.2, 10), (3.4, 10), (3.4, 300), (0, 20), (0, 200)])
+        self.assertRow(flicked[early], "-", "^by up to 10 ms$")
 
     def test_too_few_holds_are_not_graded(self):
         rows = self.held("t", [(3.4, 34), (3.4, 300), (0, 20), (0, 200)], count=19)
@@ -379,6 +390,10 @@ class CommandLine(Stage4):
             f.write("# noise {}\n")
             csv.writer(f).writerows([["round", "channel", "n"], [1, 2, 3]])
         self.assertIn("not a stream", self.refused("taps", "--count", 1, path))
+
+    def test_a_recording_given_twice_is_refused(self):
+        path = self.one_key(counts(finger(*HANDS_OFF, *TAP)))
+        self.assertIn("twice", self.refused("taps", "--count", 1, path, path))
 
     def test_text_with_a_letter_on_no_key_is_refused(self):
         self.assertIn("i", self.refused("typing", "--keys", SIX_KEYS, "--times", 1, "--text",
