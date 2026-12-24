@@ -2,7 +2,7 @@
 
 Wireless Hall Effect 36-key split keyboard. Analog sensing, rapid trigger, depth-based home row mods, 1ms LLPM wireless.
 
-**Status:** `dev` has the firmware of both halves for Phase 1. The default build is the central: it scans its own half's sensors, receives the other half over UART, and sends USB keyboard reports. A build with `CONFIG_ROLE_PERIPHERAL=y` is the other half: it scans its sensors and sends them over UART. A build with `CONFIG_FAKE_SCAN=y` supplies the readings from a fake scan, for a board with nothing wired to it. None of these builds has run on a board. On the bench, the [Stage 6](prototyping/README.md#stage-6-llpm-wireless-parallel) app ran LLPM between two SuperMinis at a true 1 ms interval. WiFi interference kept the link's packet delivery from holding 99.9% in every window.
+**Status:** `dev` has the firmware of both halves for Phase 1. The default build is the central: it scans its own half's sensors, receives the other half over UART, and sends USB keyboard reports. A build with `CONFIG_ROLE_PERIPHERAL=y` is the other half: it scans its sensors and sends them over UART. A build with `CONFIG_FAKE_SCAN=y` supplies the readings from a fake scan, for a board with nothing wired to it. None of these builds has run on a board. On the bench, the [Stage 6](prototyping/README.md#stage-6-llpm-wireless-parallel) app ran LLPM between two SuperMinis at a true 1 ms interval, but no placement held 99.9% packet delivery in every window.
 
 ## Current Blockers
 
