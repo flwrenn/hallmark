@@ -15,7 +15,7 @@ Hall Effect 36-key split keyboard with analog sensing.
 
 ## Block Diagram
 
-Each half scans + calibrates + transmits each key's depth above rest. The central merges the two halves into one 36-key scan, and all logic (rapid trigger, HRM, SOCD, keymap, HID) runs there. In Phase 1 the central is one of the halves, and in Phase 3 it is the dongle. [Joining the halves](firmware.md#joining-the-halves) names the firmware modules on each side.
+Each half scans and calibrates its own keys. A half that is not the central sends each key's depth above rest to the central. The central merges the two halves into one 36-key scan, and all logic (rapid trigger, HRM, SOCD, keymap, HID) runs there. In Phase 1 the central is one of the halves, and in Phase 3 it is the dongle. [Joining the halves](firmware.md#joining-the-halves) names the firmware modules on each side.
 
 ### Phase 1: Wired
 
