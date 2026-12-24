@@ -18,7 +18,7 @@ The firmware of both halves is merged into `dev`. The default build is the centr
 
 Peripheral half wireless, central half still USB to PC.
 
-[Stage 6](../prototyping/README.md#stage-6-llpm-wireless-parallel) of the prototyping plan ran LLPM between two SuperMinis at a true 1 ms interval. WiFi interference kept the link's packet delivery from holding 99.9% in every window. Choosing the link's channels while it runs, to avoid that interference, is open in [#95](https://github.com/flwrenn/hallmark/issues/95).
+[Stage 6](../prototyping/README.md#stage-6-llpm-wireless-parallel) of the prototyping plan ran LLPM between two SuperMinis at a true 1 ms interval. WiFi interference kept the link's packet delivery from holding 99.9% in every window. The Stage 6 app can now change the link's channels while it runs, to avoid that interference. Whether that raises delivery is not measured yet ([#95](https://github.com/flwrenn/hallmark/issues/95)).
 
 - BLE transport replacing UART
 - LLPM for low-latency connection
