@@ -11,7 +11,6 @@
 #include "link_radio.h"
 #include "packet.h"
 
-#include <bluetooth/hci_vs_sdc.h>
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/conn.h>
 #include <zephyr/bluetooth/gap.h>
@@ -20,6 +19,7 @@
 #include <zephyr/bluetooth/uuid.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <bluetooth/hci_vs_sdc.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -70,7 +70,6 @@ static bool find_service(struct bt_data *data, void *user_data)
     return !*found;
 }
 
-/* A connection that cannot start leaves the search on, and the next advertisement tries again. */
 static void on_advertisement(const bt_addr_le_t *addr, int8_t rssi, uint8_t type,
                              struct net_buf_simple *data)
 {
@@ -83,13 +82,16 @@ static void on_advertisement(const bt_addr_le_t *addr, int8_t rssi, uint8_t type
         return;
     }
     bt_data_parse(data, find_service, &found);
-    if (!found || bt_le_scan_stop() != 0) {
+    if (!found) {
         return;
     }
-    err = connect_to(addr);
+    err = bt_le_scan_stop();
+    if (err == 0) {
+        err = connect_to(addr);
+    }
     if (err != 0) {
         LOG_ERR("Could not connect to the other half: %d", err);
-        (void)link_radio_end_seek(NULL);
+        link_radio_seek_again();
     }
 }
 
@@ -143,16 +145,19 @@ static void on_phy(struct bt_conn *conn, struct bt_conn_le_phy_info *phy)
     ask_for_interval_when_ready(conn);
 }
 
-/* A payload of another size, or of no half, is not from this link. */
+/*
+ * No data means that the subscription has ended or could not start.  A
+ * payload of another size, or of no half, is not from this link.
+ */
 static uint8_t on_depths(struct bt_conn *conn, struct bt_gatt_subscribe_params *params,
                          const void *data, uint16_t len)
 {
     struct pkt_frame frame;
 
-    ARG_UNUSED(conn);
     ARG_UNUSED(params);
 
     if (data == NULL) {
+        link_radio_give_up(conn, "stay subscribed to the depths", -ENOENT);
         return BT_GATT_ITER_STOP;
     }
     if (len == PKT_PAYLOAD_SIZE && pkt_payload_unpack(data, &frame) == PKT_OK &&
@@ -243,7 +248,6 @@ void link_radio_end_secured(struct bt_conn *conn)
     static struct bt_gatt_exchange_params params = {.func = on_mtu};
     int err;
 
-    subscribed = false;
     err = bt_gatt_exchange_mtu(conn, &params);
     if (err != 0) {
         link_radio_give_up(conn, "size the packets", err);
@@ -256,6 +260,15 @@ void link_radio_end_init(link_frame_cb on_frame)
     flow_rx_init(&flow);
 }
 
+static void on_disconnected(struct bt_conn *conn, uint8_t reason)
+{
+    ARG_UNUSED(conn);
+    ARG_UNUSED(reason);
+
+    subscribed = false;
+}
+
 BT_CONN_CB_DEFINE(central_callbacks) = {
         .le_phy_updated = on_phy,
+        .disconnected = on_disconnected,
 };

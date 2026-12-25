@@ -4,7 +4,6 @@
 
 #include "link_radio.h"
 
-#include <bluetooth/hci_vs_sdc.h>
 #include <zephyr/bluetooth/bluetooth.h>
 #include <zephyr/bluetooth/conn.h>
 #include <zephyr/bluetooth/gap.h>
@@ -12,6 +11,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/settings/settings.h>
+#include <bluetooth/hci_vs_sdc.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -124,8 +124,8 @@ static struct bt_conn_auth_info_cb pairing_results = {.pairing_complete = on_pai
 
 /*
  * The stored pairing is read again before each connection, so a half
- * looks for its partner as soon as it has one.  A central looks for a few
- * seconds at a time, so a console opened late still shows it looking.
+ * looks for its partner as soon as it has one.  A paired central looks for
+ * a few seconds at a time, so a console opened late still shows it looking.
  */
 static void seek(struct k_work *work)
 {
@@ -140,7 +140,7 @@ static void seek(struct k_work *work)
     err = link_radio_end_seek(paired ? &partner : NULL);
     if (err != 0) {
         LOG_ERR("Could not look for the other half: %d", err);
-        k_work_schedule(&seek_work, RETRY_AFTER);
+        link_radio_seek_again();
     }
 }
 
@@ -154,8 +154,18 @@ static void disconnect(struct bt_conn *conn, void *user_data)
 
 void link_radio_give_up(struct bt_conn *conn, const char *step, int err)
 {
+    struct bt_conn_info info;
+
+    if (bt_conn_get_info(conn, &info) != 0 || info.state != BT_CONN_STATE_CONNECTED) {
+        return;
+    }
     LOG_ERR("Could not %s: %d", step, err);
     disconnect(conn, NULL);
+}
+
+void link_radio_seek_again(void)
+{
+    k_work_schedule(&seek_work, RETRY_AFTER);
 }
 
 static void give_up_waiting(struct k_work *work)
