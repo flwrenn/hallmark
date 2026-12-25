@@ -18,11 +18,12 @@
  *                          enters here, and nothing else should.
  *
  * A key that holds a modifier or a layer, or whose press still waits in
- * the keymap, ignores the rapid trigger reversal
- * (keymap_ignores_reversal()).  It stays down while the finger eases on
- * it, and goes up once it is back at PIPELINE_ACTUATION_ADC and has come
- * up by PIPELINE_RT_SENSITIVITY_ADC.  So a key held barely past actuation
- * goes up a little above it.
+ * the keymap, ignores the rapid trigger reversal.  It stays down while
+ * the finger eases on it, and goes up once it is back at
+ * PIPELINE_ACTUATION_ADC and has come up by PIPELINE_RT_SENSITIVITY_ADC.
+ * So a key held barely past actuation goes up a little above it.  A
+ * tap-hold key short of its hold depth can be an exception
+ * (keymap_ignores_reversal()).
  *
  * The keymap is fed in the order keymap.h asks for: the scan's time,
  * then a depth sample for every position still down from an earlier
