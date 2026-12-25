@@ -19,7 +19,8 @@
  * The Power Manager (power.h) sets the scan rate, and a half sends once a
  * scan.  The cable of the UART link powers the peripheral, so the Power
  * driver holds it at the ACTIVE period (power_hw.h).  On the radio link a
- * half without USB runs from its battery and slows when no key moves.
+ * half without USB runs from its battery and slows when its keys are
+ * quiet, as power.h defines it.
  *
  * tests/halves/ runs the same calls on the host, from a scan's samples to
  * the scan the central reads, without the driver and the UART.  No board
