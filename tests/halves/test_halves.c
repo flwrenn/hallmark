@@ -2,22 +2,27 @@
  * One half's scan, from the samples it converts to the scan the central
  * reads, through every pure module on the way:
  *
- *   sending half   he_scan_update() -> he_scan_frame() -> pkt_pack()
+ *   sending half   he_scan_update() -> he_scan_frame() -> the link
  *                  -> power_update() -> power_period_us()
- *   wire           the packet's bytes, one at a time
- *   central        pkt_parser_feed() -> handoff_put() -> handoff_take()
- *                  -> merge_put() -> merge_read()
+ *   the cable      pkt_pack() -> the packet's bytes, one at a time
+ *                  -> pkt_parser_feed()
+ *   the radio      flow_tx_put() -> flow_tx_take() -> pkt_payload_pack()
+ *                  -> pkt_payload_unpack() -> flow_rx_accept()
+ *   central        handoff_put() -> handoff_take() -> merge_put()
+ *                  -> merge_read()
  *
  * The firmware build makes these calls in the same order, from
- * he_scan_hw.c, peripheral.c, power_hw.c, transport.c, and central.c.
- * None of the five is compiled here.  The test takes no battery reading.
+ * he_scan_hw.c, peripheral.c, power_hw.c, central.c, and the link's own
+ * files.  None of those is compiled here.  The test takes no battery
+ * reading.
  *
- * The sending half is on battery, which no half of a wired keyboard is
+ * The sending half is on battery, as a half on the radio link can be
  * (power_hw.h).  It scans at he_scan_default_config and slows at
  * power_default_config, the settings the firmware runs with.  The
  * central reads once per millisecond, as a central on USB does.
  */
 
+#include "flow.h"
 #include "handoff.h"
 #include "he_scan.h"
 #include "keymap_config.h"
@@ -39,6 +44,15 @@
 
 /* Past the calibration rest band, so the baseline holds while the key is down. */
 #define PRESS 200
+
+enum carrier {
+    CARRIER_CABLE,
+    CARRIER_RADIO,
+};
+
+static enum carrier carrier;
+static struct flow_tx flow_tx;
+static struct flow_rx flow_rx;
 
 static struct he_scan scan;
 static struct power power;
@@ -107,24 +121,13 @@ static void half_boots_at_rest(enum pkt_half half)
     half_next_scan_us = (uint64_t)(now_ms + 1) * 1000;
 }
 
-/*
- * One scan of the sending half, in peripheral_scan()'s order: it scans,
- * sends, and takes the scan's power step.  The bytes cross the wire
- * before the call returns, and wait in the handoff.  Returns the time to the half's next scan, in
- * microseconds.
- */
-static uint32_t half_scans(void)
+static void cable_carries(const struct pkt_frame *sent)
 {
-    struct he_scan_result result;
-    struct pkt_frame sent;
     struct pkt_frame received;
     uint8_t wire[PKT_SIZE];
     int frames = 0;
 
-    he_scan_update(&scan, samples, &result);
-    he_scan_frame(&result, sending, &sent);
-    pkt_pack(&sent, wire);
-
+    pkt_pack(sent, wire);
     for (size_t i = 0; i < sizeof(wire); i++) {
         if (pkt_parser_feed(&parser, wire[i], &received) == PKT_PARSE_FRAME) {
             handoff_put(&handoff, &received, now_ms);
@@ -132,6 +135,42 @@ static uint32_t half_scans(void)
         }
     }
     TEST_ASSERT_EQUAL_INT(1, frames);
+}
+
+/* A radio that loses nothing: a packet arrives at once and is acknowledged before the next scan. */
+static void radio_carries(const struct pkt_frame *sent)
+{
+    struct pkt_frame frame;
+    uint8_t payload[PKT_PAYLOAD_SIZE];
+
+    flow_tx_put(&flow_tx, sent);
+    TEST_ASSERT_TRUE(flow_tx_take(&flow_tx, &frame));
+    pkt_payload_pack(&frame, payload);
+    TEST_ASSERT_EQUAL_INT(PKT_OK, pkt_payload_unpack(payload, &frame));
+    if (flow_rx_accept(&flow_rx, now_ms)) {
+        handoff_put(&handoff, &frame, now_ms);
+    }
+    flow_tx_done(&flow_tx);
+}
+
+/*
+ * One scan of the sending half, in peripheral_scan()'s order: it scans,
+ * sends, and takes the scan's power step.  The frame crosses the link
+ * before the call returns, and waits in the handoff.  Returns the time to
+ * the half's next scan, in microseconds.
+ */
+static uint32_t half_scans(void)
+{
+    struct he_scan_result result;
+    struct pkt_frame sent;
+
+    he_scan_update(&scan, samples, &result);
+    he_scan_frame(&result, sending, &sent);
+    if (carrier == CARRIER_RADIO) {
+        radio_carries(&sent);
+    } else {
+        cable_carries(&sent);
+    }
 
     (void)power_update(&power, result.depth, false, now_ms);
     return power_period_us(&power);
@@ -181,12 +220,14 @@ static void half_is_left_until_it_scans_at(enum power_state state)
 /*
  * A key goes down just after a scan of a half that scans at the period
  * of state, the worst moment.  The half's next scan, one period later,
- * sends it, and the central reads it down on its read after that.  From
- * then on the half scans fast enough that no read of the central finds
- * it silent, and a read that did would release the key.
+ * sends it, and the central reads it down on its read after that, or
+ * dropped_scans later when the link drops that many first.  From then on
+ * the half scans fast enough that no read of the central finds it silent,
+ * and a read that did would release the key.
  */
-static void assert_a_press_reaches_the_central_from(enum power_state state)
+static void assert_a_press_reaches_the_central_from(enum power_state state, uint32_t dropped_scans)
 {
+    uint32_t dropped_ms = dropped_scans * power_default_config.period_us[POWER_ACTIVE] / 1000;
     uint32_t period_ms = power_default_config.period_us[state] / 1000;
     uint8_t pos = merge_key_pos(PKT_HALF_RIGHT, HE_SCAN_K01);
     uint16_t depth[KEYMAP_KEYS];
@@ -199,8 +240,8 @@ static void assert_a_press_reaches_the_central_from(enum power_state state)
     do {
         one_ms_passes(depth);
         waited_ms++;
-    } while (depth[pos] != PRESS && waited_ms < period_ms + 1);
-    TEST_ASSERT_EQUAL_UINT16(PRESS, depth[pos]);
+    } while (depth[pos] != PRESS && waited_ms <= period_ms + 1 + dropped_ms);
+    TEST_ASSERT_EQUAL_UINT32(period_ms + 1 + dropped_ms, waited_ms);
 
     for (uint32_t ms = 0; ms < 10 * period_ms; ms++) {
         one_ms_passes(depth);
@@ -218,6 +259,9 @@ static void assert_half_at_rest(const uint16_t depth[KEYMAP_KEYS], enum pkt_half
 void setUp(void)
 {
     memset(samples, 0, sizeof(samples));
+    carrier = CARRIER_CABLE;
+    flow_tx_init(&flow_tx);
+    flow_rx_init(&flow_rx);
     pkt_parser_init(&parser);
     merge_init(&merge);
     now_ms = 1000;
@@ -275,12 +319,26 @@ void test_a_left_half_scan_reaches_the_left_positions_of_a_right_central(void)
 
 void test_a_key_pressed_on_an_idle_half_reaches_the_central_one_read_after_one_idle_period(void)
 {
-    assert_a_press_reaches_the_central_from(POWER_IDLE);
+    assert_a_press_reaches_the_central_from(POWER_IDLE, 0);
 }
 
 void test_a_key_pressed_on_a_sleeping_half_reaches_the_central_one_read_after_one_sleep_period(void)
 {
-    assert_a_press_reaches_the_central_from(POWER_SLEEP);
+    assert_a_press_reaches_the_central_from(POWER_SLEEP, 0);
+}
+
+/* An idle half sends before the merge would call it silent, so the radio drops nothing. */
+void test_a_key_pressed_on_an_idle_half_is_as_fast_over_the_radio(void)
+{
+    carrier = CARRIER_RADIO;
+    assert_a_press_reaches_the_central_from(POWER_IDLE, 0);
+}
+
+/* The radio cannot tell the first packets of a sleeping half from old ones (flow.h). */
+void test_a_key_pressed_on_a_sleeping_half_is_a_few_scans_later_over_the_radio(void)
+{
+    carrier = CARRIER_RADIO;
+    assert_a_press_reaches_the_central_from(POWER_SLEEP, FLOW_RECOVERY_PACKETS);
 }
 
 int main(void)
@@ -292,6 +350,8 @@ int main(void)
     RUN_TEST(test_a_key_pressed_on_an_idle_half_reaches_the_central_one_read_after_one_idle_period);
     RUN_TEST(
             test_a_key_pressed_on_a_sleeping_half_reaches_the_central_one_read_after_one_sleep_period);
+    RUN_TEST(test_a_key_pressed_on_an_idle_half_is_as_fast_over_the_radio);
+    RUN_TEST(test_a_key_pressed_on_a_sleeping_half_is_a_few_scans_later_over_the_radio);
 
     return UNITY_END();
 }

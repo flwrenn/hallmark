@@ -32,15 +32,18 @@ static bool usb_power(void)
  * Whether this half has power that is not a battery, which holds the
  * policy in ACTIVE.
  *
- * The link is a cable, and the cable powers the peripheral, so a wired
- * peripheral has no battery to save and scans as fast as the central.
- * The VBUS bit cannot say so: it sees the board's own USB connector, not
- * the cable.  The role says so in its place.  The central has the
- * connector, and the bit answers for it.
+ * The VBUS bit answers for a half that gets its power from its own USB
+ * connector or its battery: the central, and a peripheral on the radio
+ * link.  The cable of the UART link powers the peripheral, so that one has
+ * no battery to save and scans as fast as the central.  The bit does not
+ * see the cable, so the build says so in its place.
  */
 static bool external_power(void)
 {
-    return IS_ENABLED(CONFIG_ROLE_PERIPHERAL) || usb_power();
+    const bool powered_by_the_link =
+            IS_ENABLED(CONFIG_LINK_UART) && IS_ENABLED(CONFIG_ROLE_PERIPHERAL);
+
+    return powered_by_the_link || usb_power();
 }
 
 /*
