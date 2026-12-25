@@ -9,7 +9,6 @@
 #include "link.h"
 #include "packet.h"
 #include "power_hw.h"
-#include "transport.h"
 
 #include <stdint.h>
 
@@ -32,6 +31,6 @@ uint32_t peripheral_scan(uint32_t now_ms)
 
     (void)he_scan_hw_run(&scanned);
     he_scan_frame(&scanned, LINK_HALF_OWN, &frame);
-    (void)transport_send(&frame);
+    link_send(&frame);
     return power_hw_scan(scanned.depth, now_ms);
 }

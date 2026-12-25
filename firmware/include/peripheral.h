@@ -5,7 +5,7 @@
  * peripheral, the half that is not the central.  A build with
  * CONFIG_ROLE_PERIPHERAL=y compiles it in place of central.c.
  *
- *   he_scan_hw_run() ──▸ he_scan_frame() ──▸ transport_send()
+ *   he_scan_hw_run() ──▸ he_scan_frame() ──▸ link_send()
  *                    └──▸ power_hw_scan() ──▸ the time to the next scan
  *
  * The half calibrates its own keys, so the packet carries each key's
@@ -49,8 +49,8 @@ int peripheral_init(void);
  * the wire for PKT_SIZE byte times after it starts.  Call from one
  * thread, after peripheral_init() returned 0.
  *
- * A scan whose send the transport refuses is not sent again.  The next
- * scan sends newer depths, and the central holds a half's last packet for
+ * A scan the link loses is not sent again.  The next scan sends newer
+ * depths, and the central holds a half's last packet for
  * MERGE_TIMEOUT_MS.  The transport refuses a send while the packet before
  * it is still on the wire, and counts it as tx_busy.
  *
