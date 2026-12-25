@@ -29,6 +29,8 @@ BUILD_ASSERT(CONFIG_BT_ATT_TX_COUNT > FLOW_IN_FLIGHT_MAX,
              "The scan thread would wait for a buffer that only an acknowledgement frees.");
 BUILD_ASSERT(!IS_ENABLED(CONFIG_BT_GAP_AUTO_UPDATE_CONN_PARAMS),
              "The peripheral would ask the central to leave the 1 ms interval.");
+BUILD_ASSERT(!IS_ENABLED(CONFIG_BT_SETTINGS_CCC_STORE_ON_WRITE),
+             "A flash write would hold up the reports of acknowledgements while keys are sent.");
 
 #define DEPTHS_ATTR 2 /* the value of the only characteristic below */
 
