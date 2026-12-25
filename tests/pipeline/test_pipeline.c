@@ -47,6 +47,7 @@
 #define KEY_HOST     POS_L02
 #define POS_LAYER    POS_LT2
 #define POS_ONE_SHOT POS_R02
+#define POS_LEFT     POS_L04
 
 #define LEN(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -60,6 +61,7 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                         [KEY_HOST] = UC_NEXT,
                         [POS_LAYER] = KM_MO(L_SYM),
                         [POS_ONE_SHOT] = KM_OS(KC_LCTL),
+                        [POS_LEFT] = KM_HRM(KC_T, KC_LGUI),
                 },
         [L_SYM] = {[KEY_A] = KC_1},
 };
@@ -109,6 +111,15 @@ static void scan_for_ms(uint32_t ms)
     for (uint32_t i = 0; i < ms; i++) {
         scan();
     }
+}
+
+/* One scan sees a go down and the next sees it go up. */
+static void tap_a(void)
+{
+    set_depth(KEY_A, DOWN);
+    scan();
+    set_depth(KEY_A, 0);
+    scan();
 }
 
 static bool in_a_combo(enum keymap_pos pos)
@@ -322,10 +333,7 @@ void test_a_held_layer_key_keeps_its_layer_as_the_finger_eases(void)
     scan();
     forget();
 
-    set_depth(KEY_A, DOWN);
-    scan();
-    set_depth(KEY_A, 0);
-    scan();
+    tap_a();
     set_depth(POS_LAYER, PIPELINE_ACTUATION_ADC);
     scan();
     set_depth(KEY_A, DOWN);
@@ -340,10 +348,7 @@ void test_a_held_one_shot_key_stays_a_plain_modifier_as_the_finger_eases(void)
     scan();
     set_depth(POS_ONE_SHOT, PIPELINE_ACTUATION_ADC + 1);
     scan();
-    set_depth(KEY_A, DOWN);
-    scan();
-    set_depth(KEY_A, 0);
-    scan();
+    tap_a();
     set_depth(KEY_B, DOWN);
     scan();
     assert_report_keys(sent[sent_count - 1], HID_MOD_LCTL, (const uint8_t[]){KC_B, NO_KEY});
@@ -451,14 +456,84 @@ void test_light_tap_of_a_tap_hold_key_types_its_tap_key(void)
     assert_received(expected, LEN(expected));
 }
 
-void test_tap_hold_key_becomes_a_hold_at_its_depth_threshold(void)
+/* a is on the other hand.  Short of the depth, the same tap types both letters. */
+void test_tap_hold_key_at_its_depth_becomes_a_hold_when_another_key_is_tapped(void)
 {
-    const struct report_spec expected[] = {{HID_MOD_LSFT, {NO_KEY}}};
+    const struct report_spec held[] = {
+            {HID_MOD_LSFT, {NO_KEY}}, {HID_MOD_LSFT, {KC_A}}, {HID_MOD_LSFT, {NO_KEY}}};
 
-    set_depth(POS_HOLD, DOWN);
+    set_depth(POS_HOLD, KEYMAP_TAP_HOLD_DEPTH_ADC - 1);
     scan();
+    tap_a();
+    assert_nothing_received();
+    set_depth(POS_HOLD, 0);
+    scan();
+    assert_report_keys(sent[0], 0, (const uint8_t[]){KC_E, NO_KEY});
+    forget();
+
     set_depth(POS_HOLD, KEYMAP_TAP_HOLD_DEPTH_ADC);
     scan();
+    tap_a();
+    assert_received(held, LEN(held));
+}
+
+/* A finger that settles before a is tapped must not type the tap key. */
+void test_tap_hold_key_past_its_depth_stays_undecided_as_the_finger_eases(void)
+{
+    const struct report_spec held[] = {
+            {HID_MOD_LSFT, {NO_KEY}}, {HID_MOD_LSFT, {KC_A}}, {HID_MOD_LSFT, {NO_KEY}}};
+
+    set_depth(POS_HOLD, BOTTOM);
+    scan();
+    set_depth(POS_HOLD, PIPELINE_ACTUATION_ADC + 1);
+    tap_a();
+    assert_received(held, LEN(held));
+}
+
+/*
+ * "etb" with all three keys down.  b makes t a letter after t's finger
+ * eased.  t is still down, so it was not tapped inside e, and e is no
+ * modifier.
+ */
+void test_an_eased_key_that_becomes_a_tap_is_not_up(void)
+{
+    const struct report_spec expected[] = {
+            {0, {KC_E}}, {0, {KC_E, KC_T}}, {0, {KC_E, KC_T, KC_B}}, {0, {KC_T, KC_B}}};
+
+    set_depth(POS_HOLD, BOTTOM);
+    scan();
+    set_depth(POS_LEFT, BOTTOM);
+    scan();
+    set_depth(POS_LEFT, BOTTOM - 3 * PIPELINE_RT_SENSITIVITY_ADC);
+    scan();
+    set_depth(KEY_B, DOWN);
+    scan_for_ms(5);
+    assert_nothing_received();
+
+    set_depth(POS_HOLD, 0);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+/*
+ * "ea" rolled.  a's finger settles while e is still down, then e goes up
+ * first.  a was not tapped inside e, so e is no modifier.
+ */
+void test_a_second_key_whose_finger_eases_was_not_tapped(void)
+{
+    const struct report_spec expected[] = {{0, {KC_E}}, {0, {KC_E, KC_A}}, {0, {KC_A}}};
+
+    set_depth(POS_HOLD, BOTTOM);
+    scan();
+    set_depth(KEY_A, BOTTOM);
+    scan();
+    set_depth(KEY_A, BOTTOM - 3 * PIPELINE_RT_SENSITIVITY_ADC);
+    scan();
+    assert_nothing_received();
+
+    set_depth(POS_HOLD, 0);
+    scan();
+    scan_for_ms(5);
     assert_received(expected, LEN(expected));
 }
 
@@ -545,10 +620,12 @@ void test_positions_are_in_no_combo(void)
     TEST_ASSERT_FALSE(in_a_combo(KEY_HOST));
     TEST_ASSERT_FALSE(in_a_combo(POS_LAYER));
     TEST_ASSERT_FALSE(in_a_combo(POS_ONE_SHOT));
+    TEST_ASSERT_FALSE(in_a_combo(POS_LEFT));
     TEST_ASSERT_FALSE(has_hrm_entry(POS_HOLD));
+    TEST_ASSERT_FALSE(has_hrm_entry(POS_LEFT));
 }
 
-/* A key that actuated at its hold depth would be a hold on every press. */
+/* A key that actuated at its hold depth would be past it on every press. */
 void test_actuation_is_shallower_than_every_tap_hold_depth(void)
 {
     TEST_ASSERT_LESS_THAN_UINT16(KEYMAP_TAP_HOLD_DEPTH_ADC, PIPELINE_ACTUATION_ADC);
@@ -586,7 +663,10 @@ int main(void)
     RUN_TEST(test_depth_decides_a_hold_before_an_event_of_the_same_scan);
 
     RUN_TEST(test_light_tap_of_a_tap_hold_key_types_its_tap_key);
-    RUN_TEST(test_tap_hold_key_becomes_a_hold_at_its_depth_threshold);
+    RUN_TEST(test_tap_hold_key_at_its_depth_becomes_a_hold_when_another_key_is_tapped);
+    RUN_TEST(test_tap_hold_key_past_its_depth_stays_undecided_as_the_finger_eases);
+    RUN_TEST(test_an_eased_key_that_becomes_a_tap_is_not_up);
+    RUN_TEST(test_a_second_key_whose_finger_eases_was_not_tapped);
     RUN_TEST(test_tap_hold_key_becomes_a_hold_after_its_time_threshold);
 
     RUN_TEST(test_a_unicode_sequence_types_on_in_later_scans);

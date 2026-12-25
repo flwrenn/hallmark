@@ -1,5 +1,5 @@
 /*
- * Depth-based Home Row Mod implementation.
+ * Home Row Mod implementation.
  */
 
 #include "home_row_mod.h"
@@ -26,11 +26,7 @@ void hrm_press(struct hrm_key_state *key, uint32_t timestamp_ms)
 
 /* --------------------------------------------------------------------- */
 
-/*
- * Path 2 (depth) is checked before path 3 (time).  Depth is the peak travel
- * since hrm_press(), so a key that dips past the threshold and eases back
- * still resolves as HOLD.
- */
+/* Depth is the peak travel since hrm_press(), so a key that eases back is still past it. */
 enum hrm_action hrm_update(struct hrm_key_state *key, uint16_t adc, uint32_t timestamp_ms,
                            const struct hrm_config *cfg)
 {
@@ -47,11 +43,6 @@ enum hrm_action hrm_update(struct hrm_key_state *key, uint16_t adc, uint32_t tim
         key->max_depth_adc = depth;
     }
 
-    if (key->max_depth_adc >= cfg->depth_threshold_adc) {
-        key->action = HRM_HOLD;
-        return HRM_HOLD;
-    }
-
     uint32_t elapsed = timestamp_ms - key->press_start_ms;
     if (elapsed >= cfg->time_threshold_ms) {
         key->action = HRM_HOLD;
@@ -63,14 +54,29 @@ enum hrm_action hrm_update(struct hrm_key_state *key, uint16_t adc, uint32_t tim
 
 /* --------------------------------------------------------------------- */
 
-/* Path 1: a key still pending at release resolves as TAP. */
-enum hrm_action hrm_release(struct hrm_key_state *key)
+void hrm_other_tapped(struct hrm_key_state *key, const struct hrm_config *cfg)
 {
-    key->pressed = false;
+    if (key->action == HRM_PENDING && key->pressed &&
+        key->max_depth_adc >= cfg->depth_threshold_adc) {
+        key->action = HRM_HOLD;
+    }
+}
 
+/* --------------------------------------------------------------------- */
+
+void hrm_make_tap(struct hrm_key_state *key)
+{
     if (key->action == HRM_PENDING) {
         key->action = HRM_TAP;
     }
+}
+
+/* --------------------------------------------------------------------- */
+
+enum hrm_action hrm_release(struct hrm_key_state *key)
+{
+    hrm_make_tap(key);
+    key->pressed = false;
 
     return key->action;
 }

@@ -9,7 +9,8 @@
  *                   with no home row mod
  *   SENSITIVITY_MM  rapid trigger sensitivity, or off for a plain switch
  *                   that releases only at the release point
- *   HOLD_MM         depth that decides a hold, or off for time alone
+ *   HOLD_MM         depth past which a tap of another key decides a hold, or
+ *                   off for time alone
  *   HOLD_MS         time that decides a hold
  *
  * A - in place of one of the last three takes the firmware's own value.
@@ -22,8 +23,9 @@
  *
  * The modules run in the order the firmware runs them: he_scan.c
  * calibrates each reading, then pipeline.c feeds rapid trigger and the
- * home row mod decision.  A key replays alone, without the keymap's queue
- * (KEYMAP_QUEUE_LEN in keymap.h).
+ * home row mod decision.  A key replays alone, without the keymap (keymap.h).
+ * So a hold here is one that time decides.  The holds and taps that another
+ * key decides do not appear, nor does the queue (KEYMAP_QUEUE_LEN).
  */
 
 #include "he_scan.h"

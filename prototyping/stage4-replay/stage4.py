@@ -36,7 +36,8 @@ TAPS_TO_PASS = 1000
 KEYSTROKES_TO_PASS = 500
 HOLDS_TO_PASS = 20
 FIRMWARE_HOLD = ("-", "-")
-DEPTH = "depth-based"
+# The rule of the firmware, as far as a key replayed alone shows it.
+FIRMWARE_RULE = "firmware rule"
 # The usual home row mod on a plain switch: no rapid trigger, and a hold after 150 ms.
 TIME_ONLY = "time-only 150 ms"
 TIME_ONLY_SETTINGS = {"sensitivity": "off", "hold": ("off", "150")}
@@ -345,7 +346,7 @@ def measure_taps(replay, args):
 
 def replay_home_row(replay, args, count_of):
     """The Outcome of every stroke on a home row key, under both kinds of hold."""
-    outcomes = {DEPTH: [], TIME_ONLY: []}
+    outcomes = {FIRMWARE_RULE: [], TIME_ONLY: []}
     unused = set(args.tries)
     for channel, letter in args.keys.items():
         hold = args.tries.get(letter, FIRMWARE_HOLD)
@@ -355,14 +356,14 @@ def replay_home_row(replay, args, count_of):
             continue
         unused.discard(letter)
         tracks = read_tracks(args, channel, count)
-        seen = {DEPTH: [], TIME_ONLY: []}
-        for approach, settings in ((DEPTH, {"hold": hold}), (TIME_ONLY, TIME_ONLY_SETTINGS)):
+        seen = {FIRMWARE_RULE: [], TIME_ONLY: []}
+        for approach, settings in ((FIRMWARE_RULE, {"hold": hold}), (TIME_ONLY, TIME_ONLY_SETTINGS)):
             for track in tracks:
                 _, events = replay(track.samples, letter, **settings)
                 split = [track.strokes.split(events[k]) for k in ("press", "hold", "release")]
                 seen[approach] += map(Outcome, *split, track.strokes.lifts)
             outcomes[approach] += seen[approach]
-        print_key(args, channel, letter, config, tracks, [o.presses for o in seen[DEPTH]])
+        print_key(args, channel, letter, config, tracks, [o.presses for o in seen[FIRMWARE_RULE]])
     if unused:
         sys.exit(f"--try names {', '.join(sorted(unused))}, which is not a graded key")
     return outcomes
@@ -374,7 +375,8 @@ def print_key(args, channel, letter, config, tracks, presses):
     print(f"  {letter} (ch{channel}): {len(peaks)} strokes, {depths}"
           f"{sum(not p for p in presses)} never pressed, "
           f"{sum(len(p) > 1 for p in presses)} pressed more than once. A hold is "
-          f"{config['hold_depth'] / args.counts_per_mm:.2f} mm or {config['hold_ms']} ms")
+          f"{config['hold_ms']} ms, or a tap of the other hand while past "
+          f"{config['hold_depth'] / args.counts_per_mm:.2f} mm")
 
 
 def measure_typing(replay, args):
@@ -392,19 +394,21 @@ def measure_typing(replay, args):
         if approach == TIME_ONLY:
             rows.append(Row(metric, measured, "-", "-", "-"))
         else:
-            rows.append(Row(metric, measured + needs(typed, KEYSTROKES_TO_PASS),
-                            "<1/500 keystrokes", ">1/50",
-                            grade_errors(false, typed, false * 500 < typed,
-                                         KEYSTROKES_TO_PASS, 50)))
+            rows.append(Row(metric, f"{measured}, without those a second key decides",
+                            "<1/500 keystrokes", ">1/50", grade_false_holds(false, typed)))
     return rows
 
 
-def grade_slowest(delays):
-    if any(d > 150 for d in delays):
+def grade_false_holds(false, typed):
+    """Never PASS: a key replayed alone cannot show the modifiers that a second key decides."""
+    grade = grade_errors(false, typed, False, KEYSTROKES_TO_PASS, 50)
+    return "FAIL" if grade == "FAIL" else "inconclusive"
+
+
+def grade_holds(delays):
+    if math.inf in delays:
         return "FAIL"
-    if len(delays) < HOLDS_TO_PASS:
-        return "inconclusive"
-    return "PASS" if max(delays) < 50 else "between"
+    return "PASS" if len(delays) >= HOLDS_TO_PASS else "inconclusive"
 
 
 def measure_holds(replay, args):
@@ -416,13 +420,13 @@ def measure_holds(replay, args):
         measured = f"{len(reached)} of {len(delays)} holds became a modifier"
         if reached:
             measured += f", slowest {max(reached)} ms, median {statistics.median(reached):.0f} ms"
-        metric = f"HRM activation speed, {approach}"
+        metric = f"HRM key held alone, {approach}"
         if approach == TIME_ONLY:
             rows.append(Row(metric, measured, "-", "-", "-"))
         else:
-            rows.append(Row(metric, measured + needs(len(delays), HOLDS_TO_PASS), "<50ms",
-                            ">150ms", grade_slowest(delays)))
-    early = max((o.early_ms() for o in outcomes[DEPTH]), default=0)
+            rows.append(Row(metric, measured + needs(len(delays), HOLDS_TO_PASS),
+                            "every hold is a modifier", "a hold is not", grade_holds(delays)))
+    early = max((o.early_ms() for o in outcomes[FIRMWARE_RULE]), default=0)
     rows.append(Row("HRM modifier up before the finger lifts", f"by up to {early} ms",
                     "-", "-", "-"))
     return rows
@@ -473,7 +477,7 @@ def parse(argv):
     commands = ap.add_subparsers(dest="command", required=True)
     taps = commands.add_parser("taps", help="one key tapped rapidly: the RT rows")
     typing = commands.add_parser("typing", help="letters only: HRM false activations")
-    holds = commands.add_parser("holds", help="modifiers only: HRM activation speed")
+    holds = commands.add_parser("holds", help="modifiers only: HRM key held alone")
     taps.set_defaults(measure=measure_taps)
     typing.set_defaults(measure=measure_typing)
     holds.set_defaults(measure=measure_holds)

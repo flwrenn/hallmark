@@ -1,13 +1,18 @@
 /*
- * Depth-based Home Row Mods -- tap/hold decision using key travel
- * depth combined with a time fallback.
+ * Home Row Mods -- tap/hold decision from the keys pressed around a key,
+ * how deep it goes, and how long it is down.
  *
- * Pure C module, no RTOS dependencies.
+ * Pure C module, no RTOS dependencies.  The caller knows the other keys
+ * and tells this module about them.
  *
- * Resolution paths:
- *   1. Released before depth AND time thresholds  ->  TAP  (letter)
- *   2. Crosses depth threshold at any time        ->  HOLD (modifier, immediate)
- *   3. Held past time threshold without depth     ->  HOLD (fallback)
+ * Resolution paths, the first one reached:
+ *   1. Another key tapped while past the depth threshold  ->  HOLD (modifier)
+ *   2. Held past the time threshold, at any depth         ->  HOLD
+ *   3. The caller says it is a letter                     ->  TAP  (letter)
+ *   4. Released                                           ->  TAP
+ *
+ * Depth alone never decides.  A letter pushed to the bottom reads the
+ * same as a hold until it comes up.
  */
 
 #ifndef HOME_ROW_MOD_H
@@ -30,11 +35,12 @@ enum hrm_action {
  * Per-key configuration.  Supports per-finger tuning -- pinkies may
  * need a deeper depth threshold or longer time window than index fingers.
  *
- * @depth_threshold_adc  ADC value that triggers an immediate HOLD.
- *                       Relative to rest (rest_adc + depth_threshold_adc
- *                       gives the absolute trigger point).
+ * @depth_threshold_adc  How deep the key must have gone for a tap of
+ *                       another key to make it a HOLD.  Relative to rest
+ *                       (rest_adc + depth_threshold_adc gives the
+ *                       absolute point).
  * @time_threshold_ms    Milliseconds after which a sustained press
- *                       without depth resolves as HOLD (fallback).
+ *                       resolves as HOLD on its own.
  * @rest_adc             ADC reading at rest (key fully released).
  */
 struct hrm_config {
@@ -83,6 +89,19 @@ void hrm_press(struct hrm_key_state *key, uint32_t timestamp_ms);
  */
 enum hrm_action hrm_update(struct hrm_key_state *key, uint16_t adc, uint32_t timestamp_ms,
                            const struct hrm_config *cfg);
+
+/**
+ * Signal that another key went down and up again while this one was down.
+ *
+ * An undecided key past its depth threshold resolves as HOLD.  A shallower
+ * one stays undecided: going deep later does not bring the tap back.
+ */
+void hrm_other_tapped(struct hrm_key_state *key, const struct hrm_config *cfg);
+
+/**
+ * Resolve an undecided key as TAP while it is still down.
+ */
+void hrm_make_tap(struct hrm_key_state *key);
 
 /**
  * Signal that the key has been released.

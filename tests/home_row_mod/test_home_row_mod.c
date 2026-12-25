@@ -1,5 +1,5 @@
 /*
- * Unit tests for depth-based home row mod logic.
+ * Unit tests for the home row mod decision.
  *
  * Synthetic ADC parameters match the rapid trigger test suite:
  *   - Rest ADC:      200
@@ -14,7 +14,8 @@
 /* Synthetic parameters                                                  */
 /* --------------------------------------------------------------------- */
 
-#define REST_ADC 200
+#define REST_ADC   200
+#define BOTTOM_ADC 900
 
 /*
  * Depth threshold: ~1.5mm of travel -> ~309 counts above rest.
@@ -62,7 +63,7 @@ void test_init_state(void)
 }
 
 /* --------------------------------------------------------------------- */
-/* Tests: Path 1 -- fast shallow tap resolves as TAP                     */
+/* Tests: a release or the caller resolves as TAP                        */
 /* --------------------------------------------------------------------- */
 
 void test_fast_shallow_tap(void)
@@ -91,46 +92,56 @@ void test_immediate_release_is_tap(void)
     TEST_ASSERT_EQUAL_INT(HRM_TAP, a);
 }
 
-/* --------------------------------------------------------------------- */
-/* Tests: Path 2 -- deep press resolves as immediate HOLD                */
-/* --------------------------------------------------------------------- */
-
-void test_deep_press_immediate_hold(void)
+void test_made_a_tap_while_down_stays_a_tap(void)
 {
     hrm_press(&key, 0);
-
-    /* Press past depth threshold */
-    enum hrm_action a;
-    a = hrm_update(&key, REST_ADC + DEPTH_THRESHOLD, 5, &default_cfg);
-    TEST_ASSERT_EQUAL_INT(HRM_HOLD, a);
-}
-
-void test_deep_press_well_past_threshold(void)
-{
-    hrm_press(&key, 0);
-
-    enum hrm_action a;
-    a = hrm_update(&key, REST_ADC + DEPTH_THRESHOLD + 200, 5, &default_cfg);
-    TEST_ASSERT_EQUAL_INT(HRM_HOLD, a);
-}
-
-void test_depth_hold_speed_under_50ms(void)
-{
-    /*
-     * S4 pass criterion: HOLD activation < 50ms for depth-triggered path.
-     * The depth path resolves on the very first sample that crosses
-     * the threshold, so as long as scan rate is >=1kHz (1ms per sample),
-     * this is guaranteed.  Test that it resolves at timestamp 1ms.
-     */
-    hrm_press(&key, 0);
-
-    enum hrm_action a;
-    a = hrm_update(&key, REST_ADC + DEPTH_THRESHOLD, 1, &default_cfg);
-    TEST_ASSERT_EQUAL_INT(HRM_HOLD, a);
+    hrm_update(&key, BOTTOM_ADC, 5, &default_cfg);
+    hrm_make_tap(&key);
+    hrm_other_tapped(&key, &default_cfg);
+    TEST_ASSERT_EQUAL_INT(HRM_TAP, hrm_update(&key, BOTTOM_ADC, TIME_THRESHOLD, &default_cfg));
+    TEST_ASSERT_EQUAL_INT(HRM_TAP, hrm_release(&key));
 }
 
 /* --------------------------------------------------------------------- */
-/* Tests: Path 3 -- time threshold fallback HOLD                         */
+/* Tests: a tap of another key past the depth threshold resolves as HOLD */
+/* --------------------------------------------------------------------- */
+
+void test_deep_press_alone_is_undecided(void)
+{
+    hrm_press(&key, 0);
+    TEST_ASSERT_EQUAL_INT(HRM_PENDING, hrm_update(&key, BOTTOM_ADC, 5, &default_cfg));
+    TEST_ASSERT_EQUAL_INT(HRM_TAP, hrm_release(&key));
+}
+
+void test_other_key_tapped_past_the_depth_is_a_hold(void)
+{
+    hrm_press(&key, 0);
+    hrm_update(&key, REST_ADC + DEPTH_THRESHOLD, 5, &default_cfg);
+    hrm_other_tapped(&key, &default_cfg);
+    TEST_ASSERT_EQUAL_INT(HRM_HOLD, key.action);
+}
+
+/* Reaching the depth after the tap does not make that tap count. */
+void test_other_key_tapped_short_of_the_depth_decides_nothing(void)
+{
+    hrm_press(&key, 0);
+    hrm_update(&key, REST_ADC + DEPTH_THRESHOLD - 1, 5, &default_cfg);
+    hrm_other_tapped(&key, &default_cfg);
+    TEST_ASSERT_EQUAL_INT(HRM_PENDING, key.action);
+    TEST_ASSERT_EQUAL_INT(HRM_PENDING, hrm_update(&key, BOTTOM_ADC, 10, &default_cfg));
+}
+
+void test_other_key_tapped_after_the_key_eased_back_is_a_hold(void)
+{
+    hrm_press(&key, 0);
+    hrm_update(&key, BOTTOM_ADC, 5, &default_cfg);
+    hrm_update(&key, REST_ADC + 150, 40, &default_cfg);
+    hrm_other_tapped(&key, &default_cfg);
+    TEST_ASSERT_EQUAL_INT(HRM_HOLD, key.action);
+}
+
+/* --------------------------------------------------------------------- */
+/* Tests: the time threshold resolves as HOLD                            */
 /* --------------------------------------------------------------------- */
 
 void test_time_threshold_hold(void)
@@ -171,8 +182,8 @@ void test_hold_latches(void)
 {
     hrm_press(&key, 0);
 
-    /* Trigger depth HOLD */
     hrm_update(&key, REST_ADC + DEPTH_THRESHOLD, 5, &default_cfg);
+    hrm_other_tapped(&key, &default_cfg);
 
     /* Subsequent updates still return HOLD */
     enum hrm_action a;
@@ -188,10 +199,12 @@ void test_reset_on_new_press(void)
 {
     hrm_press(&key, 0);
     hrm_update(&key, REST_ADC + DEPTH_THRESHOLD, 5, &default_cfg);
+    hrm_other_tapped(&key, &default_cfg);
     TEST_ASSERT_EQUAL_INT(HRM_HOLD, key.action);
 
-    /* New press resets to PENDING */
+    /* New press resets to PENDING, and forgets the depth of the last one */
     hrm_press(&key, 100);
+    hrm_other_tapped(&key, &default_cfg);
     TEST_ASSERT_EQUAL_INT(HRM_PENDING, key.action);
 }
 
@@ -204,13 +217,14 @@ void test_pinky_deeper_threshold(void)
     hrm_press(&key, 0);
 
     /* At default depth threshold -- not enough for pinky */
-    enum hrm_action a;
-    a = hrm_update(&key, REST_ADC + DEPTH_THRESHOLD, 5, &pinky_cfg);
-    TEST_ASSERT_EQUAL_INT(HRM_PENDING, a);
+    hrm_update(&key, REST_ADC + DEPTH_THRESHOLD, 5, &pinky_cfg);
+    hrm_other_tapped(&key, &pinky_cfg);
+    TEST_ASSERT_EQUAL_INT(HRM_PENDING, key.action);
 
     /* At pinky threshold -> HOLD */
-    a = hrm_update(&key, REST_ADC + 400, 10, &pinky_cfg);
-    TEST_ASSERT_EQUAL_INT(HRM_HOLD, a);
+    hrm_update(&key, REST_ADC + 400, 10, &pinky_cfg);
+    hrm_other_tapped(&key, &pinky_cfg);
+    TEST_ASSERT_EQUAL_INT(HRM_HOLD, key.action);
 }
 
 void test_pinky_longer_timeout(void)
@@ -243,10 +257,10 @@ void test_adc_below_rest(void)
 {
     hrm_press(&key, 0);
 
-    /* ADC below rest (noise) -- depth should be 0, no HOLD */
-    enum hrm_action a;
-    a = hrm_update(&key, REST_ADC - 10, 5, &default_cfg);
-    TEST_ASSERT_EQUAL_INT(HRM_PENDING, a);
+    /* ADC below rest (noise) -- depth should be 0, not a huge unsigned one */
+    hrm_update(&key, REST_ADC - 10, 5, &default_cfg);
+    hrm_other_tapped(&key, &default_cfg);
+    TEST_ASSERT_EQUAL_INT(HRM_PENDING, key.action);
 }
 
 void test_rapid_tap_hold_tap_alternation(void)
@@ -259,6 +273,7 @@ void test_rapid_tap_hold_tap_alternation(void)
     /* Hold */
     hrm_press(&key, 100);
     hrm_update(&key, REST_ADC + DEPTH_THRESHOLD, 105, &default_cfg);
+    hrm_other_tapped(&key, &default_cfg);
     TEST_ASSERT_EQUAL_INT(HRM_HOLD, hrm_release(&key));
 
     /* Tap again */
@@ -274,7 +289,7 @@ void test_rapid_tap_hold_tap_alternation(void)
 void test_no_false_holds_on_fast_typing(void)
 {
     /*
-     * Simulate 500 fast taps (shallow + quick release).
+     * Simulate 500 fast taps to the bottom, each held 70 ms.
      * S4 pass criterion: < 1/500 false activations.
      */
     int false_holds = 0;
@@ -283,9 +298,8 @@ void test_no_false_holds_on_fast_typing(void)
         uint32_t t = (uint32_t)(i * 80); /* ~150 WPM keystroke interval */
         hrm_press(&key, t);
 
-        /* Shallow press at t+10, release at t+40 */
-        hrm_update(&key, REST_ADC + 100, t + 10, &default_cfg);
-        hrm_update(&key, REST_ADC + 80, t + 25, &default_cfg);
+        hrm_update(&key, BOTTOM_ADC, t + 10, &default_cfg);
+        hrm_update(&key, BOTTOM_ADC, t + 70, &default_cfg);
         enum hrm_action a = hrm_release(&key);
 
         if (a == HRM_HOLD) {
@@ -307,16 +321,18 @@ int main(void)
     /* Initialisation */
     RUN_TEST(test_init_state);
 
-    /* Path 1: TAP */
+    /* TAP */
     RUN_TEST(test_fast_shallow_tap);
     RUN_TEST(test_immediate_release_is_tap);
+    RUN_TEST(test_made_a_tap_while_down_stays_a_tap);
 
-    /* Path 2: depth HOLD */
-    RUN_TEST(test_deep_press_immediate_hold);
-    RUN_TEST(test_deep_press_well_past_threshold);
-    RUN_TEST(test_depth_hold_speed_under_50ms);
+    /* Another key's tap: HOLD */
+    RUN_TEST(test_deep_press_alone_is_undecided);
+    RUN_TEST(test_other_key_tapped_past_the_depth_is_a_hold);
+    RUN_TEST(test_other_key_tapped_short_of_the_depth_decides_nothing);
+    RUN_TEST(test_other_key_tapped_after_the_key_eased_back_is_a_hold);
 
-    /* Path 3: time HOLD */
+    /* Time: HOLD */
     RUN_TEST(test_time_threshold_hold);
     RUN_TEST(test_time_threshold_just_under);
 
