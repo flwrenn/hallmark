@@ -8,15 +8,21 @@
  * key's depth above rest, not its raw reading.  Depth is at most
  * PKT_DEPTH_MAX, the full range of the 12-bit ADC, so 12 bits carry it.
  *
- * Layout (PKT_SIZE bytes):
+ * The payload is what a half says (PKT_PAYLOAD_SIZE bytes):
+ *
+ *   [0]      half id (enum pkt_half)
+ *   [1..27]  PKT_KEY_COUNT depths of 12 bits, two to every three bytes:
+ *              byte 0   first depth, bits 0-7
+ *              byte 1   first depth, bits 8-11, in its low nibble
+ *                       second depth, bits 0-3, in its high nibble
+ *              byte 2   second depth, bits 4-11
+ *
+ * A link that keeps packets apart and checks them itself, as a radio
+ * does, carries the payload alone.  A byte stream does neither, so the
+ * wire carries the payload in a packet (PKT_SIZE bytes):
  *
  *   [0]       PKT_SYNC
- *   [1]       half id (enum pkt_half)
- *   [2..28]   PKT_KEY_COUNT depths of 12 bits, two to every three bytes:
- *               byte 0   first depth, bits 0-7
- *               byte 1   first depth, bits 8-11, in its low nibble
- *                        second depth, bits 0-3, in its high nibble
- *               byte 2   second depth, bits 4-11
+ *   [1..28]   the payload
  *   [29..30]  CRC-16 of bytes [0..28], low byte first
  *
  * CRC is CRC-16/IBM-3740 (also called CCITT-FALSE): poly 0x1021, init
@@ -39,16 +45,18 @@
  * Constants
  * ------------------------------------------------------------------ */
 
-#define PKT_SYNC      0xA5
-#define PKT_KEY_COUNT 18
-#define PKT_SIZE      31
+#define PKT_SYNC         0xA5
+#define PKT_KEY_COUNT    18
+#define PKT_PAYLOAD_SIZE 28
+#define PKT_SIZE         31
 
 /* Largest depth a packet carries.  pkt_pack() sends a larger one as this. */
 #define PKT_DEPTH_MAX 0x0FFF
 
 _Static_assert(PKT_KEY_COUNT % 2 == 0, "depths are packed two to every three bytes");
-_Static_assert(PKT_SIZE == 1 + 1 + 3 * (PKT_KEY_COUNT / 2) + 2,
-               "PKT_SIZE must equal sync + half id + depths + CRC");
+_Static_assert(PKT_PAYLOAD_SIZE == 1 + 3 * (PKT_KEY_COUNT / 2),
+               "PKT_PAYLOAD_SIZE must equal half id + depths");
+_Static_assert(PKT_SIZE == 1 + PKT_PAYLOAD_SIZE + 2, "PKT_SIZE must equal sync + payload + CRC");
 
 /* ---------------------------------------------------------------------
  * Types
@@ -105,6 +113,19 @@ struct pkt_parser {
  * CRC-16/IBM-3740 of len bytes.
  */
 uint16_t pkt_crc16(const uint8_t *data, size_t len);
+
+/**
+ * Write frame into out as a payload, without a sync byte or a CRC.
+ */
+void pkt_payload_pack(const struct pkt_frame *frame, uint8_t out[PKT_PAYLOAD_SIZE]);
+
+/**
+ * Decode one payload into *frame.
+ *
+ * Returns PKT_OK, or PKT_ERR_HALF for an unknown half id, and then leaves
+ * *frame as it was.  It finds no other damage.  The link has to.
+ */
+enum pkt_status pkt_payload_unpack(const uint8_t in[PKT_PAYLOAD_SIZE], struct pkt_frame *frame);
 
 /**
  * Write frame into out as a complete packet, CRC included.

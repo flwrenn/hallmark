@@ -7,6 +7,7 @@ target_include_directories(app PRIVATE include)
 # What both roles compile.
 target_sources(app PRIVATE
   src/packet.c
+  src/flow.c
   src/calibration.c
   src/transport.c
   src/link_uart.c
