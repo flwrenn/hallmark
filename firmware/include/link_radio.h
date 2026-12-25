@@ -73,12 +73,20 @@
 #define LINK_RADIO_PDU_SIZE (4 + LINK_RADIO_ATT_MTU)
 
 /**
- * End a connection that cannot carry the link, and log what failed.
+ * End a connection that cannot carry the link, and log what failed.  The
+ * search starts again after a pause.  A connection that is already ending
+ * makes its steps fail too, so this does nothing then.
  *
  * @step  What the half was doing.
  * @err   The error it got.
  */
 void link_radio_give_up(struct bt_conn *conn, const char *step, int err);
+
+/**
+ * Start the search again after a pause.  For an end whose search stopped
+ * without a connection.
+ */
+void link_radio_seek_again(void);
 
 /* ---------------------------------------------------------------------
  * What each end defines
