@@ -7,7 +7,8 @@
  *
  *   1. keymap_tick once, with the scan's time
  *   2. keymap_update for each position still down from an earlier scan
- *   3. keymap_release for each position that went up
+ *   3. keymap_release for each position that went up, in the order they
+ *      went down
  *   4. keymap_press for each position that went down, with its first
  *      depth sample
  *
@@ -15,7 +16,9 @@
  * this scan has reached it before any edge of the same scan decides the
  * key or forces it to a tap (see KEYMAP_QUEUE_LEN below).  Releases
  * before presses, so a key let go this scan holds nothing, no usage,
- * Shift, or layer, when the new press applies.
+ * Shift, or layer, when the new press applies.  Releases in the order of
+ * the presses, so of two keys rolled and let go in one scan, neither was
+ * tapped while the other was down.
  *
  * Each press resolves its position through the active layers once and
  * records what that action holds.  The release clears the record, so a
@@ -42,7 +45,7 @@
  *   key, went down and up since          threshold
  *   down for the time threshold          hold
  *   a key of the same hand went down     tap, unless that key is a
- *                                        tap-hold key too
+ *                                        tap-hold key on some layer
  *   released before any of these         tap: a press, then a release
  *
  * Depth alone does not decide, because a letter pushed to the bottom
@@ -51,8 +54,7 @@
  * one hand types letters in either order.  Tap-hold keys of one hand do
  * not decide each other, so they stack: a tap of the other hand makes
  * each of them that is past its depth a hold.  A thumb key is on neither
- * hand.  Whether the later key is a tap-hold key is read on the layers
- * active when it goes down.
+ * hand.
  *
  * Every press and release after an undecided tap-hold press waits, in
  * order, until it is decided, then applies as if the decision had been
@@ -484,10 +486,13 @@ struct keymap_held keymap_get_held(const struct keymap_state *km);
 
 /**
  * Whether the key down at pos must stay down while a finger eases on it,
- * so that a rapid trigger reversal does not release it.  True for a key
- * that holds a modifier or a layer, and for one whose press still waits.
- * A waiting press may become a modifier, or its release may make a
- * modifier of a tap-hold key ahead of it, and easing is no release.
+ * so that a rapid trigger reversal does not release it.  True for:
+ *
+ *   - a key that holds a modifier or a layer
+ *   - a waiting press that may turn out to hold one: a momentary layer
+ *     key, or a tap-hold key past its depth threshold
+ *   - a press that waits behind such a press, because its release could
+ *     decide a tap-hold key, and easing is no release
  *
  * What it returns for a position that is up has no meaning.
  */

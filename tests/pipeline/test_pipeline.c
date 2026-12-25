@@ -504,15 +504,100 @@ void test_an_eased_key_that_becomes_a_tap_is_not_up(void)
     scan();
     set_depth(POS_LEFT, BOTTOM);
     scan();
-    set_depth(POS_LEFT, BOTTOM - 3 * PIPELINE_RT_SENSITIVITY_ADC);
+    set_depth(POS_LEFT, PIPELINE_ACTUATION_ADC + PIPELINE_RT_SENSITIVITY_ADC + 5);
+    scan();
+    set_depth(POS_LEFT, PIPELINE_ACTUATION_ADC + 1);
     scan();
     set_depth(KEY_B, DOWN);
     scan_for_ms(5);
     assert_nothing_received();
 
     set_depth(POS_HOLD, 0);
+    scan_for_ms(5);
+    assert_received(expected, LEN(expected));
+}
+
+/*
+ * "ea" rolled, both keys up in one scan.  a has the earlier position, but
+ * it went down last, so it was not tapped inside e.
+ */
+void test_two_keys_of_a_roll_released_in_one_scan_type_letters(void)
+{
+    const struct report_spec expected[] = {
+            {0, {KC_E}}, {0, {KC_E, KC_A}}, {0, {KC_A}}, {0, {NO_KEY}}};
+
+    set_depth(POS_HOLD, BOTTOM);
+    scan();
+    set_depth(KEY_A, BOTTOM);
+    scan();
+    set_depth(POS_HOLD, 0);
+    set_depth(KEY_A, 0);
     scan();
     assert_received(expected, LEN(expected));
+}
+
+/* Short of its hold depth a key is a letter so far, so a reversal ends it: a light "ee". */
+void test_tap_hold_key_short_of_its_depth_taps_at_each_reversal(void)
+{
+    const struct report_spec expected[] = {{0, {KC_E}}, {0, {NO_KEY}}, {0, {KC_E}}, {0, {NO_KEY}}};
+    const uint16_t light = KEYMAP_TAP_HOLD_DEPTH_ADC - 1;
+
+    set_depth(POS_HOLD, light);
+    scan();
+    set_depth(POS_HOLD, light - PIPELINE_RT_SENSITIVITY_ADC);
+    scan();
+    set_depth(POS_HOLD, light);
+    scan();
+    set_depth(POS_HOLD, 0);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+/* Neither a waits on a tap-hold key, only on the euro sign, so each reversal counts. */
+void test_plain_key_waiting_for_a_unicode_sequence_repeats_at_a_reversal(void)
+{
+    const struct report_spec expected[] = {{0, {KC_A}}, {0, {NO_KEY}}, {0, {KC_A}}};
+
+    set_depth(KEY_HOST, DOWN);
+    scan();
+    set_depth(KEY_HOST, 0);
+    scan();
+    set_depth(KEY_EURO, DOWN);
+    scan();
+    set_depth(KEY_EURO, 0);
+    set_depth(KEY_A, BOTTOM);
+    scan();
+    set_depth(KEY_A, BOTTOM - PIPELINE_RT_SENSITIVITY_ADC);
+    scan();
+    set_depth(KEY_A, BOTTOM);
+    scan();
+    forget();
+    scan_for_ms(6 * KEYMAP_UC_TAP_MS);
+    for (size_t i = 0; i < LEN(expected); i++) {
+        assert_report_keys(sent[sent_count - LEN(expected) + i], expected[i].mods,
+                           expected[i].keys);
+    }
+}
+
+/* a+b holds Shift from the combo's slot.  One finger easing must not let go of it. */
+void test_a_modifier_held_by_a_combo_stays_as_a_finger_eases(void)
+{
+    static const struct keymap_combo shift[] = {
+            {{KEY_A, KEY_B, POS_NONE}, KC_LSFT, KM_ALL_LAYERS},
+    };
+    const struct report_spec up[] = {{0, {NO_KEY}}};
+
+    keymap_set_combos(&pl.keymap, shift, LEN(shift));
+    set_depth(KEY_A, BOTTOM);
+    set_depth(KEY_B, BOTTOM);
+    scan();
+    forget();
+    set_depth(KEY_A, PIPELINE_ACTUATION_ADC + 1);
+    scan();
+    assert_nothing_received();
+    set_depth(KEY_A, PIPELINE_ACTUATION_ADC);
+    scan();
+    assert_received(up, LEN(up));
 }
 
 /*
@@ -666,6 +751,10 @@ int main(void)
     RUN_TEST(test_tap_hold_key_at_its_depth_becomes_a_hold_when_another_key_is_tapped);
     RUN_TEST(test_tap_hold_key_past_its_depth_stays_undecided_as_the_finger_eases);
     RUN_TEST(test_an_eased_key_that_becomes_a_tap_is_not_up);
+    RUN_TEST(test_two_keys_of_a_roll_released_in_one_scan_type_letters);
+    RUN_TEST(test_tap_hold_key_short_of_its_depth_taps_at_each_reversal);
+    RUN_TEST(test_plain_key_waiting_for_a_unicode_sequence_repeats_at_a_reversal);
+    RUN_TEST(test_a_modifier_held_by_a_combo_stays_as_a_finger_eases);
     RUN_TEST(test_a_second_key_whose_finger_eases_was_not_tapped);
     RUN_TEST(test_tap_hold_key_becomes_a_hold_after_its_time_threshold);
 

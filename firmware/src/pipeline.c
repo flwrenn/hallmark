@@ -67,15 +67,30 @@ static void feed_depths(struct pipeline_state *pl, const struct scan *scan, uint
     }
 }
 
-static void feed_releases(struct pipeline_state *pl, const struct scan *scan,
+/* Of the positions still to release this scan, the one that went down first, else POS_NONE. */
+static enum keymap_pos next_release(const struct pipeline_state *pl, const struct scan *scan)
+{
+    int next = POS_NONE;
+
+    for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
+        if (scan->event[pos] == RT_EVENT_RELEASE &&
+            (next == POS_NONE || pl->order[pos] < pl->order[next])) {
+            next = pos;
+        }
+    }
+    return (enum keymap_pos)next;
+}
+
+static void feed_releases(struct pipeline_state *pl, struct scan *scan,
                           pipeline_report_cb on_report)
 {
-    for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
-        if (scan->event[pos] == RT_EVENT_RELEASE) {
-            struct keymap_reports reports = keymap_release(&pl->keymap, (enum keymap_pos)pos);
+    enum keymap_pos pos;
 
-            send(&reports, on_report);
-        }
+    while ((pos = next_release(pl, scan)) != POS_NONE) {
+        struct keymap_reports reports = keymap_release(&pl->keymap, pos);
+
+        scan->event[pos] = RT_EVENT_NONE;
+        send(&reports, on_report);
     }
 }
 
@@ -87,6 +102,7 @@ static void feed_presses(struct pipeline_state *pl, const struct scan *scan, uin
             struct keymap_reports reports =
                     keymap_press(&pl->keymap, (enum keymap_pos)pos, scan->depth[pos], timestamp_ms);
 
+            pl->order[pos] = pl->presses++;
             send(&reports, on_report);
         }
     }
@@ -99,7 +115,9 @@ void pipeline_init(struct pipeline_state *pl, const uint16_t (*layers)[KEYMAP_KE
     for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
         cal_init(&pl->cal[pos], &cal_cfg);
         rt_init(&pl->rt[pos], &rt_cfg);
+        pl->order[pos] = 0;
     }
+    pl->presses = 0;
     keymap_init(&pl->keymap, layers);
 }
 

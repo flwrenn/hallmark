@@ -43,7 +43,6 @@
 #define REPLAY_FIRMWARE_COUNTS_PER_MM 147.0f
 
 struct replay_key {
-    bool home_row;
     struct cal_key cal;
     struct rt_key_state rt;
     struct hrm_key_state hrm;
@@ -104,22 +103,16 @@ static struct hrm_config hold_config(const struct keymap_hrm *home_row, const ch
     };
 }
 
-/* What keymap_ignores_reversal() says of a key replayed alone: it is undecided, or a hold. */
-static bool ignores_reversal(const struct replay_key *key)
-{
-    return key->home_row && key->hrm.action != HRM_TAP;
-}
-
 /*
- * pipeline_scan_depth() for one key: a home row key that is down goes up
- * at the actuation point, a release resolves the decision, and a press
+ * pipeline_scan_depth() for one key: a key that may hold a modifier goes
+ * up at the actuation point, a release resolves the decision, and a press
  * starts one with its own depth as the first sample.
  */
 static void feed(struct replay_key *key, uint32_t t_ms, uint16_t reading)
 {
     uint16_t depth = cal_update(&key->cal, reading);
-    enum rt_event event =
-            ignores_reversal(key) ? rt_update_held(&key->rt, depth) : rt_update(&key->rt, depth);
+    enum rt_event event = hrm_may_hold(&key->hrm, &key->hrm_cfg) ? rt_update_held(&key->rt, depth)
+                                                                 : rt_update(&key->rt, depth);
 
     if (event == RT_EVENT_RELEASE) {
         hrm_release(&key->hrm);
@@ -164,10 +157,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    struct replay_key key = {
-            .home_row = home_row != NULL,
-            .hrm_cfg = hold_config(home_row, argv[4], argv[5], counts_per_mm),
-    };
+    struct replay_key key = {.hrm_cfg = hold_config(home_row, argv[4], argv[5], counts_per_mm)};
 
     cal_init(&key.cal, cal_cfg);
     rt_init(&key.rt, &rt_cfg);
