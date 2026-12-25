@@ -13,23 +13,24 @@
  * follows the policy.  A build with CONFIG_FAKE_SCAN=y compiles this
  * module and never calls it.
  *
- * A wired keyboard does not slow.  External power holds the policy in
- * ACTIVE, and both halves of a wired keyboard have it:
+ * External power holds the policy in ACTIVE.  Whether a half has it:
  *
- *   Central     USB power, read from the VBUS detect bit of the POWER
- *               peripheral's USBREGSTATUS register.  The policy sees the
- *               central's own keys, not the other half's, so a central
- *               without USB power would slow while only the other half's
- *               keys move.  central.h takes the central to be the half
- *               on USB.
- *   Peripheral  The cable of the link powers it, and the VBUS bit does
- *               not see the cable, so a peripheral build counts as on
- *               external power without reading the bit.  A link with no
- *               cable has to change this.
+ *   Central              USB power, read from the VBUS detect bit of the
+ *                        POWER peripheral's USBREGSTATUS register.  The
+ *                        policy sees the central's own keys, not the other
+ *                        half's, so a central without USB power would slow
+ *                        while only the other half's keys move.  central.h
+ *                        takes the central to be the half on USB.
+ *   Peripheral, UART     Always.  The cable of the link powers it, and the
+ *                        VBUS bit does not see the cable, so the build
+ *                        counts it as on external power without reading
+ *                        the bit.
+ *   Peripheral, radio    The same bit as the central.  Without it the half
+ *                        runs from its battery.
  *
- * So the slow states and the battery reading wait for a half that runs
- * from a battery.  The battery sample comes from the HE Scan driver
- * (he_scan_hw.h), which owns the SAADC.
+ * So a wired keyboard does not slow, and the slow states and the battery
+ * reading are for a peripheral on the radio link.  The battery sample
+ * comes from the HE Scan driver (he_scan_hw.h), which owns the SAADC.
  *
  * No board has run this module.
  */

@@ -16,10 +16,10 @@
  * The link is one way.  The central sends nothing, so this module gives
  * the link no callback.
  *
- * The Power Manager (power.h) sets the scan rate.  The cable of the link
- * powers the peripheral, so the Power driver holds it at the ACTIVE
- * period (power_hw.h), and it scans and sends as often as a central on
- * USB power scans.
+ * The Power Manager (power.h) sets the scan rate, and a half sends once a
+ * scan.  The cable of the UART link powers the peripheral, so the Power
+ * driver holds it at the ACTIVE period (power_hw.h).  On the radio link a
+ * half without USB runs from its battery and slows when no key moves.
  *
  * tests/halves/ runs the same calls on the host, from a scan's samples to
  * the scan the central reads, without the driver and the UART.  No board
