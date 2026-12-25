@@ -4,6 +4,7 @@
 
 #include "central.h"
 
+#include "arrivals.h"
 #include "handoff.h"
 #include "he_scan.h"
 #include "he_scan_hw.h"
@@ -13,10 +14,17 @@
 #include "power_hw.h"
 
 #include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
+#include <zephyr/sys/util.h>
 #include <stdbool.h>
+
+LOG_MODULE_REGISTER(central, LOG_LEVEL_INF);
+
+#define ARRIVALS_REPORT_EVERY_MS 5000
 
 static struct merge merge;
 static struct handoff handoff;
+static struct arrivals arrivals;
 static struct k_spinlock handoff_lock;
 
 /*
@@ -30,7 +38,27 @@ static void on_frame(const struct pkt_frame *frame)
 
     K_SPINLOCK(&handoff_lock) {
         handoff_put(&handoff, frame, now_ms);
+        if (IS_ENABLED(CONFIG_FAKE_HALF)) {
+            arrivals_note(&arrivals, now_ms);
+        }
     }
+}
+
+/* Only a build that tests the link on bare boards reports on it. */
+static void report_arrivals(uint32_t now_ms)
+{
+    static uint32_t reported_ms;
+    struct arrivals taken;
+
+    if (now_ms - reported_ms < ARRIVALS_REPORT_EVERY_MS) {
+        return;
+    }
+    K_SPINLOCK(&handoff_lock) {
+        taken = arrivals_take(&arrivals, now_ms);
+    }
+    LOG_INF("Link: %u packets in %u ms, longest gap %u ms", taken.packets, now_ms - reported_ms,
+            taken.longest_gap_ms);
+    reported_ms = now_ms;
 }
 
 /*
@@ -77,5 +105,8 @@ uint32_t central_scan(uint32_t now_ms, uint16_t depth[KEYMAP_KEYS])
         merge_put(&merge, &other, heard_ms);
     }
     merge_read(&merge, now_ms, depth);
+    if (IS_ENABLED(CONFIG_FAKE_HALF)) {
+        report_arrivals(now_ms);
+    }
     return power_hw_scan(scanned.depth, now_ms);
 }

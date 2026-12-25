@@ -26,6 +26,13 @@
 
 #include <stdint.h>
 
+/* Where the depths come from, for a log line. */
+#ifdef CONFIG_FAKE_HALF
+#define HE_SCAN_HW_NAME "Made-up keys"
+#else
+#define HE_SCAN_HW_NAME "Real scan"
+#endif
+
 /**
  * Configure the address lines and the SAADC for cfg, run offset
  * calibration, and start every key's calibration.

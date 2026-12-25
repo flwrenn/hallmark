@@ -133,6 +133,16 @@ jobs:
           -- -DBOARD_ROOT="$GITHUB_WORKSPACE" -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_DIR"
           -DCONFIG_LINK_RADIO=y -DCONFIG_ROLE_PERIPHERAL=y
 
+      # Two bare boards that test the link. It compiles he_scan_fake.c in
+      # place of he_scan_hw.c.
+      - name: Build supermini_nrf52840/nrf52840/uf2 with made-up keys as the peripheral
+        working-directory: /ncs
+        run: >-
+          west build -p always -d "$GITHUB_WORKSPACE/build/radio-fake-half"
+          -b supermini_nrf52840/nrf52840/uf2 "$GITHUB_WORKSPACE/firmware"
+          -- -DBOARD_ROOT="$GITHUB_WORKSPACE" -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_DIR"
+          -DCONFIG_LINK_RADIO=y -DCONFIG_ROLE_PERIPHERAL=y -DCONFIG_FAKE_HALF=y
+
       # This variant's console is UART0, which the default build gives to the
       # inter-half link, so link_uart.c fails that build. The fake scan leaves
       # UART0 to the console. Building it here also means CI builds both scan

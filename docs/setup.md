@@ -222,6 +222,41 @@ A paired half logs `Looking for the paired half` in the first line and does not 
 
 Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
+## 9. Test the link on two bare boards (optional)
+
+Two SuperMinis with nothing wired to them can test the link between the halves. `CONFIG_FAKE_HALF=y` makes up the samples of each board's own keys, and the rest is the real firmware. No board has run these steps.
+
+1. Build both halves. For the cable link, leave out `-DCONFIG_LINK_RADIO=y`.
+
+   ```sh
+   west build -d build/link-central -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_FAKE_HALF=y
+   west build -d build/link-peripheral -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_FAKE_HALF=y -DCONFIG_ROLE_PERIPHERAL=y
+   ```
+
+2. Flash `build/link-central/firmware/zephyr/zephyr.uf2` to one board and `build/link-peripheral/firmware/zephyr/zephyr.uf2` to the other, as in [section 7](#7-flash-via-uf2). For the cable link, join D1 of the peripheral to D0 of the central, and GND to GND.
+3. Open an empty text file, and leave the keyboard focus in it. The board types into whatever window has the focus.
+4. Connect both boards over USB, the peripheral first. The host receives `hello` every 5 seconds. Every letter comes from the peripheral.
+5. Open the central's console, as in [section 8](#8-verify-serial-output-optional). Over the radio it logs the link, and over either link a count every 5 seconds:
+
+   ```
+   <inf> link_radio: Link up: interval 1000 us, PHY 2M, 35 bytes per packet, security level 2
+   <inf> central: Link: 5000 packets in 5000 ms, longest gap 1 ms
+   ```
+
+   Those are about the figures of a link that loses nothing. The first count is lower, because it includes the time the halves take to connect. After that, fewer packets are lost ones or a slower interval. A gap above 20 ms releases every key of the half. Over the radio the count leaves out the 3 packets that the central drops after such a gap.
+
+   The peripheral types every 5 seconds, so this build never slows down on battery. It cannot test the slower scans of a quiet half.
+
+What to try over the radio, and what each shows:
+
+| Try | Expect |
+|-----|--------|
+| Unplug the peripheral while it types, and plug it in again | The central logs `Lost the other half` about 1 s later. A word that was cut off stays short, and no letter is held down or typed again. The halves find each other without `Paired` in the log |
+| Unplug both, and connect them again | `Link up` on both, without `Paired` |
+| Start the peripheral on a battery that was connected with no USB cable in | The letters come as before. If nothing comes until USB is plugged in, the half waited for USB power at its start ([Power Manager: not built or not measured](firmware.md#power-manager-not-built-or-not-measured)) |
+| Run the peripheral from a battery, and walk away with it | The count falls and the longest gap grows with distance. Stage 6 has the figures of its own app |
+| Flash the peripheral with `-DCONFIG_LINK_RADIO_FORGET=y` added, then with its own build again | The central logs `Refused a half that does not hold the key`. After the same two flashes on the central, both log `Paired` |
+
 ## Tested versions
 
 | Tool | Version |
