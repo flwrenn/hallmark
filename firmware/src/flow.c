@@ -6,6 +6,8 @@
 
 #include "merge.h"
 
+#include <string.h>
+
 /* ---------------------------------------------------------------------
  * Sender
  * ------------------------------------------------------------------ */
@@ -33,8 +35,8 @@ bool flow_tx_take(struct flow_tx *tx, struct pkt_frame *frame)
 }
 
 /*
- * A frame of the connection before this one can be reported after
- * flow_tx_init(), so the count stops at 0.
+ * The count stops at 0.  If it wrapped, one report too many would stop the
+ * half from sending until the next connection.
  */
 void flow_tx_done(struct flow_tx *tx)
 {
@@ -47,22 +49,25 @@ void flow_tx_done(struct flow_tx *tx)
  * Central
  * ------------------------------------------------------------------ */
 
-void flow_rx_init(struct flow_rx *rx)
+void flow_rx_init(struct flow_rx *rx, uint32_t now_ms)
 {
-    *rx = (struct flow_rx){0};
+    rx->taken = false;
+    for (int i = 0; i < FLOW_IN_FLIGHT_MAX; i++) {
+        rx->heard_ms[i] = now_ms;
+    }
 }
 
-/* A second silence while packets are still suspect starts the count again. */
+/*
+ * While packets are taken, an old one is only late: Merge has not released
+ * anything, and it still reads the scans in order.
+ */
 bool flow_rx_accept(struct flow_rx *rx, uint32_t now_ms)
 {
-    if (rx->heard && now_ms - rx->heard_ms > MERGE_TIMEOUT_MS) {
-        rx->suspect = FLOW_IN_FLIGHT_MAX;
-    }
-    rx->heard = true;
-    rx->heard_ms = now_ms;
-    if (rx->suspect > 0) {
-        rx->suspect--;
-        return false;
-    }
-    return true;
+    uint32_t silence_ms = now_ms - rx->heard_ms[FLOW_IN_FLIGHT_MAX - 1];
+    uint32_t oldest_scan_ms = now_ms - rx->heard_ms[0];
+
+    rx->taken = (rx->taken && silence_ms <= MERGE_TIMEOUT_MS) || oldest_scan_ms <= MERGE_TIMEOUT_MS;
+    memmove(&rx->heard_ms[0], &rx->heard_ms[1], (FLOW_IN_FLIGHT_MAX - 1) * sizeof(rx->heard_ms[0]));
+    rx->heard_ms[FLOW_IN_FLIGHT_MAX - 1] = now_ms;
+    return rx->taken;
 }

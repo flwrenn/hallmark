@@ -19,23 +19,41 @@
  * Two in flight is what a link with one packet per connection event
  * needs.  The acknowledgement of a packet comes with the next event, so
  * the packet of that event has to be in the radio before it.  With one in
- * flight every second event would carry nothing.  A third would wait one
- * event longer, and after a lost packet every later scan would be that
- * much older.
+ * flight every second event would carry nothing.  Lost packets fill the
+ * radio, and it stays full, so every scan after them waits behind the
+ * others: one event with two in flight, two with three.
  *
- * The central drops the first FLOW_IN_FLIGHT_MAX packets after a silence
- * longer than MERGE_TIMEOUT_MS.  By then Merge has released the half's
- * keys (merge.h).  The packets that were in the radio when the link faded
- * still arrive when it recovers, with the depths of a moment long past.
+ * The central drops a packet that can hold an old scan, once the half has
+ * been silent for longer than MERGE_TIMEOUT_MS.  From then on Merge reads
+ * the half at rest (merge.h), which releases its keys.  The packets that
+ * were in the radio when the link faded still arrive when it recovers.
  * Without this rule a key that went up during the silence would go down
- * again, and type a second time.  At most FLOW_IN_FLIGHT_MAX packets can
- * be that old.  The sender hands over the one after them once the first of
- * them is acknowledged, which is after the silence.
+ * again, and type a second time.
  *
- * A half in SLEEP (power.h) sends every 100 ms, so the central drops each
- * of its packets.  Merge already reads such a half at rest, and every key
- * of it is.  The first key pressed reaches the central
- * FLOW_IN_FLIGHT_MAX scans later than it would without the rule.
+ * The limit in flight tells the central how old a packet can be.  The
+ * sender hands a packet over only once the one FLOW_IN_FLIGHT_MAX before
+ * it is acknowledged, so after that one arrived:
+ *
+ *   arrivals   A ──── B ──── C        C was handed over after A arrived
+ *              ╰── C's age ──╯
+ *
+ * After a silence the central drops packets until that age is
+ * MERGE_TIMEOUT_MS or less, and then takes every one until the next
+ * silence.  The scan in a packet can be one scan period older than that,
+ * because it may have waited here for the acknowledgement.  A new
+ * connection changes nothing: its packets are all handed over after the
+ * last one of the connection before it arrived.
+ *
+ * What a keyboard shows of this:
+ *   - A key that went up before Merge released it does not go down again.
+ *   - A key held for longer goes down again when the half returns, as
+ *     merge.h says.  It can have gone up in the last MERGE_TIMEOUT_MS, and
+ *     then a later packet releases it.
+ *   - A half in SLEEP (power.h) sends every 100 ms, so the central drops
+ *     each of its packets.  Merge already reads such a half at rest, and
+ *     every key of it is.  The first key pressed reaches the central
+ *     FLOW_IN_FLIGHT_MAX scans later than it would without the rule, and a
+ *     press that lasts no longer than that is lost.
  *
  * Not reentrant.  The caller makes the calls on one flow_tx, or on one
  * flow_rx, exclude each other.
@@ -70,16 +88,15 @@ struct flow_tx {
 };
 
 /**
- * The central's side.  Initialise with flow_rx_init() for each connection.
+ * The central's side.  Initialise with flow_rx_init() once, not for each
+ * connection.
  *
- * @heard     A packet has arrived on this connection.
- * @heard_ms  When the last one did.  Meaningful once heard.
- * @suspect   Packets still to drop.
+ * @taken     The last packet went to the merge.
+ * @heard_ms  When each of the last packets arrived, the oldest first.
  */
 struct flow_rx {
-    bool heard;
-    uint32_t heard_ms;
-    uint8_t suspect;
+    bool taken;
+    uint32_t heard_ms[FLOW_IN_FLIGHT_MAX];
 };
 
 /* ---------------------------------------------------------------------
@@ -107,18 +124,24 @@ bool flow_tx_take(struct flow_tx *tx, struct pkt_frame *frame);
 
 /**
  * One frame has left the radio: acknowledged, or refused when handed over.
+ *
+ * Call it only for a frame taken since the last flow_tx_init().  A report
+ * from an earlier connection would let the radio hold one frame more than
+ * the central counts on.
  */
 void flow_tx_done(struct flow_tx *tx);
 
 /**
- * Start a connection.  A new connection holds no old packet, so its first
- * packet is taken.
+ * Start with the half silent.  Call before the half can send.
+ *
+ * @now_ms  The time, on the clock flow_rx_accept() is given.
  */
-void flow_rx_init(struct flow_rx *rx);
+void flow_rx_init(struct flow_rx *rx, uint32_t now_ms);
 
 /**
  * Whether a packet that arrives at now_ms may go to the merge.  Call once
- * for each packet, in the order they arrive.
+ * for each packet, in the order they arrive.  The clock may wrap, and a
+ * silence of one whole turn of it, 49.7 days, reads as none.
  *
  * @now_ms  When it arrived, on the clock merge_put() is given.
  */

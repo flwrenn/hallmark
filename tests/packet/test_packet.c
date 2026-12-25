@@ -311,26 +311,27 @@ void test_unpack_leaves_frame_untouched_on_error(void)
 /* Tests: payload                                                        */
 /* --------------------------------------------------------------------- */
 
-void test_a_packet_is_its_payload_between_a_sync_byte_and_a_crc(void)
+/* frame_a as packet.h lays a payload out, written by hand. */
+static const uint8_t payload_a[PKT_PAYLOAD_SIZE] = {
+        0x00, 0xC8, 0x40, 0x38, 0xFF, 0x0F, 0x00, 0x23, 0xC1, 0xAB, 0x07, 0x80, 0x00, 0x09,
+        0xA0, 0x00, 0x0B, 0xC0, 0x00, 0x0D, 0xE0, 0x00, 0x0F, 0x00, 0x01, 0xED, 0x1F, 0x32,
+};
+
+void test_pack_payload_layout(void)
 {
     uint8_t payload[PKT_PAYLOAD_SIZE];
-    uint8_t pkt[PKT_SIZE];
 
     pkt_payload_pack(&frame_a, payload);
-    pkt_pack(&frame_a, pkt);
 
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(&pkt[1], payload, PKT_PAYLOAD_SIZE);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(payload_a, payload, PKT_PAYLOAD_SIZE);
 }
 
-void test_a_payload_round_trips(void)
+void test_unpack_payload_layout(void)
 {
-    uint8_t payload[PKT_PAYLOAD_SIZE];
     struct pkt_frame out;
 
-    pkt_payload_pack(&frame_b, payload);
-
-    TEST_ASSERT_EQUAL_INT(PKT_OK, pkt_payload_unpack(payload, &out));
-    assert_frame_equal(&frame_b, &out);
+    TEST_ASSERT_EQUAL_INT(PKT_OK, pkt_payload_unpack(payload_a, &out));
+    assert_frame_equal(&frame_a, &out);
 }
 
 void test_a_payload_of_an_unknown_half_leaves_the_frame_untouched(void)
@@ -462,8 +463,8 @@ int main(void)
     RUN_TEST(test_unknown_half_rejected_even_with_valid_crc);
     RUN_TEST(test_unpack_leaves_frame_untouched_on_error);
 
-    RUN_TEST(test_a_packet_is_its_payload_between_a_sync_byte_and_a_crc);
-    RUN_TEST(test_a_payload_round_trips);
+    RUN_TEST(test_pack_payload_layout);
+    RUN_TEST(test_unpack_payload_layout);
     RUN_TEST(test_a_payload_of_an_unknown_half_leaves_the_frame_untouched);
 
     RUN_TEST(test_parser_single_packet);
