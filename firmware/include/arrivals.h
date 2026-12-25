@@ -43,7 +43,8 @@ void arrivals_note(struct arrivals *arrivals, uint32_t now_ms);
 /**
  * Return the counts and start again from 0.  The gap that is open at
  * now_ms counts here as far as it has grown, and in full once it closes.
- * The newest packet can be stamped later than now_ms.
+ * The newest packet can be stamped later than now_ms.  A silence of more
+ * than 24 days is not counted.
  */
 struct arrivals arrivals_take(struct arrivals *arrivals, uint32_t now_ms);
 
