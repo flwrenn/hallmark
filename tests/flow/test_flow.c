@@ -41,6 +41,9 @@ static bool front_arrived;
 
 static uint32_t now_ms;
 
+/* The half misses its scans. */
+static bool scans_are_late;
+
 /* The central reads the half silent, and since when. */
 static bool silent;
 static uint32_t silent_ms;
@@ -117,8 +120,10 @@ static uint16_t one_ms_passes(uint16_t scanned, enum event event)
     uint16_t depth[KEYMAP_KEYS];
 
     now_ms++;
-    put(scanned);
-    hand_over();
+    if (!scans_are_late) {
+        put(scanned);
+        hand_over();
+    }
     connection_event(event);
     merge_read(&merge, now_ms, depth);
     return depth[merge_key_pos(PKT_HALF_RIGHT, KEY)];
@@ -128,7 +133,7 @@ static uint16_t one_ms_passes(uint16_t scanned, enum event event)
  * One millisecond in which the half scans the time as a depth, so what the
  * central reads tells when it was scanned.  When the half comes back from
  * a silence, that is after the central first read it silent, and no longer
- * than MERGE_TIMEOUT_MS ago.
+ * ago than the packets dropped can span.
  */
 static void one_ms_passes_and_what_comes_back_is_new(enum event event)
 {
@@ -141,7 +146,8 @@ static void one_ms_passes_and_what_comes_back_is_new(enum event event)
     }
     if (silent) {
         TEST_ASSERT_GREATER_THAN_UINT32(silent_ms, scanned_ms);
-        TEST_ASSERT_LESS_OR_EQUAL_UINT32(MERGE_TIMEOUT_MS, now_ms - scanned_ms);
+        TEST_ASSERT_LESS_OR_EQUAL_UINT32(FLOW_RECOVERY_PACKETS * FLOW_RECOVERY_GAP_MS,
+                                         now_ms - scanned_ms);
     }
     silent = false;
 }
@@ -166,10 +172,19 @@ static void accept_after(uint32_t gap_ms, bool expected)
     TEST_ASSERT_EQUAL_INT(expected, flow_rx_accept(&rx, now_ms));
 }
 
+static void packets_are_taken(void)
+{
+    for (int packet = 0; packet < FLOW_RECOVERY_PACKETS; packet++) {
+        (void)flow_rx_accept(&rx, now_ms);
+    }
+    accept_after(0, true);
+}
+
 void setUp(void)
 {
     now_ms = 1000;
-    flow_rx_init(&rx, now_ms);
+    scans_are_late = false;
+    flow_rx_init(&rx);
     merge_init(&merge);
     reconnect();
     silent = false;
@@ -233,63 +248,77 @@ void test_a_report_too_many_does_not_stop_the_sender(void)
     TEST_ASSERT_EQUAL_INT(-1, take());
 }
 
+void test_a_new_connection_starts_without_the_frame_that_waited(void)
+{
+    put(1);
+    flow_tx_init(&tx);
+
+    TEST_ASSERT_EQUAL_INT(-1, take());
+}
+
 /* --------------------------------------------------------------------- */
 /* Tests: central                                                        */
 /* --------------------------------------------------------------------- */
 
-void test_a_first_packet_is_taken_when_it_cannot_be_old(void)
+void test_the_first_packets_are_dropped(void)
 {
-    accept_after(MERGE_TIMEOUT_MS, true);
-}
-
-void test_a_first_packet_is_dropped_when_it_can_be_old(void)
-{
-    accept_after(MERGE_TIMEOUT_MS + 1, false);
-}
-
-void test_gaps_that_leave_the_half_live_drop_nothing(void)
-{
-    accept_after(1, true);
-    for (int packet = 0; packet < 2 * FLOW_IN_FLIGHT_MAX; packet++) {
-        accept_after(MERGE_TIMEOUT_MS, true);
-    }
-}
-
-void test_a_silence_drops_as_many_packets_as_can_be_old(void)
-{
-    accept_after(1, true);
-    accept_after(MERGE_TIMEOUT_MS + 1, false);
-    for (int i = 1; i < FLOW_IN_FLIGHT_MAX; i++) {
+    for (int packet = 0; packet < FLOW_RECOVERY_PACKETS; packet++) {
         accept_after(1, false);
     }
     accept_after(1, true);
 }
 
-void test_packets_that_trickle_in_after_a_silence_are_dropped(void)
+void test_gaps_that_leave_the_half_live_drop_nothing(void)
 {
-    accept_after(1, true);
-    accept_after(MERGE_TIMEOUT_MS + 1, false);
-    for (int packet = 0; packet < 2 * FLOW_IN_FLIGHT_MAX; packet++) {
-        accept_after(MERGE_TIMEOUT_MS, false);
+    packets_are_taken();
+    for (int packet = 0; packet < 2 * FLOW_RECOVERY_PACKETS; packet++) {
+        accept_after(MERGE_TIMEOUT_MS, true);
     }
+}
+
+void test_a_silence_drops_the_packets_that_can_be_old(void)
+{
+    packets_are_taken();
+    accept_after(MERGE_TIMEOUT_MS + 1, false);
+    for (int packet = 1; packet < FLOW_RECOVERY_PACKETS; packet++) {
+        accept_after(1, false);
+    }
+    accept_after(1, true);
+}
+
+void test_a_gap_before_the_last_of_them_starts_the_count_again(void)
+{
+    packets_are_taken();
+    accept_after(MERGE_TIMEOUT_MS + 1, false);
+    for (int packet = 1; packet < FLOW_RECOVERY_PACKETS; packet++) {
+        accept_after(1, false);
+    }
+    accept_after(FLOW_RECOVERY_GAP_MS + 1, false);
+    for (int packet = 1; packet < FLOW_RECOVERY_PACKETS; packet++) {
+        accept_after(1, false);
+    }
+    accept_after(1, true);
 }
 
 void test_a_link_with_packets_far_apart_comes_back(void)
 {
-    accept_after(1, true);
+    packets_are_taken();
     accept_after(MERGE_TIMEOUT_MS + 1, false);
-    for (int i = 1; i < FLOW_IN_FLIGHT_MAX; i++) {
-        accept_after(MERGE_TIMEOUT_MS / FLOW_IN_FLIGHT_MAX, false);
+    for (int packet = 1; packet < FLOW_RECOVERY_PACKETS; packet++) {
+        accept_after(FLOW_RECOVERY_GAP_MS, false);
     }
-    accept_after(MERGE_TIMEOUT_MS / FLOW_IN_FLIGHT_MAX, true);
+    accept_after(FLOW_RECOVERY_GAP_MS, true);
 }
 
 void test_a_silence_is_counted_across_the_wrap_of_the_clock(void)
 {
     now_ms = UINT32_MAX - 5;
-    flow_rx_init(&rx, now_ms);
-    accept_after(0, true);
+    packets_are_taken();
     accept_after(MERGE_TIMEOUT_MS, true);
+
+    now_ms = UINT32_MAX - 5;
+    flow_rx_init(&rx);
+    packets_are_taken();
     accept_after(MERGE_TIMEOUT_MS + 1, false);
 }
 
@@ -299,6 +328,7 @@ void test_a_silence_is_counted_across_the_wrap_of_the_clock(void)
 
 void test_a_radio_that_loses_nothing_delivers_every_scan(void)
 {
+    recover(10);
     for (uint16_t scan = 1; scan < 200; scan++) {
         TEST_ASSERT_EQUAL_UINT16(scan, one_ms_passes(scan, EVENT_HEARD));
     }
@@ -366,6 +396,31 @@ void test_no_old_scan_comes_back_from_a_broken_recovery(void)
     }
 }
 
+/*
+ * The scan that waits in flow_tx grows old when the next scans are late.
+ * The fade starts with a lost reply, so it waits behind two old packets.
+ */
+void test_no_old_scan_comes_back_when_scans_are_late(void)
+{
+    for (int fade_ms = 1; fade_ms <= MERGE_TIMEOUT_MS + 10; fade_ms++) {
+        for (int late_at_ms = 0; late_at_ms < fade_ms + 10; late_at_ms++) {
+            for (int late_ms = 1; late_ms <= 8; late_ms++) {
+                setUp();
+                recover(10);
+                for (int ms = 0; ms < fade_ms + 20; ms++) {
+                    enum event event = ms == 0        ? EVENT_REPLY_LOST
+                                       : ms < fade_ms ? EVENT_LOST
+                                                      : EVENT_HEARD;
+
+                    scans_are_late = ms >= late_at_ms && ms < late_at_ms + late_ms;
+                    one_ms_passes_and_what_comes_back_is_new(event);
+                }
+                TEST_ASSERT_FALSE_MESSAGE(silent, "the half did not come back");
+            }
+        }
+    }
+}
+
 void test_a_key_held_through_a_silence_comes_back(void)
 {
     uint16_t read = PRESS;
@@ -378,7 +433,7 @@ void test_a_key_held_through_a_silence_comes_back(void)
     }
     TEST_ASSERT_EQUAL_UINT16(0, read);
 
-    for (int packet = 0; packet <= FLOW_IN_FLIGHT_MAX; packet++) {
+    for (int packet = 0; packet <= FLOW_RECOVERY_PACKETS; packet++) {
         read = one_ms_passes(PRESS, EVENT_HEARD);
     }
     TEST_ASSERT_EQUAL_UINT16(PRESS, read);
@@ -397,18 +452,19 @@ int main(void)
     RUN_TEST(test_the_radio_holds_no_more_than_the_limit);
     RUN_TEST(test_an_acknowledgement_sends_the_newest_scan_and_not_the_ones_it_replaced);
     RUN_TEST(test_a_report_too_many_does_not_stop_the_sender);
+    RUN_TEST(test_a_new_connection_starts_without_the_frame_that_waited);
 
-    RUN_TEST(test_a_first_packet_is_taken_when_it_cannot_be_old);
-    RUN_TEST(test_a_first_packet_is_dropped_when_it_can_be_old);
+    RUN_TEST(test_the_first_packets_are_dropped);
     RUN_TEST(test_gaps_that_leave_the_half_live_drop_nothing);
-    RUN_TEST(test_a_silence_drops_as_many_packets_as_can_be_old);
-    RUN_TEST(test_packets_that_trickle_in_after_a_silence_are_dropped);
+    RUN_TEST(test_a_silence_drops_the_packets_that_can_be_old);
+    RUN_TEST(test_a_gap_before_the_last_of_them_starts_the_count_again);
     RUN_TEST(test_a_link_with_packets_far_apart_comes_back);
     RUN_TEST(test_a_silence_is_counted_across_the_wrap_of_the_clock);
 
     RUN_TEST(test_a_radio_that_loses_nothing_delivers_every_scan);
     RUN_TEST(test_a_key_released_in_a_fade_does_not_type_again);
     RUN_TEST(test_no_old_scan_comes_back_from_a_broken_recovery);
+    RUN_TEST(test_no_old_scan_comes_back_when_scans_are_late);
     RUN_TEST(test_a_key_held_through_a_silence_comes_back);
 
     return UNITY_END();

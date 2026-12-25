@@ -6,8 +6,6 @@
 
 #include "merge.h"
 
-#include <string.h>
-
 /* ---------------------------------------------------------------------
  * Sender
  * ------------------------------------------------------------------ */
@@ -49,12 +47,9 @@ void flow_tx_done(struct flow_tx *tx)
  * Central
  * ------------------------------------------------------------------ */
 
-void flow_rx_init(struct flow_rx *rx, uint32_t now_ms)
+void flow_rx_init(struct flow_rx *rx)
 {
-    rx->taken = false;
-    for (int i = 0; i < FLOW_IN_FLIGHT_MAX; i++) {
-        rx->heard_ms[i] = now_ms;
-    }
+    *rx = (struct flow_rx){0};
 }
 
 /*
@@ -63,11 +58,14 @@ void flow_rx_init(struct flow_rx *rx, uint32_t now_ms)
  */
 bool flow_rx_accept(struct flow_rx *rx, uint32_t now_ms)
 {
-    uint32_t silence_ms = now_ms - rx->heard_ms[FLOW_IN_FLIGHT_MAX - 1];
-    uint32_t oldest_scan_ms = now_ms - rx->heard_ms[0];
+    bool taking = rx->run > FLOW_RECOVERY_PACKETS;
+    uint32_t longest_ms = taking ? MERGE_TIMEOUT_MS : FLOW_RECOVERY_GAP_MS;
 
-    rx->taken = (rx->taken && silence_ms <= MERGE_TIMEOUT_MS) || oldest_scan_ms <= MERGE_TIMEOUT_MS;
-    memmove(&rx->heard_ms[0], &rx->heard_ms[1], (FLOW_IN_FLIGHT_MAX - 1) * sizeof(rx->heard_ms[0]));
-    rx->heard_ms[FLOW_IN_FLIGHT_MAX - 1] = now_ms;
-    return rx->taken;
+    if (now_ms - rx->heard_ms > longest_ms) {
+        rx->run = 1;
+    } else if (!taking) {
+        rx->run++;
+    }
+    rx->heard_ms = now_ms;
+    return rx->run > FLOW_RECOVERY_PACKETS;
 }
