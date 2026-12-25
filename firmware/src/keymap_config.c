@@ -110,8 +110,8 @@ _Static_assert(KEYMAP_LEN(keymap_hrm_table) == KEYMAP_HRM_COUNT, "KEYMAP_HRM_COU
 /* -------------------------------------------------------------------
  * Bilateral key sets
  *
- * Which half each position is on.  Tap-hold keys do not use them:
- * depth and time alone decide (keymap.h).
+ * Which half each position is on.  A tap-hold key is decided by the
+ * hand of the key pressed after it (keymap.h).
  * ---------------------------------------------------------------- */
 
 const enum keymap_pos keymap_left_hand[] = {

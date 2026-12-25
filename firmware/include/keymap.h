@@ -11,11 +11,11 @@
  *   4. keymap_press for each position that went down, with its first
  *      depth sample
  *
- * Depth first, so a tap-hold key that reaches its depth this scan is a
- * hold before any edge of the same scan can force it to a tap (see
- * KEYMAP_QUEUE_LEN below).  Releases before presses, so a key let go
- * this scan holds nothing, no usage, Shift, or layer, when the new
- * press applies.
+ * Depth first, so a tap-hold key that reaches its hold depth or its time
+ * this scan has reached it before any edge of the same scan decides the
+ * key or forces it to a tap (see KEYMAP_QUEUE_LEN below).  Releases
+ * before presses, so a key let go this scan holds nothing, no usage,
+ * Shift, or layer, when the new press applies.
  *
  * Each press resolves its position through the active layers once and
  * records what that action holds.  The release clears the record, so a
@@ -38,19 +38,28 @@
  * keymap_hrm_table thresholds, or KEYMAP_TAP_HOLD_DEPTH_ADC and
  * KEYMAP_TAP_HOLD_TIME_MS where the table has none:
  *
- *   pushed to the depth threshold        hold, at once
+ *   a key of the other hand, or a thumb  hold, once it is past its depth
+ *   key, went down and up since          threshold
  *   down for the time threshold          hold
- *   released before either               tap: a press, then a release
+ *   a key of the same hand went down     tap, unless that key is a
+ *                                        tap-hold key too
+ *   released before any of these         tap: a press, then a release
  *
- * Other keys never decide a tap-hold key.  Every press and release
- * after an undecided tap-hold press waits, in order, until it is
- * decided, then applies as if the decision had been known when it went
- * down.  The host sees each key in the order it went down and up, with
- * the modifiers and layers held at that moment.  Depth already tells a
- * modifier from a letter, so letting a later key decide would only add
- * a guess from key order, which misfires in fast rolls.  Releases wait
- * too: a Shift key let go while a home row key is undecided still
- * shifts that key's tap.
+ * Depth alone does not decide, because a letter pushed to the bottom
+ * reads the same as a hold until it comes up.  A roll across the hands
+ * types letters: the first key comes up before the second.  A roll on
+ * one hand types letters in either order.  Tap-hold keys of one hand do
+ * not decide each other, so they stack: a tap of the other hand makes
+ * each of them that is past its depth a hold.  A thumb key is on neither
+ * hand.  Whether the later key is a tap-hold key is read on the layers
+ * active when it goes down.
+ *
+ * Every press and release after an undecided tap-hold press waits, in
+ * order, until it is decided, then applies as if the decision had been
+ * known when it went down.  The host sees each key in the order it went
+ * down and up, with the modifiers and layers held at that moment.
+ * Releases wait too: a Shift key let go while a home row key is
+ * undecided still shifts that key's tap.
  *
  * When KEYMAP_QUEUE_LEN events wait, the oldest press applies so the
  * next event fits.  Undecided, it becomes a tap: its usage goes down
@@ -92,11 +101,9 @@
  * combo or the keys in the order they went down, where the chord's
  * first key was.
  *
- * Combos come before tap-hold: a chord takes its keys whatever their
- * depth, and a tap-hold key that is not part of a combo is decided as
- * before, from the moment it went down.  So a home row mod pushed to
- * its depth alone holds only once its chord closes, at the latest
- * one sample past KEYMAP_COMBO_TIMEOUT_MS after it went down.
+ * Combos come before tap-hold: a chord takes its keys whatever has
+ * decided them, and a tap-hold key that is not part of a combo is decided
+ * as before, from the moment it went down.
  *
  * SOCD pairs.  A press at a position of a keymap_socd_pairs entry
  * joins that pair when it resolves from the layer the entry names.
@@ -398,8 +405,7 @@ void keymap_set_socd(struct keymap_state *km, const struct keymap_socd_pair *pai
 
 /**
  * A position went down at timestamp_ms, already depth ADC counts above
- * rest (calibration.h): the first depth sample of the press.  A
- * tap-hold press that depth already decides is a hold at once.  Later
+ * rest (calibration.h): the first depth sample of the press.  Later
  * samples come through keymap_update.
  *
  * Once no undecided tap-hold press is ahead of it, and no combo can
@@ -442,9 +448,9 @@ struct keymap_reports keymap_release(struct keymap_state *km, enum keymap_pos po
  * A depth sample for a position, in ADC counts above rest
  * (calibration.h), taken at timestamp_ms.  Call it once per scan for
  * each position still down from an earlier scan, before that scan's
- * releases and presses: it decides tap-hold keys by depth and by time,
- * and closes a chord whose time is up.  Samples of a position that is
- * up are ignored.
+ * releases and presses: it follows how deep a tap-hold key goes, decides
+ * it by time, and closes a chord whose time is up.  Samples of a position
+ * that is up are ignored.
  *
  * Returns the reports to send now: those of a press this sample
  * decided, as a hold or as no part of a combo, then those of the
@@ -479,8 +485,9 @@ struct keymap_held keymap_get_held(const struct keymap_state *km);
 /**
  * Whether the key down at pos must stay down while a finger eases on it,
  * so that a rapid trigger reversal does not release it.  True for a key
- * that holds a modifier or a layer, and for one whose press still waits,
- * because it may turn out to hold one.
+ * that holds a modifier or a layer, and for one whose press still waits.
+ * A waiting press may become a modifier, or its release may make a
+ * modifier of a tap-hold key ahead of it, and easing is no release.
  *
  * What it returns for a position that is up has no meaning.
  */

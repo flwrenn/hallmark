@@ -77,6 +77,7 @@
  *  nav:   L01 Left  L02 one-shot Hyper  L05 Up  LT2 Spc
  *  num:   L01 4, and the test_socd_pairs positions: L03 w  L08 s
  *         L07 a  L09 d
+ *         L10 HRM(e, LAlt), unlisted in keymap_hrm_table  R06 a
  */
 static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
         [L_BASE] =
@@ -127,6 +128,8 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                         [POS_L08] = KC_S,
                         [POS_L07] = KC_A,
                         [POS_L09] = KC_D,
+                        [POS_L10] = KM_HRM(KC_E, KC_LALT),
+                        [POS_R06] = KC_A,
                 },
 };
 
@@ -982,12 +985,13 @@ void test_consumer_key_waiting_on_a_tap_hold_key_reaches_the_host_in_order(void)
             {0, {NO_KEY}, 0},
     };
 
-    key_down(POS_R03, LIGHT);
+    enter_num();
+    key_down(POS_L10, LIGHT);
     key_down(POS_R12, LIGHT);
     key_up(POS_R12);
     assert_nothing_received();
 
-    key_up(POS_R03);
+    key_up(POS_L10);
     assert_received(expected, LEN(expected));
 }
 
@@ -1208,15 +1212,18 @@ void test_one_shot_modifies_the_tap_of_a_home_row_mod(void)
 /* A home row mod that holds is a modifier, so the one-shot waits for the key after it. */
 void test_one_shot_survives_a_home_row_mod_that_holds(void)
 {
-    key_down(POS_R02, LIGHT);
-    key_up(POS_R02);
-    key_down(POS_R03, BOTTOM);
-    assert_held(HID_MOD_LSFT | HID_MOD_LALT, NO_KEY);
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT, {NO_KEY}},
+            {HID_MOD_LSFT | HID_MOD_LALT, {NO_KEY}},
+            {HID_MOD_LSFT | HID_MOD_LALT, {KC_A}},
+            {HID_MOD_LALT, {NO_KEY}},
+    };
 
-    key_down(POS_L01, LIGHT);
-    assert_held(HID_MOD_LSFT | HID_MOD_LALT, KC_A);
-    key_up(POS_L01);
-    assert_held(HID_MOD_LALT, NO_KEY);
+    key_tap(POS_R02);
+    key_down(POS_R03, BOTTOM);
+    key_tap(POS_L01);
+    assert_received(expected, LEN(expected));
 }
 
 void test_one_shot_waiting_on_a_tap_hold_key_modifies_the_key_after_it(void)
@@ -1230,14 +1237,15 @@ void test_one_shot_waiting_on_a_tap_hold_key_modifies_the_key_after_it(void)
             {0, {NO_KEY}},
     };
 
-    key_down(POS_R03, LIGHT);
+    enter_num();
+    key_down(POS_L10, LIGHT);
     key_down(POS_R02, LIGHT);
     key_up(POS_R02);
-    key_down(POS_L01, LIGHT);
+    key_down(POS_R06, LIGHT);
     assert_nothing_received();
 
-    key_up(POS_R03);
-    key_up(POS_L01);
+    key_up(POS_L10);
+    key_up(POS_R06);
     assert_received(expected, LEN(expected));
 }
 
@@ -1392,12 +1400,13 @@ void test_caps_word_toggled_behind_a_tap_hold_key_shifts_only_keys_after_it(void
             {HID_MOD_LSFT, {KC_A}},
     };
 
-    key_down(POS_R03, LIGHT);
+    enter_num();
+    key_down(POS_L10, LIGHT);
     key_tap(POS_R10);
-    key_down(POS_L01, LIGHT);
+    key_down(POS_R06, LIGHT);
     assert_nothing_received();
 
-    key_up(POS_R03);
+    key_up(POS_L10);
     assert_received(expected, LEN(expected));
 }
 
@@ -1850,7 +1859,8 @@ void test_position_that_went_up_does_not_join_the_chord(void)
     assert_received(expected, LEN(expected));
 }
 
-/* The home row mod key is pushed to the bottom, which alone would make it Alt. */
+/* The home row mod key is pushed to the bottom, so a tap of f outside the combo would make it Alt.
+ */
 void test_combo_takes_a_home_row_mod_key_whatever_its_depth(void)
 {
     static const struct report_spec expected[] = {{HID_MOD_LSFT, {KC_9}}};
@@ -1870,38 +1880,43 @@ void test_home_row_mod_in_a_combo_taps_at_its_release(void)
     assert_received(expected, LEN(expected));
 }
 
-void test_home_row_mod_in_a_combo_holds_once_the_timeout_passes(void)
+/* Past the timeout f is no longer part of a chord with the home row mod key, so its tap is Alt+f.
+ */
+void test_home_row_mod_in_a_combo_is_decided_once_the_timeout_passes(void)
 {
-    static const struct report_spec expected[] = {{HID_MOD_LALT, {NO_KEY}}};
+    static const struct report_spec expected[] = {
+            {HID_MOD_LALT, {NO_KEY}}, {HID_MOD_LALT, {KC_F}}, {HID_MOD_LALT, {NO_KEY}}};
 
     init_with_test_combos();
     key_down(POS_R03, BOTTOM);
-    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS);
-    assert_nothing_received();
-    elapse_ms(1);
+    elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
+    key_tap(POS_L12);
     assert_received(expected, LEN(expected));
 }
 
-/* Alt+g: g fits no combo with the home row mod key, so neither waits. */
-void test_home_row_mod_in_a_combo_holds_at_once_for_a_key_outside_it(void)
+/* Alt+g: g fits no combo with the home row mod key, so g's release decides without a timeout. */
+void test_home_row_mod_in_a_combo_holds_for_a_tapped_key_outside_it(void)
 {
-    static const struct report_spec expected[] = {{HID_MOD_LALT, {NO_KEY}}, {HID_MOD_LALT, {KC_G}}};
+    static const struct report_spec expected[] = {
+            {HID_MOD_LALT, {NO_KEY}}, {HID_MOD_LALT, {KC_G}}, {HID_MOD_LALT, {NO_KEY}}};
 
     init_with_test_combos();
     key_down(POS_R03, BOTTOM);
-    key_down(POS_L13, LIGHT);
+    key_tap(POS_L13);
     assert_received(expected, LEN(expected));
 }
 
 void test_combo_gets_the_modifier_of_a_home_row_mod_held_before_it(void)
 {
-    static const struct report_spec expected[] = {{HID_MOD_LALT, {NO_KEY}},
-                                                  {HID_MOD_LALT, {KC_ESC}}};
+    static const struct report_spec expected[] = {
+            {HID_MOD_LALT, {NO_KEY}}, {HID_MOD_LALT, {KC_ESC}}, {HID_MOD_LALT, {NO_KEY}}};
 
     init_with_test_combos();
     key_down(POS_R03, BOTTOM);
     key_down(POS_L04, LIGHT);
     key_down(POS_L05, LIGHT);
+    assert_nothing_received();
+    key_up(POS_L04);
     assert_received(expected, LEN(expected));
 }
 
@@ -2077,15 +2092,16 @@ void test_highest_active_layer_decides_which_combos_chord(void)
 /* c+d went down behind the layer-tap key, which then holds Numeric. */
 void test_chord_behind_a_layer_tap_that_holds_is_off_the_base_layer(void)
 {
-    static const struct report_spec expected[] = {{0, {NO_KEY}}, {0, {KC_C}}, {0, {KC_C, KC_D}}};
+    static const struct report_spec expected[] = {
+            {0, {NO_KEY}}, {0, {KC_C}}, {0, {KC_C, KC_D}}, {0, {KC_D}}};
 
     init_with_layer_combos();
-    key_down(POS_R01, LIGHT);
+    key_down(POS_R01, BOTTOM);
     key_down(POS_L04, LIGHT);
     key_down(POS_L05, LIGHT);
     assert_nothing_received();
 
-    key_depth(POS_R01, BOTTOM);
+    key_up(POS_L04);
     assert_received(expected, LEN(expected));
 }
 
@@ -2278,27 +2294,110 @@ void test_home_row_mod_released_before_its_thresholds_taps_its_key(void)
     assert_received(expected, LEN(expected));
 }
 
-/* Easing back above the depth afterwards keeps the modifier until the release. */
-void test_home_row_mod_pushed_to_its_depth_holds_its_modifier_at_once(void)
+/* Depth alone changes nothing.  The tap of a decides, and easing back afterwards keeps the Alt. */
+void test_home_row_mod_past_its_depth_holds_its_modifier_for_a_key_tapped_by_the_other_hand(void)
 {
-    static const struct report_spec expected[] = {{HID_MOD_LALT, {NO_KEY}}, {0, {NO_KEY}}};
+    static const struct report_spec expected[] = {
+            {HID_MOD_LALT, {NO_KEY}},
+            {HID_MOD_LALT, {KC_A}},
+            {HID_MOD_LALT, {NO_KEY}},
+            {0, {NO_KEY}},
+    };
 
     key_down(POS_R03, LIGHT);
-    key_depth(POS_R03, KEYMAP_TAP_HOLD_DEPTH_ADC - 1);
-    assert_nothing_received();
     key_depth(POS_R03, KEYMAP_TAP_HOLD_DEPTH_ADC);
-    TEST_ASSERT_EQUAL_size_t(1, sent_count);
+    elapse_ms(20);
+    key_down(POS_L01, LIGHT);
+    elapse_ms(20);
+    assert_nothing_received();
+    key_up(POS_L01);
+    TEST_ASSERT_EQUAL_size_t(3, sent_count);
     key_depth(POS_R03, LIGHT);
     key_up(POS_R03);
     assert_received(expected, LEN(expected));
 }
 
-/* A scan that first sees the key already past its depth: the press alone holds. */
-void test_home_row_mod_pressed_past_its_depth_holds_its_modifier_at_the_press(void)
+/* A scan that first sees the key already past its depth: the press sample counts. */
+void test_home_row_mod_pressed_past_its_depth_needs_no_later_sample(void)
 {
-    static const struct report_spec expected[] = {{HID_MOD_LALT, {NO_KEY}}};
-
     key_down(POS_R03, BOTTOM);
+    key_tap(POS_L01);
+    assert_report(sent[0], HID_MOD_LALT, NO_KEY);
+}
+
+/* Shift+space: a thumb is on neither hand, so it decides a home row mod of either one. */
+void test_home_row_mod_past_its_depth_holds_its_modifier_for_a_thumb_key(void)
+{
+    static const struct report_spec expected[] = {
+            {HID_MOD_LSFT, {NO_KEY}}, {HID_MOD_LSFT, {KC_SPC}}, {HID_MOD_LSFT, {NO_KEY}}};
+
+    init_without_combos(keymap_layers);
+    key_down(POS_L06, BOTTOM);
+    key_tap(POS_LT3);
+    assert_received(expected, LEN(expected));
+}
+
+/* w is on t's hand.  t is a letter from w's press on, so neither waits, and time changes nothing.
+ */
+void test_letter_of_the_same_hand_makes_a_home_row_mod_a_tap_at_once(void)
+{
+    static const struct report_spec expected[] = {{0, {KC_T}}, {0, {KC_T, KC_W}}, {0, {KC_T}}};
+
+    init_without_combos(keymap_layers);
+    key_down(POS_L09, BOTTOM);
+    elapse_ms(30);
+    key_down(POS_L02, LIGHT);
+    TEST_ASSERT_EQUAL_size_t(2, sent_count);
+    key_up(POS_L02);
+    elapse_ms(hrm_entry(POS_L09)->time_threshold_ms);
+    assert_received(expected, LEN(expected));
+}
+
+/* "ta" pushed to the bottom, a up before t.  Home row mods of one hand do not decide each other. */
+void test_nested_roll_of_one_hand_over_home_row_mods_types_letters(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_T}}, {0, {KC_T, KC_A}}, {0, {KC_T}}, {0, {NO_KEY}}};
+
+    init_without_combos(keymap_layers);
+    key_down(POS_L09, BOTTOM);
+    elapse_ms(40);
+    key_down(POS_L06, BOTTOM);
+    elapse_ms(40);
+    key_up(POS_L06);
+    elapse_ms(20);
+    assert_nothing_received();
+    key_up(POS_L09);
+    assert_received(expected, LEN(expected));
+}
+
+/* "tn" pushed to the bottom.  t is up before n, so neither was tapped inside the other. */
+void test_deep_roll_across_the_hands_types_letters(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_T}}, {0, {KC_T, KC_N}}, {0, {KC_N}}, {0, {NO_KEY}}};
+
+    init_without_combos(keymap_layers);
+    key_down(POS_L09, BOTTOM);
+    elapse_ms(80);
+    key_down(POS_R07, BOTTOM);
+    elapse_ms(30);
+    key_up(POS_L09);
+    elapse_ms(80);
+    key_up(POS_R07);
+    assert_received(expected, LEN(expected));
+}
+
+/* a went down before e, so its release is not a tap inside e. */
+void test_release_of_a_key_pressed_before_a_home_row_mod_does_not_decide_it(void)
+{
+    static const struct report_spec expected[] = {
+            {0, {KC_A}}, {0, {KC_A, KC_E}}, {0, {KC_E}}, {0, {NO_KEY}}};
+
+    key_down(POS_L01, LIGHT);
+    key_down(POS_R03, BOTTOM);
+    key_up(POS_L01);
+    key_up(POS_R03);
     assert_received(expected, LEN(expected));
 }
 
@@ -2315,12 +2414,18 @@ void test_home_row_mod_down_for_its_time_holds_its_modifier(void)
     assert_received(expected, LEN(expected));
 }
 
-/* On the real layout, t holds at its own depth and o after its own time, not the defaults. */
+/* On the real layout, t needs its own depth and o its own time, not the defaults. */
 void test_home_row_mod_holds_at_its_own_thresholds(void)
 {
     const struct keymap_hrm *t = hrm_entry(POS_L09);
     const struct keymap_hrm *o = hrm_entry(POS_R10);
     static const struct report_spec expected[] = {
+            {0, {KC_T}},
+            {0, {KC_T, KC_M}},
+            {0, {KC_T}},
+            {0, {NO_KEY}},
+            {HID_MOD_LGUI, {NO_KEY}},
+            {HID_MOD_LGUI, {KC_M}},
             {HID_MOD_LGUI, {NO_KEY}},
             {0, {NO_KEY}},
             {HID_MOD_RSFT, {NO_KEY}},
@@ -2329,13 +2434,15 @@ void test_home_row_mod_holds_at_its_own_thresholds(void)
 
     init_without_combos(keymap_layers);
     key_down(POS_L09, (uint16_t)(t->depth_threshold_adc - 1));
-    assert_nothing_received();
-    key_depth(POS_L09, t->depth_threshold_adc);
+    key_tap(POS_R06);
+    key_up(POS_L09);
+    key_down(POS_L09, t->depth_threshold_adc);
+    key_tap(POS_R06);
     key_up(POS_L09);
 
-    key_down(POS_R10, LIGHT);
+    key_down(POS_R10, BOTTOM);
     elapse_ms(o->time_threshold_ms - 1);
-    TEST_ASSERT_EQUAL_size_t(2, sent_count);
+    TEST_ASSERT_EQUAL_size_t(8, sent_count);
     elapse_ms(1);
     key_up(POS_R10);
     assert_received(expected, LEN(expected));
@@ -2395,11 +2502,12 @@ void test_home_row_mods_pushed_down_together_modify_a_key(void)
 }
 
 /*
- * On the real NUM layer, home row mods of one hand pushed down 10 ms
- * apart stack.  Neither the other mods of that hand nor a tap of 4 on
- * the other hand taps or holds a waiting mod, so nothing reaches the
- * host until the mods hold.  This is GUI+Ctrl+Shift+4, the macOS
- * shortcut that captures a selected area to the clipboard.
+ * On the real NUM layer, home row mods of one hand pressed lightly 10 ms
+ * apart stack.  The other mods of that hand do not decide a waiting mod,
+ * and neither does a tap of 4 on the other hand, because no mod is past
+ * its depth.  Nothing reaches the host until the mods hold by time.  This
+ * is GUI+Ctrl+Shift+4, the macOS shortcut that captures a selected area
+ * to the clipboard.
  */
 void test_real_layout_num_mods_of_one_hand_stack_when_pressed_together(void)
 {
@@ -2445,7 +2553,7 @@ static void flip(enum keymap_pos pos)
     }
 }
 
-/* m goes down before r reaches its depth.  It waits, then gets the Ctrl. */
+/* m goes down before r reaches its depth, and up after.  It waits, then gets the Ctrl. */
 void test_key_down_before_home_row_mod_reaches_its_depth_gets_the_modifier(void)
 {
     static const struct report_spec expected[] = {
@@ -2488,7 +2596,7 @@ void test_key_down_during_undecided_home_row_mod_gets_its_time_hold(void)
     assert_received(expected, LEN(expected));
 }
 
-/* a goes down and up while e is undecided.  Another key never decides e, so both are letters. */
+/* a goes down and up while e is short of its depth, which does not decide e.  Both are letters. */
 void test_key_tapped_inside_undecided_home_row_mod_types_both_letters(void)
 {
     static const struct report_spec expected[] = {
@@ -2528,8 +2636,9 @@ void test_release_waits_behind_undecided_home_row_mod(void)
 }
 
 /*
- * e is tapped, then pushed down, while the layer tap g is undecided.
- * Each press of e keeps its own decision: a tap, then Alt.
+ * e is tapped, then pushed down, while the layer tap g is undecided and
+ * light.  a is tapped last.  Each press of e keeps its own decision: a
+ * tap, then Alt.
  */
 void test_each_waiting_press_keeps_its_own_decision(void)
 {
@@ -2537,6 +2646,8 @@ void test_each_waiting_press_keeps_its_own_decision(void)
             {0, {KC_G}},
             {0, {KC_G, KC_E}},
             {0, {KC_G}},
+            {HID_MOD_LALT, {KC_G}},
+            {HID_MOD_LALT, {KC_G, KC_A}},
             {HID_MOD_LALT, {KC_G}},
             {HID_MOD_LALT, {NO_KEY}},
             {0, {NO_KEY}},
@@ -2547,6 +2658,7 @@ void test_each_waiting_press_keeps_its_own_decision(void)
     key_up(POS_R03);
     key_down(POS_R03, LIGHT);
     key_depth(POS_R03, BOTTOM);
+    key_tap(POS_L01);
     assert_nothing_received();
     key_up(POS_R01);
     key_up(POS_R03);
@@ -2630,7 +2742,7 @@ void test_layer_tap_released_before_its_thresholds_taps_its_key(void)
 }
 
 /* While it holds NUM, a types 4.  Its release ends NUM. */
-void test_layer_tap_pushed_to_its_depth_holds_its_layer(void)
+void test_layer_tap_past_its_depth_holds_its_layer_for_a_tapped_key(void)
 {
     static const struct report_spec expected[] = {
             {0, {NO_KEY}}, {0, {KC_4}}, {0, {NO_KEY}}, {0, {NO_KEY}}, {0, {KC_A}}, {0, {NO_KEY}},
@@ -2701,7 +2813,8 @@ void test_key_keeps_its_layer_tap_output_after_the_layer_releases(void)
             {0, {NO_KEY}},
     };
 
-    key_down(POS_R01, KEYMAP_TAP_HOLD_DEPTH_ADC);
+    key_down(POS_R01, LIGHT);
+    elapse_ms(KEYMAP_TAP_HOLD_TIME_MS);
     key_down(POS_L01, LIGHT);
     key_up(POS_R01);
     key_up(POS_L01);
@@ -2820,8 +2933,8 @@ int main(void)
     RUN_TEST(test_position_that_went_up_does_not_join_the_chord);
     RUN_TEST(test_combo_takes_a_home_row_mod_key_whatever_its_depth);
     RUN_TEST(test_home_row_mod_in_a_combo_taps_at_its_release);
-    RUN_TEST(test_home_row_mod_in_a_combo_holds_once_the_timeout_passes);
-    RUN_TEST(test_home_row_mod_in_a_combo_holds_at_once_for_a_key_outside_it);
+    RUN_TEST(test_home_row_mod_in_a_combo_is_decided_once_the_timeout_passes);
+    RUN_TEST(test_home_row_mod_in_a_combo_holds_for_a_tapped_key_outside_it);
     RUN_TEST(test_combo_gets_the_modifier_of_a_home_row_mod_held_before_it);
     RUN_TEST(test_combo_waiting_on_a_tap_hold_key_reaches_the_host_in_order);
     RUN_TEST(test_keys_waiting_on_a_tap_hold_key_chord_by_when_they_went_down);
@@ -2842,8 +2955,14 @@ int main(void)
     RUN_TEST(test_real_layout_keys_are_sent_at_their_press_on_every_layer);
 
     RUN_TEST(test_home_row_mod_released_before_its_thresholds_taps_its_key);
-    RUN_TEST(test_home_row_mod_pushed_to_its_depth_holds_its_modifier_at_once);
-    RUN_TEST(test_home_row_mod_pressed_past_its_depth_holds_its_modifier_at_the_press);
+    RUN_TEST(
+            test_home_row_mod_past_its_depth_holds_its_modifier_for_a_key_tapped_by_the_other_hand);
+    RUN_TEST(test_home_row_mod_pressed_past_its_depth_needs_no_later_sample);
+    RUN_TEST(test_home_row_mod_past_its_depth_holds_its_modifier_for_a_thumb_key);
+    RUN_TEST(test_letter_of_the_same_hand_makes_a_home_row_mod_a_tap_at_once);
+    RUN_TEST(test_nested_roll_of_one_hand_over_home_row_mods_types_letters);
+    RUN_TEST(test_deep_roll_across_the_hands_types_letters);
+    RUN_TEST(test_release_of_a_key_pressed_before_a_home_row_mod_does_not_decide_it);
     RUN_TEST(test_home_row_mod_down_for_its_time_holds_its_modifier);
     RUN_TEST(test_home_row_mod_holds_at_its_own_thresholds);
     RUN_TEST(test_fast_roll_over_home_row_mods_types_letters);
@@ -2860,7 +2979,7 @@ int main(void)
     RUN_TEST(test_tap_and_waiting_press_each_press_a_held_usage_again);
 
     RUN_TEST(test_layer_tap_released_before_its_thresholds_taps_its_key);
-    RUN_TEST(test_layer_tap_pushed_to_its_depth_holds_its_layer);
+    RUN_TEST(test_layer_tap_past_its_depth_holds_its_layer_for_a_tapped_key);
     RUN_TEST(test_layer_tap_down_for_its_time_holds_its_layer);
     RUN_TEST(test_key_waiting_on_layer_tap_that_holds_resolves_through_its_layer);
     RUN_TEST(test_key_waiting_on_layer_tap_that_taps_resolves_through_base);

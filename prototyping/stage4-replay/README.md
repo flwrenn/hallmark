@@ -38,9 +38,9 @@ With one key, `stage1.py repeat` records 20 holds. Grade them with `holds --keys
 | `--keys` | The letter on each channel, from channel 0. A `.` leaves a channel out. The letter picks the key's thresholds from `keymap_hrm_table`. A letter off the home row, such as H or C, has none and is not graded |
 | `--channel` | `taps` on a Stage 2 recording: the channel you tapped. Default 0 |
 | `--text` | `typing`: what you typed each time. Default "the cat sat" |
-| `--try t=1.4/180` | `typing` and `holds`: score T with a hold at 1.4 mm or 180 ms instead of the firmware's values. Repeat it for each key. Use it for [#32](https://github.com/flwrenn/hallmark/issues/32) and [#33](https://github.com/flwrenn/hallmark/issues/33) |
+| `--try t=1.4/180` | `typing` and `holds`: score T with a hold depth of 1.4 mm and a hold time of 180 ms instead of the firmware's values. Repeat it for each key. Use it for [#32](https://github.com/flwrenn/hallmark/issues/32) and [#33](https://github.com/flwrenn/hallmark/issues/33) |
 
-`typing` and `holds` also print each key's shallowest and deepest stroke. A depth threshold for a finger has to sit between its deepest letter and its shallowest hold.
+`typing` and `holds` also print each key's shallowest and deepest stroke. A finger's hold depth has to be shallower than its shallowest hold. If it is also deeper than the finger's deepest letter, no letter becomes a modifier when another key is tapped inside it.
 
 ## How it grades
 
@@ -54,14 +54,14 @@ Each firmware event then belongs to the stroke it falls in, so a false trigger a
 |---|---|---|
 | RT false triggers | Presses after the first in a stroke, at 0.1, 0.2, and 0.5 mm | 1000 taps the firmware saw |
 | RT min sensitivity | The finest setting with no false trigger, among those three and the calculated 3 x sigma. Never finer than the calculated one. Sigma is the median over the recordings' first seconds | 1000 taps the firmware saw |
-| HRM false activations | Times a modifier went down in a `typing` recording. One keystroke can do it twice | 500 home row keystrokes |
-| HRM activation speed | The slowest hold, from the first press to the modifier. A hold that never became a modifier fails the row | 20 holds |
+| HRM false activations | Times a modifier went down in a `typing` recording because a key was down for its hold time. One keystroke can do it twice. The row never passes, because the replay does not see the modifiers that a second key decides | Never |
+| HRM key held alone | Whether every hold became a modifier. It also prints the slowest one, from the first press, which is the key's hold time | 20 holds |
 
 A row with too few strokes reads `inconclusive`, unless the errors already seen would cross the fail line over 100 taps or 50 keystrokes. Rows that the plan sets no limit for show `-`:
 
 - **RT missed actuations.** Strokes with no press. It says how many never reached the actuation point, which the first press from rest needs at any sensitivity.
 - **Time-only 150 ms.** The baseline for [#35](https://github.com/flwrenn/hallmark/issues/35), scored on the same recordings.
-- **HRM modifier up before the finger lifts.** The longest time a held modifier was up before the key first came up to half its deepest point. A key that holds a modifier goes up at the actuation point, 1.0 mm in the firmware now, so a finger that relaxes that far on a held modifier lets go of it.
+- **HRM modifier up before the finger lifts.** The longest time a held modifier was up before the key first came up to half its deepest point. A home row key goes up at the actuation point, 1.0 mm in the firmware now, unless it was decided as a letter. So a finger that relaxes that far on a held modifier lets go of it.
 
 Every graded row reads `inconclusive` when any recording on the command line has a problem, and a `WARNING` line names the file and the reason. The reasons are:
 
@@ -83,7 +83,7 @@ Every graded row reads `inconclusive` when any recording on the command line has
 
 - **Six keys are not prose.** "the cat sat" has exactly six letters, so the Stage 2 keys can type the plan's sentence without its spaces. Of its nine letters, seven land on T, E, A, and S, so 100 sentences give 700 home row keystrokes. They come from the left index finger, both middle fingers, and the left pinky. No ring finger types. The 100 sentences of mixed prose in [#34](https://github.com/flwrenn/hallmark/issues/34) need a full board. So do R, N, I, and O, reaches to the other rows, the thumb on the space bar, and shortcuts mixed into text.
 - **A pass is not proof of the rate.** With no error in n strokes, the true rate is below about 3/n at 95% confidence, if the strokes are independent. 700 clean keystrokes support 1/233 and not 1/500. 1000 clean taps support 1/333.
-- **Each key replays alone.** The keymap forces an undecided key to a tap when `KEYMAP_QUEUE_LEN` events wait behind it. The replay does not, so it can count a false activation that the keymap would have typed as a letter.
+- **Each key replays alone.** In the firmware, a key that the other hand taps makes a deep home row key a modifier, and a letter of the same hand makes it a letter. The replay shows neither. So `typing` misses the false activations of a roll whose second key comes up first, and counts a long letter that a letter of the same hand would have settled in time, and `holds` shows how long a key held alone takes, not how late a shortcut is. Both need a replay of all six channels through the keymap, which the tool does not have. The keymap also forces an undecided key to a tap when `KEYMAP_QUEUE_LEN` events wait behind it, and the replay does not.
 - **One counts/mm for every key, and a straight line.** The magnet's field does not change evenly with travel, so 0.2 mm near rest and 0.2 mm near bottom-out are different counts. The firmware makes the same assumption.
 - **Two slips can cancel out.** The script misses a tap that is smaller than the noise, or one before which the key did not come back to rest. If you also press once without counting it, the count still matches, and the script takes the wrong press as the tap.
 - **A wobble is a false trigger.** If your finger really moves 0.15 mm during one tap, a 0.1 mm sensitivity presses twice. The row counts that against the sensitivity, because you meant one tap.

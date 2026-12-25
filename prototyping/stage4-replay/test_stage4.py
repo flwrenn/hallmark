@@ -284,87 +284,75 @@ class Timeline(Stage4):
 
 
 class Typing(Stage4):
-    DEPTH = "HRM false activations, depth-based"
+    FIRMWARE = "HRM false activations, firmware rule"
     TIME = "HRM false activations, time-only 150 ms"
 
     def typed(self, times, letter, *argv, **reading):
         return self.score("typing", "--keys", SIX_KEYS, "--times", times, *argv,
                           self.sentences(times, letter, **reading))
 
-    def test_quick_light_letters_pass_under_both(self):
-        rows = self.typed(100, LETTER, sigma=2)
-        self.assertRow(rows[self.DEPTH], "PASS",
-                       '^0 in 700 home row keystrokes of "the cat sat"$')
-        self.assertRow(rows[self.TIME], "-", "^0 in 700 ")
+    def test_quick_letters_are_no_modifier_at_any_depth_and_still_no_pass(self):
+        """The replay cannot see a modifier that a second key decides, so it never says PASS."""
+        for letter in (LETTER, TAP):
+            rows = self.typed(100, letter, sigma=2)
+            self.assertRow(rows[self.FIRMWARE], "inconclusive",
+                           '^0 in 700 home row keystrokes of "the cat sat", without those a second')
+            self.assertRow(rows[self.TIME], "-", "^0 in 700 ")
 
     def test_a_letter_that_turns_the_modifier_on_twice_counts_twice(self):
-        twice = [(1.4, 10), (0.97, 10), (1.4, 10), (0, 10), (0, 10)]
+        twice = [(1.4, 10), (1.4, 200), (0.97, 10), (1.4, 10), (1.4, 200), (0, 10), (0, 10)]
         rows = self.typed(100, LETTER, first=twice)
-        self.assertRow(rows[self.DEPTH], "between", "^2 in 700 ")
+        self.assertRow(rows[self.FIRMWARE], "inconclusive", "^2 in 700 ")
 
-    def test_too_few_letters_are_not_graded(self):
-        self.assertRow(self.typed(10, LETTER)[self.DEPTH], "inconclusive", "^0 in 70 .*needs 500")
+    def test_lingering_letters_fail_time_alone_before_the_firmware_rule(self):
+        def lingering(ms):
+            return [(1.1, 5), (1.1, ms), (0, 5), (0, 5)]
 
-    def test_quick_letters_that_bottom_out_fail_depth_and_not_time(self):
-        rows = self.typed(10, TAP)
-        self.assertRow(rows[self.DEPTH], "FAIL", "^70 in 70 ")
-        self.assertRow(rows[self.TIME], "-", "^0 in 70 ")
+        rows = self.typed(10, lingering(155))
+        self.assertRow(rows[self.FIRMWARE], "inconclusive", "^0 in 70 ")
+        self.assertRow(rows[self.TIME], "-", "^70 in 70 ")
+        self.assertRow(self.typed(10, lingering(260))[self.FIRMWARE], "FAIL", "^70 in 70 ")
 
-    def test_lingering_light_letters_fail_time_and_not_depth(self):
-        rows = self.typed(72, [(1.1, 5), (1.1, 155), (0, 5), (0, 5)])
-        self.assertRow(rows[self.DEPTH], "PASS", "^0 in 504 ")
-        self.assertRow(rows[self.TIME], "-", "^504 in 504 ")
-
-    def test_one_finger_past_its_own_depth_fails_alone(self):
-        letter = [(1.5, 10), (1.5, 20), (0, 10), (0, 10)]
-        rows = self.typed(10, letter)
-        self.assertRow(rows[self.DEPTH], "FAIL", "^50 in 70 ")
-        rows = self.typed(10, letter, "--try", "t=1.6/180", "--try", "s=1.6/200", "--try",
-                          "e=1.6/200")
-        self.assertRow(rows[self.DEPTH], "inconclusive", "^0 in 70 ")
+    def test_one_finger_past_its_own_time_fails_alone(self):
+        letter = [(1.1, 5), (1.1, 185), (0, 5), (0, 5)]
+        self.assertRow(self.typed(10, letter)[self.FIRMWARE], "FAIL", "^30 in 70 ")
+        rows = self.typed(10, letter, "--try", "t=1.2/220")
+        self.assertRow(rows[self.FIRMWARE], "inconclusive", "^0 in 70 ")
 
     def test_a_typo_is_not_graded(self):
         rows = self.score("typing", "--keys", SIX_KEYS, "--times", 10, "--text", "the cat sat at",
-                          self.sentences(10, TAP))
-        self.assertEqual(rows[self.DEPTH].result, "inconclusive")
+                          self.sentences(10, [(1.1, 5), (1.1, 260), (0, 5), (0, 5)]))
+        self.assertEqual(rows[self.FIRMWARE].result, "inconclusive")
 
 
 class Holds(Stage4):
-    DEPTH = "HRM activation speed, depth-based"
-    TIME = "HRM activation speed, time-only 150 ms"
+    FIRMWARE = "HRM key held alone, firmware rule"
+    TIME = "HRM key held alone, time-only 150 ms"
     EARLY = "HRM modifier up before the finger lifts"
 
     def held(self, letter, hold, count=20, cpm=CPM, **reading):
         raw = counts(finger(*HANDS_OFF, *hold * count), cpm=cpm, **reading)
         return self.score("holds", "--keys", letter, "--count", count, self.one_key(raw), cpm=cpm)
 
-    def test_quick_deep_holds_pass_and_beat_time_alone(self):
-        rows = self.held("a", [(3.4, 34), (3.4, 300), (0, 20), (0, 200)])
-        self.assertRow(rows[self.DEPTH], "PASS", "^20 of 20 .*slowest [789] ms")
-        self.assertRow(rows[self.TIME], "-", "slowest 150 ms, median 150 ms$")
+    def test_a_hold_is_a_modifier_at_its_time_whatever_its_depth(self):
+        for letter, slowest in (("t", 180), ("a", 250)):
+            for depth in (1.1, 3.4):
+                rows = self.held(letter, [(depth, 34), (depth, 300), (0, 20), (0, 200)])
+                self.assertRow(rows[self.FIRMWARE], "PASS", f"^20 of 20 .*slowest {slowest} ms")
+                self.assertRow(rows[self.TIME], "-", "slowest 150 ms, median 150 ms$")
 
-    def test_a_slow_deep_press_takes_as_long_as_the_finger(self):
-        slow = [(3.4, 340), (3.4, 300), (0, 20), (0, 200)]
-        for cpm in (CPM, 250):
-            self.assertRow(self.held("t", slow, cpm=cpm)[self.DEPTH], "PASS",
-                           "slowest (19|20|21) ms")
-            self.assertRow(self.held("a", slow, cpm=cpm)[self.DEPTH], "between",
-                           "slowest (79|80|81) ms")
-
-    def test_a_long_shallow_hold_falls_back_to_time_and_fails(self):
-        rows = self.held("t", [(1.1, 10), (1.1, 500), (0, 20), (0, 200)])
-        self.assertRow(rows[self.DEPTH], "FAIL", "^20 of 20 .*slowest 180 ms")
-
-    def test_a_hold_let_go_before_either_threshold_fails(self):
-        rows = self.held("t", [(1.1, 10), (1.1, 100), (0, 20), (0, 200)])
-        self.assertRow(rows[self.DEPTH], "FAIL", "^0 of 20 holds became a modifier$")
+    def test_a_hold_let_go_before_its_time_fails(self):
+        rows = self.held("t", [(3.4, 10), (3.4, 100), (0, 20), (0, 200)])
+        self.assertRow(rows[self.FIRMWARE], "FAIL", "^0 of 20 holds became a modifier$")
 
     def test_a_modifier_stays_down_under_a_relaxed_finger(self):
+        """The finger also eases before the hold is decided, 34 ms after it bottoms out."""
         for eased in (3.4, 3.2, 1.8):
-            rows = self.held("t", [(3.4, 34), (eased, 10), (eased, 300), (0, 20), (0, 200)])
-            self.assertRow(rows[self.DEPTH], "PASS", "^20 of 20 ")
-            self.assertRow(rows[self.TIME], "-", "^20 of 20 .*slowest 150 ms")
-            self.assertRow(rows[self.EARLY], "-", "^by up to 0 ms$")
+            for cpm in (CPM, 250):
+                rows = self.held("t", [(3.4, 34), (eased, 10), (eased, 300), (0, 20), (0, 200)],
+                                 cpm=cpm)
+                self.assertRow(rows[self.FIRMWARE], "PASS", "^20 of 20 ")
+                self.assertRow(rows[self.EARLY], "-", "^by up to 0 ms$")
 
     def test_a_modifier_that_drops_under_a_relaxed_finger_is_reported(self):
         """The finger eases from 1.9 mm to past the actuation point, short of half way up."""
@@ -376,7 +364,7 @@ class Holds(Stage4):
 
     def test_too_few_holds_are_not_graded(self):
         rows = self.held("t", [(3.4, 34), (3.4, 300), (0, 20), (0, 200)], count=19)
-        self.assertRow(rows[self.DEPTH], "inconclusive", "needs 20$")
+        self.assertRow(rows[self.FIRMWARE], "inconclusive", "needs 20$")
 
 
 class CommandLine(Stage4):

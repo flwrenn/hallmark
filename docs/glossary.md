@@ -18,7 +18,7 @@
 | GPIO | General Purpose Input/Output. Digital pins on the MCU. |
 | HE | Hall Effect. A Hall sensor's output voltage follows the magnetic field, so each key's magnet gives a voltage that tracks the key's depth. |
 | HID | Human Interface Device. USB/BLE protocol for keyboards, mice, etc. |
-| HRM | Home Row Mod. Dual-function keys: tap for letter, hold/deep press for modifier. |
+| HRM | Home Row Mod. Dual-function keys: tap for the letter, hold for the modifier. Past its hold depth, the key is the modifier for a key tapped by the other hand. |
 | JST | JST connector. Small wire-to-board connector, used here for battery (PH 2.0 size). |
 | LDO | Low-Dropout Regulator. A linear voltage regulator. On the SuperMini, P0.13 turns on the LDO that feeds the VCC pin. |
 | LiPo | Lithium Polymer battery. Rechargeable battery used in each half. |

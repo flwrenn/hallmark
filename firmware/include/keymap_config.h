@@ -9,10 +9,9 @@
  * defined in firmware/src/keymap_config.c and checked by
  * tests/keymap_config.  The Keymap module (keymap.h) resolves keys
  * through the layer arrays, decides tap-hold keys with
- * keymap_hrm_table, cleans keymap_socd_pairs, looks macros up in
- * keymap_macros, chords keymap_combos, and types KM_UC keys the way
- * keymap_uc_inputs and keymap_uc_shortcuts say.  Nothing reads the
- * hand sets.
+ * keymap_hrm_table and keymap_left_hand, cleans keymap_socd_pairs,
+ * looks macros up in keymap_macros, chords keymap_combos, and types
+ * KM_UC keys the way keymap_uc_inputs and keymap_uc_shortcuts say.
  */
 
 #ifndef KEYMAP_CONFIG_H

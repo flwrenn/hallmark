@@ -111,6 +111,22 @@ static struct hrm_config tap_hold_config(enum keymap_pos pos)
     return cfg;
 }
 
+static bool is_left(enum keymap_pos pos)
+{
+    for (int i = 0; i < KEYMAP_HAND_KEYS; i++) {
+        if (keymap_left_hand[i] == pos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Whether two finger keys are on one half.  Thumb positions come last in enum keymap_pos. */
+static bool same_hand(enum keymap_pos a, enum keymap_pos b)
+{
+    return a < POS_LT1 && b < POS_LT1 && is_left(a) == is_left(b);
+}
+
 /*
  * One keyboard usage held together with weak_mods, which last only
  * until the next press.  Modifier usages 0xE0 to 0xE7 become their
@@ -692,6 +708,40 @@ static int waiting_press(const struct keymap_state *km, enum keymap_pos pos)
     return NOT_WAITING;
 }
 
+/*
+ * A key at pos goes down.  Unless it is a tap-hold key, it makes the
+ * undecided keys of its hand taps.  Presses of plain keys carry a
+ * decision too, which nothing reads.
+ */
+static void decide_by_press(struct keymap_state *km, enum keymap_pos pos)
+{
+    if (is_tap_hold(resolve(km, pos))) {
+        return;
+    }
+    for (int i = 0; i < km->queued; i++) {
+        if (km->queue[i].down && same_hand(km->queue[i].pos, pos)) {
+            hrm_make_tap(&km->queue[i].hrm);
+        }
+    }
+}
+
+/*
+ * The waiting press at index tapped is about to go up, so its key was
+ * tapped after every press ahead of it.
+ */
+static void decide_by_tap(struct keymap_state *km, int tapped)
+{
+    for (int i = 0; i < tapped; i++) {
+        struct keymap_event *event = &km->queue[i];
+
+        if (event->down && !same_hand(event->pos, km->queue[tapped].pos)) {
+            struct hrm_config cfg = tap_hold_config(event->pos);
+
+            hrm_other_tapped(&event->hrm, &cfg);
+        }
+    }
+}
+
 /* --------------------------------------------------------------------- */
 
 void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
@@ -733,6 +783,7 @@ struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos,
         km->now_ms = timestamp_ms;
         hrm_press(&press.hrm, timestamp_ms);
         hrm_update(&press.hrm, depth, timestamp_ms, &cfg);
+        decide_by_press(km, pos);
         push(km, press, &out);
     }
     return out;
@@ -746,6 +797,7 @@ struct keymap_reports keymap_release(struct keymap_state *km, enum keymap_pos po
         int press = waiting_press(km, pos);
 
         if (press != NOT_WAITING) {
+            decide_by_tap(km, press);
             hrm_release(&km->queue[press].hrm);
         }
         push(km, (struct keymap_event){.pos = pos}, &out);
