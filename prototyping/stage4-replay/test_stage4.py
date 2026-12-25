@@ -324,6 +324,7 @@ class Typing(Stage4):
         rows = self.score("typing", "--keys", SIX_KEYS, "--times", 10, "--text", "the cat sat at",
                           self.sentences(10, [(1.1, 5), (1.1, 260), (0, 5), (0, 5)]))
         self.assertEqual(rows[self.FIRMWARE].result, "inconclusive")
+        self.assertIn("strokes were declared", self.printed.getvalue())
 
 
 class Holds(Stage4):
@@ -344,6 +345,12 @@ class Holds(Stage4):
 
     def test_a_hold_let_go_before_its_time_fails(self):
         rows = self.held("t", [(3.4, 10), (3.4, 100), (0, 20), (0, 200)])
+        self.assertRow(rows[self.FIRMWARE], "FAIL", "^0 of 20 holds became a modifier$")
+
+    def test_a_hold_that_types_its_letter_first_fails(self):
+        """The first press ends as a tap at the dip. Only the second one becomes the modifier."""
+        dip = [(1.15, 10), (0.95, 10), (1.15, 10), (1.15, 300), (0, 20), (0, 200)]
+        rows = self.held("t", dip)
         self.assertRow(rows[self.FIRMWARE], "FAIL", "^0 of 20 holds became a modifier$")
 
     def test_a_modifier_stays_down_under_a_relaxed_finger(self):

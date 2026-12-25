@@ -92,9 +92,12 @@ class Outcome:
     lift: int
 
     def activation_ms(self):
-        """Time from the first press to its hold, or inf when it never became one."""
-        after = [h for h in self.holds if self.presses and h >= self.presses[0]]
-        return after[0] - self.presses[0] if after else math.inf
+        """Time from the first press to its hold, or inf when it never became one. A press that
+        is released first is a tap, and a hold after that belongs to a later press."""
+        if not self.presses or not self.holds:
+            return math.inf
+        start, hold = self.presses[0], self.holds[0]
+        return math.inf if any(start < r < hold for r in self.releases) else hold - start
 
     def early_ms(self):
         """The longest time the modifier was up between its first press and the finger's lift."""
