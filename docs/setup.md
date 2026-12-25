@@ -250,10 +250,10 @@ Two SuperMinis with nothing wired to them can test the link between the halves. 
 
 How to read the count, which the central logs every 5 seconds:
 
-- **About 5000 packets and a gap of 1 or 2 ms** is a link that loses nothing. A few packets more or fewer are the edge of a report. The first count is lower, because it includes the time before the halves were connected.
-- **Fewer packets** are lost ones, or an interval above 1 ms. While the link is down the count is 0, and the gap grows from one report to the next.
-- **A gap above 20 ms** releases every key of the half. A letter that was tapped inside the gap is missing. A letter that was down before the gap and is still down after it comes twice, because the key goes down again. A finished keyboard does the same. Each tap of this build lasts 40 ms.
-- Over the radio the count leaves out the 3 packets that the central drops after such a gap.
+- **About 5000 packets and a gap of 1 or 2 ms** is what a healthy link shows. A few packets more or fewer can be the edge of a report or lost packets, and one report cannot tell which. The first count is lower, because it includes the time before the halves were connected. Over the radio its gap is about 10 ms, because the link starts at a 10 ms interval. Until the first packet arrives, every report says 0 packets and a gap of 0 ms.
+- **Clearly fewer packets, report after report,** are lost ones, or an interval above 1 ms. While a link that was up is down, the count is 0, and the gap grows from one report to the next.
+- **A gap above 20 ms** can release every key of the half. The central releases them when it scans more than 20 ms after the last packet. Then a letter that was tapped inside the gap is missing, and a letter that was down before the gap and is still down after it can come twice, because the key goes down again. A finished keyboard does the same. Each tap of this build lasts 40 ms.
+- **Over the radio** the count leaves out the packets that the central drops after such a gap. They are 3 when the link comes back at once, and more when it comes back in pieces, more than 12 ms apart. The gap includes that time.
 
 What to try over the radio, and what to look for:
 
@@ -263,13 +263,13 @@ What to try over the radio, and what to look for:
 | Unplug both, and repeat steps 3 to 5 | The central logs `Looking for the paired half` and `Link up`, without `Paired` |
 | Start the peripheral on a battery, with no USB cable in from the start | `hello` comes as before. If it comes only once USB is plugged in, one possible cause is a wait for USB power at the start ([Power Manager: not built or not measured](firmware.md#power-manager-not-built-or-not-measured)) |
 | Run the peripheral from a battery, and move it around | How the count and the longest gap change with the place. They need not get worse steadily with distance |
-| Make the peripheral forget the central, as below | The central logs `Refused a half that does not hold the key`, again and again. Make the central forget too, and repeat steps 3 to 5. The central then logs `Paired` |
+| Make the peripheral forget the central, as below | The central logs `Refused a half that does not hold the key`, again and again. Disconnect the peripheral, make the central forget too, and repeat steps 3 to 5. The central then logs `Paired` |
 
-To make a half forget its partner, flash an image that forgets, and then the image from step 1 again. The image that forgets needs a build directory of its own. In the directory of step 1 the option would stay on, and that image would keep the link off:
+To make a half forget its partner, flash an image that forgets, let it run for a second, and then flash the image from step 1 again. It forgets at its start, and logs `Pairing forgotten` on its own console. The image that forgets needs a build directory of its own. In the directory of step 1 the option would stay on, and that image would keep the link off. Keep `-DCONFIG_FAKE_HALF=y` here too. Without it the central reads its floating inputs and can type anything:
 
 ```sh
-west build -d build/link-central-forget -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_LINK_RADIO_FORGET=y
-west build -d build/link-peripheral-forget -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_LINK_RADIO_FORGET=y -DCONFIG_ROLE_PERIPHERAL=y
+west build -d build/link-central-forget -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_FAKE_HALF=y -DCONFIG_LINK_RADIO_FORGET=y
+west build -d build/link-peripheral-forget -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_FAKE_HALF=y -DCONFIG_LINK_RADIO_FORGET=y -DCONFIG_ROLE_PERIPHERAL=y
 ```
 
 What this build cannot test: the latency of a key, the sensors, and the slower scans of a quiet half, because the peripheral types too often to slow down. It does not read the battery either, so a line `Battery: 0 mV` means nothing.
