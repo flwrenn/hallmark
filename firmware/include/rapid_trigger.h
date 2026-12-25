@@ -93,7 +93,8 @@ enum rt_event rt_update(struct rt_key_state *key, uint16_t adc);
  * than actuation_adc stays pressed.  At actuation_adc or shallower it is
  * released once it has also come up by rt_sensitivity, so it is never
  * released earlier than rt_update() releases it.  Fed to rt_update()
- * again while still down, it needs a reversal from where it is then.
+ * again while still down, it is not released for having eased: it goes up
+ * by a reversal from where it is then, or back at actuation_adc.
  */
 enum rt_event rt_update_held(struct rt_key_state *key, uint16_t adc);
 
