@@ -43,6 +43,55 @@ config HALF_RIGHT
 
 endchoice
 
+choice LINK
+	prompt "What carries the keys from the peripheral to the central"
+	default LINK_UART
+	help
+	  Build both halves with the same link.  Halves that differ never hear
+	  each other, and the central reads the other half's keys at rest.
+
+config LINK_UART
+	bool "A cable, over UART0"
+
+config LINK_RADIO
+	bool "Bluetooth, at a 1 ms connection interval"
+	select BT
+	select BT_CENTRAL if ROLE_CENTRAL
+	select BT_GATT_CLIENT if ROLE_CENTRAL
+	select BT_GATT_AUTO_DISCOVER_CCC if ROLE_CENTRAL
+	select BT_PERIPHERAL if ROLE_PERIPHERAL
+	select BT_ATT_SENT_CB_AFTER_TX if ROLE_PERIPHERAL
+	select BT_CTLR_SDC_LLPM
+	select BT_USER_PHY_UPDATE
+	select BT_AUTO_PHY_UPDATE if ROLE_CENTRAL
+	select BT_USER_DATA_LEN_UPDATE
+	select BT_AUTO_DATA_LEN_UPDATE
+	select BT_SMP
+	select BT_SMP_APP_PAIRING_ACCEPT
+	select BT_BONDING_REQUIRED
+	select BT_SETTINGS
+	select SETTINGS
+	select NVS
+	select FLASH
+	select FLASH_MAP
+	help
+	  Nordic's Low Latency Packet Mode, which only the SoftDevice
+	  Controller has.  The halves pair the first time they meet, store the
+	  key in flash, and encrypt the link with it (link_radio.h).  UART0
+	  stays free.  No board has run it.
+
+endchoice
+
+config LINK_RADIO_FORGET
+	bool "Forget the other half, and do nothing else over the radio"
+	depends on LINK_RADIO
+	help
+	  At start the build deletes the stored pairing, and leaves the link
+	  off.  Flash it once to a half whose partner was replaced or has lost
+	  its own pairing, then flash the normal build, and the halves pair
+	  again.  It never starts the link, so it cannot stay on a half by
+	  mistake and pair with anyone at each start.
+
 config FAKE_SCAN
 	bool "Fake scan stands in for both halves"
 	depends on ROLE_CENTRAL
@@ -64,9 +113,9 @@ config FAKE_SCAN_MUTE_CHECK
 	  consumer control report reaches the host.  Leave it off for a build
 	  that should only type.
 
-# The two symbols below belong to Zephyr.  Each entry only puts a default
-# in front of Zephyr's own, and repeats the symbol's dependency so that
-# the entry does not widen it.
+# The symbols below belong to Zephyr.  Each entry only puts a default in
+# front of Zephyr's own, and repeats the symbol's dependency so that the
+# entry does not widen it.
 
 # On the UF2 variant the board turns this on, to bring up a USB device
 # that holds only the CDC ACM console.  The central's USB device belongs
@@ -82,5 +131,55 @@ config CDC_ACM_SERIAL_INITIALIZE_AT_BOOT
 config USBD_HID_SUPPORT
 	default n if ROLE_PERIPHERAL
 	depends on DT_HAS_ZEPHYR_HID_DEVICE_ENABLED
+
+if LINK_RADIO
+
+config BT_DEVICE_NAME
+	default "Hallmark"
+
+# The nRF52840's highest power.  At 0 dBm Stage 6 lost several times as many
+# packets (prototyping/README.md, Stage 6).
+choice BT_CTLR_TX_PWR
+	default BT_CTLR_TX_PWR_PLUS_8
+endchoice
+
+# One frame in one packet on the air, LINK_RADIO_PDU_SIZE in link_radio.h,
+# and no longer packet.  The controller refuses the 1 ms interval when the
+# longest packet each way would not fit it, as at the default of 69 bytes.
+config BT_BUF_ACL_TX_SIZE
+	default 35
+
+config BT_CTLR_DATA_LENGTH_MAX
+	default 35
+	depends on BT_CTLR_DATA_LENGTH
+
+# Five seconds after it connects, the peripheral would ask for an interval
+# of the host's choice.  The central sets the interval of this link.
+config BT_GAP_AUTO_UPDATE_CONN_PARAMS
+	default n
+	depends on BT_PERIPHERAL
+
+config BT_GAP_PERIPHERAL_PREF_PARAMS
+	default n
+	depends on BT_PERIPHERAL
+
+# The central starts encryption, so the peripheral does not ask for it.
+config BT_GATT_AUTO_SEC_REQ
+	default n
+	depends on BT_SMP
+
+# A second after the central subscribes, the peripheral would write that to
+# flash, and the write holds up the work queue that reports
+# acknowledgements for longer than MERGE_TIMEOUT_MS.  The central
+# subscribes on every connection, so the write can wait for the end of one.
+config BT_SETTINGS_CCC_STORE_ON_WRITE
+	default n
+	depends on BT_SETTINGS && BT_CONN
+
+# The service never changes while a half runs.
+config BT_GATT_SERVICE_CHANGED
+	default n
+
+endif # LINK_RADIO
 
 source "Kconfig.zephyr"

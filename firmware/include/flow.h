@@ -47,18 +47,18 @@
  * What a keyboard shows of this:
  *   - A key the half scans up in the first MERGE_TIMEOUT_MS of a silence
  *     does not go down again.
- *   - A key held for longer goes down again when the half returns, as
- *     merge.h says.  The scan that says so is at most
- *     FLOW_RECOVERY_PACKETS gaps old.  If the key went up since, a later
- *     packet releases it.
+ *   - A key still down when the half returns goes down again, as merge.h
+ *     says.  The scan that says so is at most FLOW_RECOVERY_PACKETS gaps
+ *     old.  If the key went up since, a later packet releases it.
  *   - A half in SLEEP (power.h) sends every 100 ms, and the central drops
  *     packets that arrive that far apart.  Merge already reads such a half
  *     at rest, and every key of it is.  The first key pressed then reaches
- *     the central FLOW_RECOVERY_PACKETS scans later than it would without
- *     the rule, and a press that lasts no longer than that is lost.
+ *     the central FLOW_RECOVERY_PACKETS packets later than it would
+ *     without the rule, and a press that lasts no longer than that is lost.
  *
  * Not reentrant.  The caller makes the calls on one flow_tx, or on one
- * flow_rx, exclude each other.
+ * flow_rx, exclude each other, and hands frames to the radio in the order
+ * it took them.
  */
 
 #ifndef FLOW_H
@@ -76,9 +76,10 @@
 #define FLOW_RECOVERY_PACKETS (FLOW_IN_FLIGHT_MAX + 1)
 
 /*
- * Longest time between two of them.  A half in IDLE sends every 10 ms, and
- * a link that has no 1 ms interval yet carries a packet as often, so it is
- * above that.  Not measured.
+ * Longest time between two of them, and between the last and the one that
+ * is taken.  A half in IDLE sends every 10 ms, and a link that has no 1 ms
+ * interval yet carries a packet as often, so it is above that.  Not
+ * measured.
  */
 #define FLOW_RECOVERY_GAP_MS 12
 
@@ -154,7 +155,8 @@ void flow_rx_init(struct flow_rx *rx);
  * for each packet, in the order they arrive.  The clock may wrap, and a
  * silence of one whole turn of it, 49.7 days, reads as none.
  *
- * @now_ms  When it arrived, on the clock merge_put() is given.
+ * @now_ms  When it arrived, on the clock merge_put() is given.  A stamp
+ *          later than the next connection event can let an old scan through.
  */
 bool flow_rx_accept(struct flow_rx *rx, uint32_t now_ms);
 

@@ -3,12 +3,12 @@
  *
  * Pure C module, no RTOS dependencies.  Runs on the central device.
  *
- * The transport calls back with each packet of the other half from an
- * interrupt, and merge.h is not reentrant.  A handoff stands between the
- * two.  handoff_put() runs where the packet arrives and keeps it with its
- * arrival time.  handoff_take() runs in the scan thread, once per scan,
- * and copies the packet out for merge_put().  Only the scan thread then
- * touches the merge.
+ * The link calls back with each packet of the other half from a context
+ * that preempts the scan, and merge.h is not reentrant.  A handoff stands
+ * between the two.  handoff_put() runs where the packet arrives and keeps
+ * it with its arrival time.  handoff_take() runs in the scan thread, once
+ * per scan, and copies the packet out for merge_put().  Only the scan
+ * thread then touches the merge.
  *
  * A handoff holds one packet, not a queue of them.  The merge keeps only
  * the newest packet of each half, so a queue would hold a backlog that
@@ -76,7 +76,7 @@ void handoff_init(struct handoff *handoff, enum pkt_half half);
  * A frame of another half than the one handoff listens for is dropped.
  * A packet that waits is left as it was.
  *
- * @frame   A valid packet from the transport.
+ * @frame   A valid packet from the link.
  * @now_ms  When the frame arrived, on the clock merge_read() is given.
  */
 void handoff_put(struct handoff *handoff, const struct pkt_frame *frame, uint32_t now_ms);

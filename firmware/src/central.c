@@ -20,8 +20,9 @@ static struct handoff handoff;
 static struct k_spinlock handoff_lock;
 
 /*
- * Runs in the interrupt the transport calls back from.  The clock is
- * read before the lock is taken, so no clock call runs under it.
+ * Runs where the link calls back from (link.h), an interrupt or a thread
+ * that preempts this one.  The lock holds off either.  The clock is read
+ * before the lock is taken, so no clock call runs under it.
  */
 static void on_frame(const struct pkt_frame *frame)
 {

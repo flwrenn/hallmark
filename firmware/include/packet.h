@@ -50,7 +50,7 @@
 #define PKT_PAYLOAD_SIZE 28
 #define PKT_SIZE         31
 
-/* Largest depth a packet carries.  pkt_pack() sends a larger one as this. */
+/* Largest depth a packet carries.  Packing sends a larger one as this. */
 #define PKT_DEPTH_MAX 0x0FFF
 
 _Static_assert(PKT_KEY_COUNT % 2 == 0, "depths are packed two to every three bytes");

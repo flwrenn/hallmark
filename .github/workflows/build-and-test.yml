@@ -116,6 +116,23 @@ jobs:
           -- -DBOARD_ROOT="$GITHUB_WORKSPACE" -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_DIR"
           -DCONFIG_ROLE_PERIPHERAL=y
 
+      # The link over Bluetooth, which has an end of its own for each role.
+      - name: Build supermini_nrf52840/nrf52840/uf2 with the radio link
+        working-directory: /ncs
+        run: >-
+          west build -p always -d "$GITHUB_WORKSPACE/build/radio"
+          -b supermini_nrf52840/nrf52840/uf2 "$GITHUB_WORKSPACE/firmware"
+          -- -DBOARD_ROOT="$GITHUB_WORKSPACE" -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_DIR"
+          -DCONFIG_LINK_RADIO=y
+
+      - name: Build supermini_nrf52840/nrf52840/uf2 with the radio link as the peripheral
+        working-directory: /ncs
+        run: >-
+          west build -p always -d "$GITHUB_WORKSPACE/build/radio-peripheral"
+          -b supermini_nrf52840/nrf52840/uf2 "$GITHUB_WORKSPACE/firmware"
+          -- -DBOARD_ROOT="$GITHUB_WORKSPACE" -DZEPHYR_SDK_INSTALL_DIR="$ZEPHYR_SDK_DIR"
+          -DCONFIG_LINK_RADIO=y -DCONFIG_ROLE_PERIPHERAL=y
+
       # This variant's console is UART0, which the default build gives to the
       # inter-half link, so link_uart.c fails that build. The fake scan leaves
       # UART0 to the console. Building it here also means CI builds both scan

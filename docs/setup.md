@@ -89,6 +89,15 @@ That build produces `build/firmware-peripheral/firmware/zephyr/zephyr.uf2`. The 
 
 The two builds above make one keyboard: the central is the left half, and the peripheral is the right half. For a right central, add `-DCONFIG_HALF_RIGHT=y` to the central's build and `-DCONFIG_HALF_LEFT=y` to the peripheral's. A central drops the packets of a peripheral built as its own half, and then reads the other half's keys at rest.
 
+Those builds talk over the cable. To carry the keys over Bluetooth instead, build both halves with `-DCONFIG_LINK_RADIO=y`:
+
+```sh
+west build -d build/firmware-radio -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y
+west build -d build/firmware-radio-peripheral -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_ROLE_PERIPHERAL=y
+```
+
+The build warns that `BT_ATT_SENT_CB_AFTER_TX` is experimental. The two halves pair the first time both are on, and remember each other when they are flashed again with a UF2 file. A half that has to pair with a new partner is flashed once with `-DCONFIG_LINK_RADIO_FORGET=y` added to its build, and then with its normal build. [The radio link](firmware.md#the-radio-link) says what the pairing protects. No board has run these builds.
+
 On a board with nothing wired to it the sensor inputs float, and what the central's build then sends to the host is not known. For such a board, build the fake scan into a directory of its own:
 
 ```sh
@@ -97,7 +106,7 @@ west build -d build/firmware-fake -b supermini_nrf52840/nrf52840/uf2 firmware/ -
 
 That build produces `build/firmware-fake/firmware/zephyr/zephyr.uf2`. The fake scan needs no sensor, no MUX, and no second half. It is a build of the central: `CONFIG_FAKE_SCAN` depends on the central role, and a peripheral build drops it with a Kconfig warning. Each option stays set in a build directory once it is passed, which is why each of these builds has its own.
 
-The base variant, `supermini_nrf52840/nrf52840`, has its console on UART0, which the default build and the peripheral build give to the link between the halves, so `link_uart.c` fails those builds. Pass `-DCONFIG_FAKE_SCAN=y` to build the fake scan and keep the UART console. To build the real scan, move the console to RTT and give UART0 the link's pins and its 1 Mbaud rate, which the UF2 variant's overlay holds: `-DCONFIG_UART_CONSOLE=n -DCONFIG_USE_SEGGER_RTT=y -DCONFIG_RTT_CONSOLE=y -DDTC_OVERLAY_FILE=$(pwd)/firmware/boards/supermini_nrf52840_nrf52840_uf2.overlay`. Without the overlay UART0 stays at the console's 115200 baud, and `link_uart.c` fails that build too. The build with all four flags links, and no board has run it.
+The base variant, `supermini_nrf52840/nrf52840`, has its console on UART0, which the default build and the peripheral build give to the link between the halves, so `link_uart.c` fails those builds. Pass `-DCONFIG_FAKE_SCAN=y` to build the fake scan and keep the UART console. To build the real scan, move the console to RTT and give UART0 the link's pins and its 1 Mbaud rate, which the UF2 variant's overlay holds: `-DCONFIG_UART_CONSOLE=n -DCONFIG_USE_SEGGER_RTT=y -DCONFIG_RTT_CONSOLE=y -DDTC_OVERLAY_FILE=$(pwd)/firmware/boards/supermini_nrf52840_nrf52840_uf2.overlay`. Without the overlay UART0 stays at the console's 115200 baud, and `link_uart.c` fails that build too. The build with all four flags links, and no board has run it. The Bluetooth link does not use UART0, so a build of the base variant with `-DCONFIG_LINK_RADIO=y` keeps the UART console and needs none of this.
 
 To clean and rebuild:
 
@@ -200,6 +209,16 @@ Expected output of the fake scan build, about 4 seconds after reset. The log thr
 Each line starts with the timestamp it was logged at. The first three are logged a few milliseconds after boot. The last is logged when the host configures the board, and again after each bus reset. It also sends the lines before it to a host that took longer than 4 seconds. A build with the mute check logs `types "hallmark " then taps Mute twice` in the third line. The default build logs `Real scan: the left half is the central, the other half is on UART0` there, or `the right half` when built with `-DCONFIG_HALF_RIGHT=y`. Nothing else is logged while the host takes every report and the link is healthy, except perhaps a link count or two as the halves start. A warning that the report queue is full means states queued faster than the host took them. The default build without its other half logs `No packet from the other half in 5000 ms` every 5 s. [What the link logs](firmware.md#what-the-link-logs) lists the lines about the link.
 
 The peripheral build logs the first two lines and then `Real scan: the right half is the peripheral, and sends its keys on UART0`, or `the left half` when built with `-DCONFIG_HALF_LEFT=y`. It logs nothing after that while the link is healthy, with the same exception: the Power Manager holds a peripheral at the 1 ms scan period and takes no battery reading. No board has run the peripheral build, so this output is not checked.
+
+With `-DCONFIG_LINK_RADIO=y` that line ends in `Bluetooth` instead of `UART0`, on either half. The link then logs each change:
+
+```
+<inf> link_radio: Looking for another half to pair with
+<inf> link_radio: Paired with the other half
+<inf> link_radio: Link up: interval 1000 us, PHY 2M, 35 bytes per packet, security level 2
+```
+
+A paired half logs `Looking for the paired half` in the first line and does not pair again. A central that finds no partner logs that line every 3 s. When the link is lost, both halves log `Lost the other half` with the reason.
 
 Press `Ctrl-A` then `Ctrl-\` to exit screen.
 

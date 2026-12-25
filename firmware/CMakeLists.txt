@@ -9,8 +9,6 @@ target_sources(app PRIVATE
   src/packet.c
   src/flow.c
   src/calibration.c
-  src/transport.c
-  src/link_uart.c
   src/he_scan.c
   src/he_scan_hw.c
   src/power.c
@@ -41,3 +39,16 @@ target_sources_ifdef(CONFIG_ROLE_PERIPHERAL app PRIVATE
   src/main_peripheral.c
   src/peripheral.c
 )
+
+# CONFIG_LINK_UART or CONFIG_LINK_RADIO picks what is behind link.h.  The
+# radio has an end for each role.
+target_sources_ifdef(CONFIG_LINK_UART app PRIVATE
+  src/transport.c
+  src/link_uart.c
+)
+
+if(CONFIG_LINK_RADIO)
+  target_sources(app PRIVATE src/link_radio.c)
+  target_sources_ifdef(CONFIG_ROLE_CENTRAL app PRIVATE src/link_radio_central.c)
+  target_sources_ifdef(CONFIG_ROLE_PERIPHERAL app PRIVATE src/link_radio_peripheral.c)
+endif()

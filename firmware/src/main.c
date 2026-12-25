@@ -26,6 +26,7 @@
 #include "fake_scan.h"
 #include "hid.h"
 #include "keymap_config.h"
+#include "link.h"
 #include "pipeline.h"
 
 #include <zephyr/kernel.h>
@@ -86,7 +87,7 @@ static int scan_source_start(void)
         LOG_ERR("Central failed to start: %d", err);
         return err;
     }
-    LOG_INF("Real scan: the %s half is the central, the other half is on UART0",
+    LOG_INF("Real scan: the %s half is the central, the other half is on " LINK_NAME,
             IS_ENABLED(CONFIG_HALF_RIGHT) ? "right" : "left");
     return 0;
 }
