@@ -371,6 +371,69 @@ void test_counts_to_mm(void)
 }
 
 /* --------------------------------------------------------------------- */
+/* Tests: a key that holds something                                     */
+/* --------------------------------------------------------------------- */
+
+void test_held_key_eased_short_of_actuation_stays_down(void)
+{
+    init_key(SENS_01MM);
+    rt_update(&key, BOTTOM_ADC);
+    for (uint16_t adc = BOTTOM_ADC; adc > ACTUATION_ADC; adc--) {
+        TEST_ASSERT_EQUAL_INT(RT_EVENT_NONE, rt_update_held(&key, adc));
+    }
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_RELEASE, rt_update_held(&key, ACTUATION_ADC));
+}
+
+void test_held_key_that_eases_and_pushes_again_does_not_press_twice(void)
+{
+    init_key(SENS_01MM);
+    rt_update(&key, BOTTOM_ADC);
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_NONE, rt_update_held(&key, ACTUATION_ADC + 1));
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_NONE, rt_update_held(&key, BOTTOM_ADC));
+}
+
+/* Barely past actuation, the key still has to rise by the sensitivity. */
+void test_held_key_pressed_shallow_is_released_no_earlier_than_by_a_reversal(void)
+{
+    const uint16_t shallow = ACTUATION_ADC + 5;
+
+    init_key(SENS_01MM);
+    rt_update(&key, shallow);
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_NONE, rt_update_held(&key, shallow - SENS_01MM + 1));
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_RELEASE, rt_update_held(&key, shallow - SENS_01MM));
+}
+
+void test_held_key_that_jumps_to_rest_is_released(void)
+{
+    init_key(SENS_05MM);
+    rt_update(&key, ACTUATION_ADC);
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_RELEASE, rt_update_held(&key, REST_ADC));
+    TEST_ASSERT_EQUAL_INT(RT_IDLE, key.state);
+}
+
+/* Released at actuation, the key is a rapid trigger key again. */
+void test_held_key_presses_again_after_its_release(void)
+{
+    init_key(SENS_01MM);
+    rt_update(&key, BOTTOM_ADC);
+    rt_update_held(&key, ACTUATION_ADC);
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_PRESS, rt_update(&key, ACTUATION_ADC + SENS_01MM));
+}
+
+/* Once nothing holds the key any more, the easing of a finger still down is not a reversal. */
+void test_reversal_is_measured_from_where_a_held_key_eased_to(void)
+{
+    const uint16_t eased = BOTTOM_ADC - 3 * SENS_02MM;
+
+    init_key(SENS_02MM);
+    rt_update(&key, BOTTOM_ADC);
+    rt_update_held(&key, eased);
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_NONE, rt_update(&key, eased));
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_NONE, rt_update(&key, eased - SENS_02MM + 1));
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_RELEASE, rt_update(&key, eased - SENS_02MM));
+}
+
+/* --------------------------------------------------------------------- */
 /* Runner                                                                */
 /* --------------------------------------------------------------------- */
 
@@ -400,6 +463,13 @@ int main(void)
     RUN_TEST(test_rapid_double_tap);
     RUN_TEST(test_partial_release_repress);
     RUN_TEST(test_releasing_to_idle_on_rest);
+
+    RUN_TEST(test_held_key_eased_short_of_actuation_stays_down);
+    RUN_TEST(test_held_key_that_eases_and_pushes_again_does_not_press_twice);
+    RUN_TEST(test_held_key_pressed_shallow_is_released_no_earlier_than_by_a_reversal);
+    RUN_TEST(test_held_key_that_jumps_to_rest_is_released);
+    RUN_TEST(test_held_key_presses_again_after_its_release);
+    RUN_TEST(test_reversal_is_measured_from_where_a_held_key_eased_to);
 
     RUN_TEST(test_mm_to_counts);
     RUN_TEST(test_counts_to_mm);

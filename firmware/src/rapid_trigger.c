@@ -92,3 +92,19 @@ enum rt_event rt_update(struct rt_key_state *key, uint16_t adc)
 
     return RT_EVENT_NONE;
 }
+
+/*
+ * The peak follows a finger that eases, so rt_update() later measures a
+ * reversal from where the finger is.  It stops one sensitivity short of
+ * actuation, so the way from there to actuation is a reversal.
+ */
+enum rt_event rt_update_held(struct rt_key_state *key, uint16_t adc)
+{
+    if (key->state == RT_ACTIVE && adc > key->cfg.actuation_adc) {
+        if (adc > key->peak || adc - key->cfg.actuation_adc >= key->cfg.rt_sensitivity) {
+            key->peak = adc;
+        }
+        return RT_EVENT_NONE;
+    }
+    return rt_update(key, adc);
+}
