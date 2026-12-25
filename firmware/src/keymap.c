@@ -874,26 +874,17 @@ struct keymap_held keymap_get_held(const struct keymap_state *km)
     return held;
 }
 
-/* Whether a waiting press may turn out to hold a layer or, as a tap-hold key, a modifier. */
-static bool may_hold(const struct keymap_state *km, const struct keymap_event *press)
-{
-    struct hrm_config cfg = tap_hold_config(press->pos);
-
-    if (can_be_tap_hold(km, press->pos)) {
-        return hrm_may_hold(&press->hrm, &cfg);
-    }
-    return KM_KIND(resolve(km, press->pos)) == KM_KIND_MO;
-}
-
 bool keymap_ignores_reversal(const struct keymap_state *km, enum keymap_pos pos)
 {
     const struct keymap_hold *hold = &km->holds[hold_slot(km, pos)];
-    int press = waiting_press(km, pos);
+    struct hrm_config cfg = tap_hold_config(pos);
 
-    for (int i = 0; i <= press; i++) {
-        if (km->queue[i].down && may_hold(km, &km->queue[i])) {
-            return true;
-        }
+    switch (waiting_press(km, pos)) {
+    case NOT_WAITING:
+        return hold->mods != 0 || hold->layers != 0;
+    case 0:
+        return !oldest_is_undecided(km) || hrm_may_hold(&km->queue[0].hrm, &cfg);
+    default:
+        return true;
     }
-    return press == NOT_WAITING && (hold->mods != 0 || hold->layers != 0);
 }

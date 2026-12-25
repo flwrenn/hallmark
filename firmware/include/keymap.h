@@ -489,10 +489,12 @@ struct keymap_held keymap_get_held(const struct keymap_state *km);
  * so that a rapid trigger reversal does not release it.  True for:
  *
  *   - a key that holds a modifier or a layer
- *   - a waiting press that may turn out to hold one: a momentary layer
- *     key, or a tap-hold key past its depth threshold
- *   - a press that waits behind such a press, because its release could
- *     decide a tap-hold key, and easing is no release
+ *   - a key whose press waits, because it may turn out to hold one, or
+ *     its release may decide a tap-hold key ahead of it
+ *
+ * The exception is the oldest waiting press, while it is an undecided
+ * tap-hold key short of its depth threshold.  It is a letter so far, so a
+ * reversal taps it, and light double letters stay quick.
  *
  * What it returns for a position that is up has no meaning.
  */
