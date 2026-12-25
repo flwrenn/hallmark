@@ -31,6 +31,9 @@ BUILD_ASSERT(CONFIG_BT_CTLR_DATA_LENGTH_MAX <= LINK_RADIO_PDU_SIZE,
 BUILD_ASSERT(IS_ENABLED(CONFIG_BT_SMP_SC_PAIR_ONLY) && CONFIG_BT_SMP_MIN_ENC_KEY_SIZE == 16 &&
                      !IS_ENABLED(CONFIG_BT_USE_DEBUG_KEYS),
              "The halves pair with LE Secure Connections and a full-size key of their own.");
+BUILD_ASSERT(
+        !IS_ENABLED(CONFIG_BT_PRIVACY) && !IS_ENABLED(CONFIG_BT_SIGNING),
+        "A half would send a key after the encryption starts, and could never finish a pairing.");
 BUILD_ASSERT(CONFIG_BT_MAX_PAIRED == 1 && !IS_ENABLED(CONFIG_BT_KEYS_OVERWRITE_OLDEST) &&
                      !IS_ENABLED(CONFIG_BT_SMP_ALLOW_UNAUTH_OVERWRITE),
              "A half has one partner, and no later pairing takes its place.");
