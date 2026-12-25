@@ -33,7 +33,7 @@ BUILD_ASSERT(IS_ENABLED(CONFIG_BT_SMP_SC_PAIR_ONLY) && CONFIG_BT_SMP_MIN_ENC_KEY
              "The halves pair with LE Secure Connections and a full-size key of their own.");
 BUILD_ASSERT(
         !IS_ENABLED(CONFIG_BT_PRIVACY) && !IS_ENABLED(CONFIG_BT_SIGNING),
-        "A half would send a key after the encryption starts, and could never finish a pairing.");
+        "CONFIG_BT_PRIVACY and CONFIG_BT_SIGNING keep two halves from ever finishing a pairing.");
 BUILD_ASSERT(CONFIG_BT_MAX_PAIRED == 1 && !IS_ENABLED(CONFIG_BT_KEYS_OVERWRITE_OLDEST) &&
                      !IS_ENABLED(CONFIG_BT_SMP_ALLOW_UNAUTH_OVERWRITE),
              "A half has one partner, and no later pairing takes its place.");
