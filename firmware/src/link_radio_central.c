@@ -26,6 +26,9 @@
 
 LOG_MODULE_REGISTER(link_central, LOG_LEVEL_INF);
 
+BUILD_ASSERT(!IS_ENABLED(CONFIG_BT_GATT_AUTO_UPDATE_MTU),
+             "A connection sizes its packets once, and the central has to hear the result.");
+
 /*
  * The connection starts at 10 ms, because LLPM needs LE 2M PHY and a
  * connection starts on 1M.  The link is lost after a second in which

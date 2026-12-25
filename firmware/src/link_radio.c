@@ -20,7 +20,8 @@ LOG_MODULE_REGISTER(link_radio, LOG_LEVEL_INF);
 BUILD_ASSERT(!IS_ENABLED(CONFIG_FAKE_SCAN),
              "The fake scan stands in for both halves and never starts the link. Build it without "
              "CONFIG_LINK_RADIO.");
-BUILD_ASSERT(IS_ENABLED(CONFIG_BT_CTLR_SDC_LLPM), "Only LLPM has a 1 ms connection interval.");
+BUILD_ASSERT(IS_ENABLED(CONFIG_BT_CTLR_SDC_LLPM) && IS_ENABLED(CONFIG_BT_CTLR_PHY_2M),
+             "Only LLPM has a 1 ms connection interval, and it needs LE 2M PHY.");
 BUILD_ASSERT(CONFIG_BT_BUF_ACL_TX_SIZE >= LINK_RADIO_PDU_SIZE &&
                      CONFIG_BT_CTLR_DATA_LENGTH_MAX >= LINK_RADIO_PDU_SIZE &&
                      IS_ENABLED(CONFIG_BT_AUTO_DATA_LEN_UPDATE),
