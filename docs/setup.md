@@ -218,7 +218,7 @@ With `-DCONFIG_LINK_RADIO=y` that line ends in `Bluetooth` instead of `UART0`, o
 <inf> link_radio: Link up: interval 1000 us, PHY 2M, 35 bytes per packet, security level 2
 ```
 
-A paired half logs `Looking for the paired half` in the first line and does not pair again. A central that finds no partner logs that line every 3 s. When the link is lost, both halves log `Lost the other half` with the reason.
+A paired half logs `Looking for the paired half` in the first line and does not pair again. A paired central that does not find its partner logs that line every 3 s. The other halves log it once for each search. When the link is lost, both halves log `Lost the other half` with the reason.
 
 Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
