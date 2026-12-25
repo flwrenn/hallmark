@@ -286,6 +286,19 @@ static int start_bluetooth(void)
     return err != 0 ? err : hci_vs_sdc_llpm_mode_set(&llpm);
 }
 
+/* The stack does not report a key that the flash kept, so the flash is read again. */
+static int forget_partner(void)
+{
+    (void)bt_unpair(BT_ID_DEFAULT, NULL);
+    if (pairing_is_stored()) {
+        LOG_ERR("The flash still holds the pairing. The link stays off");
+        return -EIO;
+    }
+    LOG_WRN("Pairing forgotten. The link stays off. Flash a build without "
+            "CONFIG_LINK_RADIO_FORGET");
+    return 0;
+}
+
 int link_init(link_frame_cb on_frame)
 {
     int err = start_bluetooth();
@@ -294,11 +307,7 @@ int link_init(link_frame_cb on_frame)
         return err;
     }
     if (IS_ENABLED(CONFIG_LINK_RADIO_FORGET)) {
-        err = bt_unpair(BT_ID_DEFAULT, NULL);
-        LOG_WRN("Pairing forgotten: %d. The link stays off. Flash a build without "
-                "CONFIG_LINK_RADIO_FORGET",
-                err);
-        return err;
+        return forget_partner();
     }
     link_radio_end_init(on_frame);
     k_work_schedule(&seek_work, K_NO_WAIT);
