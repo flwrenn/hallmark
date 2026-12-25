@@ -33,7 +33,6 @@ REST_ZONE_MM = 0.3
 CLEAR_RATIO = 2
 SENSITIVITIES_MM = (0.1, 0.2, 0.5)
 TAPS_TO_PASS = 1000
-KEYSTROKES_TO_PASS = 500
 HOLDS_TO_PASS = 20
 FIRMWARE_HOLD = ("-", "-")
 # The rule of the firmware, as far as a key replayed alone shows it.
@@ -394,15 +393,9 @@ def measure_typing(replay, args):
         if approach == TIME_ONLY:
             rows.append(Row(metric, measured, "-", "-", "-"))
         else:
-            rows.append(Row(metric, f"{measured}, without those a second key decides",
-                            "<1/500 keystrokes", ">1/50", grade_false_holds(false, typed)))
+            rows.append(Row(metric, f"{measured} by time alone. A second key can add and remove some",
+                            "<1/500 keystrokes", ">1/50", "inconclusive"))
     return rows
-
-
-def grade_false_holds(false, typed):
-    """Never PASS: a key replayed alone cannot show the modifiers that a second key decides."""
-    grade = grade_errors(false, typed, False, KEYSTROKES_TO_PASS, 50)
-    return "FAIL" if grade == "FAIL" else "inconclusive"
 
 
 def grade_holds(delays):

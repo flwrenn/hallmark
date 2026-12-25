@@ -148,13 +148,13 @@ Same hand presses a key that is no home row mod             -> TAP (letter)
 Released before any of these                                -> TAP
 ```
 
-A home row key goes up at the actuation depth, not at a rapid trigger reversal, until it is decided as a letter.
+A home row key past its `depth_threshold` goes up at the actuation depth, not at a rapid trigger reversal, until it is decided as a letter.
 
-The first plan made a key a modifier as soon as it crossed `depth_threshold`. A letter pushed to the bottom crosses it too, and until it comes up it reads the same as a hold. Published keypress durations average 116 ms, and typists' averages run from 80 to 150 ms ([Dhakal et al. 2018](https://www.pokristensson.com/pubs/DhakalEtAlCHI2018.pdf)). So no rule that looks at one key can be a modifier within 50 ms and also leave such letters alone. This choice rests on made-up strokes, not on recordings. If the recordings show that each finger's deepest letter is shallower than its shallowest hold, depth alone would work after all, and faster.
+The first plan made a key a modifier as soon as it crossed `depth_threshold`. A letter pushed to the bottom crosses it too, and until it comes up it reads the same as a hold. Published keypress durations average 116 ms, and typists' averages run from 80 to 150 ms ([Dhakal et al. 2018](https://www.pokristensson.com/pubs/DhakalEtAlCHI2018.pdf)). So no rule that looks at one key can be a modifier within 50 ms and also leave letters alone that go past its hold depth. This choice rests on made-up strokes, not on recordings. If the recordings show that each finger's deepest letter is shallower than its shallowest hold, depth alone would work after all, and faster.
 
 Type "the cat sat" x100 sentences. Count false modifier activations. Compare to time-only baseline.
 
-**Tool:** [stage4-replay/](stage4-replay/) replays Stage 1 and Stage 2 recordings through the firmware's calibration, rapid trigger, and home row mod code on the computer, and prints the rows below. Its `stage4.py taps` grades the two rapid trigger rows, `typing` counts false activations, and `holds` grades keys held alone. The last two score the time-only baseline on the same recordings. The tool replays each key alone, so it does not see a modifier that a second key decides. `typing` can fail the false activations row and never passes it. No real recording exists yet, so no row has a result. The six Stage 2 keys can type "the cat sat" without its spaces, and mixed prose waits for a full board.
+**Tool:** [stage4-replay/](stage4-replay/) replays Stage 1 and Stage 2 recordings through the firmware's calibration, rapid trigger, and home row mod code on the computer, and prints the rows below. Its `stage4.py taps` grades the two rapid trigger rows, `typing` counts letters held too long, and `holds` grades keys held alone. The last two score the time-only baseline on the same recordings. The tool replays each key alone, so it does not see a modifier that a second key decides. So `typing` counts false activations and does not grade them. No real recording exists yet, so no row has a result. The six Stage 2 keys can type "the cat sat" without its spaces, and mixed prose waits for a full board.
 
 | Metric | Pass | Fail |
 |--------|------|------|
