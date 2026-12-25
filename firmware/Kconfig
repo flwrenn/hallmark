@@ -149,6 +149,17 @@ if LINK_RADIO
 config BT_DEVICE_NAME
 	default "Hallmark"
 
+# Until a host reads it, the USB console holds 1024 bytes and drops the rest.
+# At the info level the controller, the host and the flash store describe
+# themselves in more than that at every start, ahead of what the link logs.
+choice BT_LOG_LEVEL_CHOICE
+	default BT_LOG_LEVEL_WRN
+endchoice
+
+choice NVS_LOG_LEVEL_CHOICE
+	default NVS_LOG_LEVEL_WRN
+endchoice
+
 # The nRF52840's highest power.  At 0 dBm Stage 6 lost several times as many
 # packets (prototyping/README.md, Stage 6).
 choice BT_CTLR_TX_PWR
