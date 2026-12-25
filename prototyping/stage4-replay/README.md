@@ -25,7 +25,7 @@ A recording alone does not say what the finger did, and a false trigger only cou
    python3 prototyping/stage4-replay/stage4.py typing --counts-per-mm N --keys thecas --times 10 tmp/stage4/letters/*.csv
    ```
 
-4. Record modifiers. Run `stage2.py record --settle S --out tmp/stage4/modifiers` twice. In each, hold T, E, A, and S 10 times each, the way you hold a modifier for a shortcut.
+4. Record modifiers. Run `stage2.py record --settle S --out tmp/stage4/modifiers` twice. In each, hold T, E, A, and S 10 times each, as hard as you hold a modifier for a shortcut, and for half a second. The tool replays each key alone, so a hold shorter than its hold time counts as a letter.
 
    ```sh
    python3 prototyping/stage4-replay/stage4.py holds --counts-per-mm N --keys thecas --count 10 tmp/stage4/modifiers/*.csv
@@ -38,7 +38,7 @@ With one key, `stage1.py repeat` records 20 holds. Grade them with `holds --keys
 | `--keys` | The letter on each channel, from channel 0. A `.` leaves a channel out. The letter picks the key's thresholds from `keymap_hrm_table`. A letter off the home row, such as H or C, has none and is not graded |
 | `--channel` | `taps` on a Stage 2 recording: the channel you tapped. Default 0 |
 | `--text` | `typing`: what you typed each time. Default "the cat sat" |
-| `--try t=1.4/180` | `typing` and `holds`: score T with a hold depth of 1.4 mm and a hold time of 180 ms instead of the firmware's values. Repeat it for each key. The depth changes no row's result, because it only matters when another key is tapped. Use it for [#32](https://github.com/flwrenn/hallmark/issues/32) and [#33](https://github.com/flwrenn/hallmark/issues/33) |
+| `--try t=1.4/180` | `typing` and `holds`: score T with a hold depth of 1.4 mm and a hold time of 180 ms instead of the firmware's values. Repeat it for each key. With one key, the depth decides only how far the finger may ease before the hold is decided: past it, up to the actuation point. Use it for [#32](https://github.com/flwrenn/hallmark/issues/32) and [#33](https://github.com/flwrenn/hallmark/issues/33) |
 
 `typing` and `holds` also print each key's shallowest and deepest stroke. A finger's hold depth has to be shallower than its shallowest hold. If it is also deeper than the finger's deepest letter, no letter becomes a modifier when another key is tapped inside it.
 
@@ -55,7 +55,7 @@ Each firmware event then belongs to the stroke it falls in, so a false trigger a
 | RT false triggers | Presses after the first in a stroke, at 0.1, 0.2, and 0.5 mm | 1000 taps the firmware saw |
 | RT min sensitivity | The finest setting with no false trigger, among those three and the calculated 3 x sigma. Never finer than the calculated one. Sigma is the median over the recordings' first seconds | 1000 taps the firmware saw |
 | HRM false activations | Times a modifier went down in a `typing` recording because a key was down for its hold time. One keystroke can do it twice. The row is never graded, because a second key can add and remove modifiers and the replay does not see it | Never |
-| HRM key held alone | Whether every hold became a modifier. It also prints the slowest one, from the first press, which is the key's hold time | 20 holds |
+| HRM key held alone | Whether every hold became a modifier without typing its letter first. It also prints the slowest one, from the first press, which is the key's hold time | 20 holds |
 
 A row with too few strokes reads `inconclusive`, unless the errors already seen would cross the fail line over 100 taps or 50 keystrokes. Rows that the plan sets no limit for show `-`:
 
