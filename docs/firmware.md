@@ -174,7 +174,7 @@ Each half reports its own end of the link on its own console. `link_uart.c` read
 
 A build with `CONFIG_LINK_RADIO=y` carries the peripheral's keys over Bluetooth instead of the cable. The central stays on USB. Everything on either side of the Link is the same as with the cable. No board has run it, and nothing here is a measurement of a board.
 
-**One flag picks it.** `CONFIG_LINK_RADIO` turns on every Bluetooth option the link needs, so no build has half of them. `link_radio.c` fails a build that combines it with `CONFIG_FAKE_SCAN`, which never starts the link, or that undoes an option the link relies on. Two halves built with different links never hear each other, and no build can see that.
+**One flag picks it.** `CONFIG_LINK_RADIO` turns on every Bluetooth option the link needs, so no build has half of them. `link_radio.c` fails a build that combines it with `CONFIG_FAKE_SCAN`, which never starts the link, or that changes one of the options known to break the link. Two halves built with different links never hear each other, and no build can see that.
 
 **What a packet carries.** 28 bytes: the half id and 18 depths of 12 bits. The radio keeps packets apart and checks each one, so the sync byte and the CRC of the wire are not sent. Every packet is the full state of the half's keys, so a lost one is repaired by the next. With its headers a packet is 35 bytes, which is more than the 27 a Bluetooth connection starts with. The link raises that limit to 35 and no further. A payload split in two takes two connection events, which halves the rate. A limit of 69, the default of the stack, makes the controller refuse the 1 ms interval, because the longest packet each way would not fit it. Stage 6 measured 20-byte payloads, which fit the default. A 28-byte one is on the air for 200 us instead of 168 us. Whether that costs delivery is not measured. 20 bytes would leave less than 9 bits per key.
 
@@ -189,7 +189,7 @@ A build with `CONFIG_LINK_RADIO=y` carries the peripheral's keys over Bluetooth 
 
 The age is the time from a scan to its arrival at the central. The simulation assumes that a packet has to be in the radio 0.15 ms before an event to go out in it, that it arrives 0.5 ms after the start of that event, and that the sender learns of an acknowledgement 0.6 ms after the start of the event that carried it. Above about 0.85 ms, 2 in flight would drop to 67% and 3 would be needed. The real figure is not measured. Nordic's nRF Desktop also keeps 2 HID reports in flight, to send on every event.
 
-**When the link drops.** Merge reads the peripheral's keys at rest 20 ms after its last packet, as it does with the cable, so no key stays held. The link is lost after 1 s without a packet, and the halves then look for each other again.
+**When the link drops.** Merge reads the peripheral's keys at rest once its last packet is more than 20 ms old, as it does with the cable, so no key stays held. The link is lost after 1 s without a packet, and the halves then look for each other again.
 
 **When it comes back.** The packets that were in the radio when it faded arrive first, with depths from before the silence. A key released meanwhile would go down again and type a second time. So after a silence longer than 20 ms, Flow drops 3 packets: the 2 that can be in flight, and one scan that can have waited behind them. The scan in the packet after those is from after the silence, whatever the timing on either half. Flow starts again when two of them arrive more than 12 ms apart, so that this scan is recent too. That limit is above the 10 ms between the packets of a half in IDLE, and of a link before it has its 1 ms interval. It is not measured. A key held through the whole silence goes down again, as it does with the cable.
 
@@ -203,11 +203,12 @@ The age is the time from a scan to its arrival at the central. The simulation as
 **What has run.** The link has run in a simulator and on no board. The firmware's own `central.c`, `peripheral.c`, and link files, with made-up depths in place of the sensors, ran against each other in BabbleSim on Nordic's SoftDevice Controller built for it, both from nRF Connect SDK v3.2.1. The harness is not in the repository. It showed:
 
 - The halves pair, encrypt, and reach the 1 ms interval, and every scan then arrives. They do it again after a power cycle without pairing again.
-- The simulated radio encrypts what it sends. Of the 523 packets the size of a frame in one recording, none held a readable frame. In the same run without encryption 521 did.
+- The simulated radio encrypts what it sends. None of the 521 frames in one recording could be read. In the same run without encryption all of them could.
 - Fades of 35 to 300 ms release the keys and leave none held, and no key that went up during a fade types again. Neither does one when the link comes back in single packets 19 ms apart. With Flow's drop taken out, one does.
 - A link cut for 2 s is lost, and is back 0.3 s after the radio returns.
 - A paired half does not take a stranger, nor a half that uses its partner's address without the key.
-- A half whose flash refuses the key undoes the pairing. A central whose scan does not stop, or whose subscription does not start, tries again after 1 s.
+- A half with no partner drops a device that starts a pairing and does not finish it.
+- A half whose flash refuses the key undoes the pairing. A central whose scan does not stop, or whose subscription does not start, tries again after 1 s. The image that deletes a pairing says so when the flash still holds it.
 
 The pairing used Mbed TLS there, and uses Nordic's Oberon library on a board. The simulator has no model of the time code takes, of WiFi, or of distance. It shows that the protocol works, and says nothing about latency, delivery, or range on a board.
 
