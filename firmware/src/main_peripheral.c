@@ -7,6 +7,7 @@
  * keyboard.  Its USB device is the board's console alone.
  */
 
+#include "link.h"
 #include "peripheral.h"
 
 #include <zephyr/kernel.h>
@@ -34,7 +35,7 @@ int main(void)
         LOG_ERR("Peripheral failed to start: %d", err);
         return err;
     }
-    LOG_INF("Real scan: the %s half is the peripheral, and sends its keys on UART0",
+    LOG_INF("Real scan: the %s half is the peripheral, and sends its keys on " LINK_NAME,
             IS_ENABLED(CONFIG_HALF_RIGHT) ? "right" : "left");
 
     slot_us = k_ticks_to_us_floor64(k_uptime_ticks());

@@ -8,7 +8,7 @@
  *
  *   own keys:    he_scan_hw_run() ────────────────────────▸ merge_put()
  *                         └──▸ power_hw_scan() ──▸ the time to the next scan
- *   other half:  transport ──▸ handoff_put()                    │
+ *   other half:  link ───────▸ handoff_put()                    │
  *                              handoff_take() ──▸ merge_put()   │
  *                                                          merge_read()
  *
@@ -16,11 +16,12 @@
  * as a frame of that half.  The handoff listens for the other half and
  * drops a packet that carries the central's own half id.
  *
- * The transport calls back from an interrupt.  The nRF UARTE driver
- * raises that callback from the UARTE interrupt and, through its receive
- * timeout, from the system timer interrupt.  Both can preempt the scan
- * thread, so each handoff call runs under one spinlock.  Only
- * central_scan() touches the merge.
+ * The link calls back from a context that can preempt the scan thread
+ * (link.h), so each handoff call runs under one spinlock.  Over the cable
+ * it is an interrupt: the nRF UARTE driver raises the callback from the
+ * UARTE interrupt and, through its receive timeout, from the system timer
+ * interrupt.  Over the radio it is a cooperative thread, which the lock
+ * holds off as well.  Only central_scan() touches the merge.
  *
  * No board has run this module.  peripheral.h is the other end of the
  * link: the half that scans and sends.

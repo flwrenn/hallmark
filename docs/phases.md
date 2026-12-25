@@ -20,6 +20,8 @@ Peripheral half wireless, central half still USB to PC.
 
 [Stage 6](../prototyping/README.md#stage-6-llpm-wireless-parallel) of the prototyping plan ran LLPM between two SuperMinis at a true 1 ms interval, but no placement held 99.9% packet delivery in every window. The Stage 6 app can now change the link's channels while it runs, to avoid interference. Whether that raises delivery is not measured yet ([#95](https://github.com/flwrenn/hallmark/issues/95)).
 
+The firmware has the link. A build of both halves with `CONFIG_LINK_RADIO=y` sends the peripheral's keys over LLPM, encrypted, and the cable stays the default. No board has run it. [The radio link](firmware.md#the-radio-link) says how it works and what is not measured. The choice of channels is not in it.
+
 - BLE transport replacing UART
 - LLPM for low-latency connection
 - Power management, battery life optimization

@@ -29,9 +29,9 @@
  * Depth, not a raw reading, is what makes this rule possible: 0 means
  * rest for every key, and no raw reading does.
  *
- * Not reentrant.  The transport delivers packets in an interrupt, so
- * central.c hands each one to the scan thread through handoff.h, and
- * only that thread calls this module.
+ * Not reentrant.  The link delivers packets in a context that preempts the
+ * scan thread, so central.c hands each one to that thread through
+ * handoff.h, and only that thread calls this module.
  */
 
 #ifndef MERGE_H
@@ -114,7 +114,7 @@ void merge_init(struct merge *merge);
 /**
  * Take a half's newest depths.
  *
- * @frame   The half and its depths: a packet from the transport, or the
+ * @frame   The half and its depths: a packet from the link, or the
  *          central's own scan.
  * @now_ms  When the frame arrived, on the clock merge_read() is given.
  */
