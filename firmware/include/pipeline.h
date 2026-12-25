@@ -17,6 +17,11 @@
  *   pipeline_scan()        Raw readings, calibrated here.  The fake scan
  *                          enters here, and nothing else should.
  *
+ * A key that holds a modifier or a layer, or that still waits for a
+ * tap-hold decision, ignores the rapid trigger reversal
+ * (keymap_ignores_reversal()): it stays down while the finger eases on
+ * it, and goes up once it is back at PIPELINE_ACTUATION_ADC.
+ *
  * The keymap is fed in the order keymap.h asks for: the scan's time,
  * then a depth sample for every position still down from an earlier
  * scan, then this scan's releases, then its presses.  Within each step
@@ -42,7 +47,7 @@
  * keymap_config.c assumes; tuned during Stage 4.
  * ------------------------------------------------------------------ */
 
-/* Depth of the first press from rest: 1.0mm. */
+/* Depth of the first press from rest, and where a held modifier or layer key goes up: 1.0mm. */
 #define PIPELINE_ACTUATION_ADC 147
 
 /* Depth below which a key is fully released: 0.3mm. */

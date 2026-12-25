@@ -298,7 +298,7 @@ class Typing(Stage4):
         self.assertRow(rows[self.TIME], "-", "^0 in 700 ")
 
     def test_a_letter_that_turns_the_modifier_on_twice_counts_twice(self):
-        twice = [(1.6, 10), (1.35, 10), (1.6, 10), (0, 10), (0, 10)]
+        twice = [(1.4, 10), (0.97, 10), (1.4, 10), (0, 10), (0, 10)]
         rows = self.typed(100, LETTER, first=twice)
         self.assertRow(rows[self.DEPTH], "between", "^2 in 700 ")
 
@@ -332,6 +332,7 @@ class Typing(Stage4):
 class Holds(Stage4):
     DEPTH = "HRM activation speed, depth-based"
     TIME = "HRM activation speed, time-only 150 ms"
+    EARLY = "HRM modifier up before the finger lifts"
 
     def held(self, letter, hold, count=20, cpm=CPM, **reading):
         raw = counts(finger(*HANDS_OFF, *hold * count), cpm=cpm, **reading)
@@ -358,19 +359,20 @@ class Holds(Stage4):
         rows = self.held("t", [(1.1, 10), (1.1, 100), (0, 20), (0, 200)])
         self.assertRow(rows[self.DEPTH], "FAIL", "^0 of 20 holds became a modifier$")
 
+    def test_a_modifier_stays_down_under_a_relaxed_finger(self):
+        for eased in (3.4, 3.2, 1.8):
+            rows = self.held("t", [(3.4, 34), (eased, 10), (eased, 300), (0, 20), (0, 200)])
+            self.assertRow(rows[self.DEPTH], "PASS", "^20 of 20 ")
+            self.assertRow(rows[self.TIME], "-", "^20 of 20 .*slowest 150 ms")
+            self.assertRow(rows[self.EARLY], "-", "^by up to 0 ms$")
+
     def test_a_modifier_that_drops_under_a_relaxed_finger_is_reported(self):
-        early = "HRM modifier up before the finger lifts"
-        firm = self.held("t", [(3.4, 34), (3.4, 300), (0, 20), (0, 200)], sigma=2)
-        self.assertRow(firm[early], "-", "^by up to ([5-9]|10) ms$")
-        relaxed = self.held("t", [(3.4, 34), (3.2, 10), (3.2, 300), (0, 20), (0, 200)])
-        self.assertRow(relaxed[self.DEPTH], "PASS", "^20 of 20 ")
-        self.assertRow(relaxed[self.TIME], "-", "^20 of 20 .*slowest 150 ms")
-        self.assertRow(relaxed[early], "-", "^by up to 31[0-9] ms$")
-        flicked = self.held("t", [(3.4, 34), (3.2, 10), (3.4, 10), (3.4, 300), (0, 20), (0, 200)])
-        self.assertRow(flicked[early], "-", "^by up to 10 ms$")
-        lifted = self.held("t", [(3.4, 34), (3.4, 300), (1.45, 10), (1.45, 350), (1.85, 10),
-                                 (0, 12), (0, 100)])
-        self.assertRow(lifted[early], "-", "^by up to [5-9] ms$")
+        """The finger eases from 1.9 mm to past the actuation point, short of half way up."""
+        hold = [(1.9, 34), (1.9, 300)]
+        relaxed = self.held("t", [*hold, (0.97, 10), (0.97, 300), (0, 20), (0, 200)])
+        self.assertRow(relaxed[self.EARLY], "-", "^by up to 30[0-9] ms$")
+        lifted = self.held("t", [*hold, (0.6, 10), (0.6, 350), (1.1, 10), (0, 12), (0, 100)])
+        self.assertRow(lifted[self.EARLY], "-", "^by up to [01] ms$")
 
     def test_too_few_holds_are_not_graded(self):
         rows = self.held("t", [(3.4, 34), (3.4, 300), (0, 20), (0, 200)], count=19)
