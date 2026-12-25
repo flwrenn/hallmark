@@ -6,10 +6,13 @@
 
 #include <string.h>
 
-#define PKT_CRC16_INIT  0xFFFF
-#define PKT_HALF_INDEX  1
-#define PKT_DEPTH_INDEX 2
-#define PKT_CRC_INDEX   (PKT_SIZE - 2)
+#define PKT_CRC16_INIT    0xFFFF
+#define PKT_PAYLOAD_INDEX 1
+#define PKT_CRC_INDEX     (PKT_SIZE - 2)
+
+/* Inside the payload. */
+#define PKT_HALF_INDEX  0
+#define PKT_DEPTH_INDEX 1
 
 /*
  * One byte at a time, without a table: the five steps below leave crc as
@@ -35,9 +38,8 @@ static uint16_t clamp_depth(uint16_t depth)
     return depth > PKT_DEPTH_MAX ? PKT_DEPTH_MAX : depth;
 }
 
-void pkt_pack(const struct pkt_frame *frame, uint8_t out[PKT_SIZE])
+void pkt_payload_pack(const struct pkt_frame *frame, uint8_t out[PKT_PAYLOAD_SIZE])
 {
-    out[0] = PKT_SYNC;
     out[PKT_HALF_INDEX] = (uint8_t)frame->half;
     for (int pair = 0; pair < PKT_KEY_COUNT / 2; pair++) {
         uint16_t first = clamp_depth(frame->depth[2 * pair]);
@@ -48,6 +50,12 @@ void pkt_pack(const struct pkt_frame *frame, uint8_t out[PKT_SIZE])
         bytes[1] = (uint8_t)((first >> 8) | ((second & 0x0F) << 4));
         bytes[2] = (uint8_t)(second >> 4);
     }
+}
+
+void pkt_pack(const struct pkt_frame *frame, uint8_t out[PKT_SIZE])
+{
+    out[0] = PKT_SYNC;
+    pkt_payload_pack(frame, &out[PKT_PAYLOAD_INDEX]);
 
     uint16_t crc = pkt_crc16(out, PKT_CRC_INDEX);
 
@@ -55,14 +63,8 @@ void pkt_pack(const struct pkt_frame *frame, uint8_t out[PKT_SIZE])
     out[PKT_CRC_INDEX + 1] = (uint8_t)(crc >> 8);
 }
 
-enum pkt_status pkt_unpack(const uint8_t in[PKT_SIZE], struct pkt_frame *frame)
+enum pkt_status pkt_payload_unpack(const uint8_t in[PKT_PAYLOAD_SIZE], struct pkt_frame *frame)
 {
-    if (in[0] != PKT_SYNC) {
-        return PKT_ERR_SYNC;
-    }
-    if (pkt_crc16(in, PKT_CRC_INDEX) != (in[PKT_CRC_INDEX] | (in[PKT_CRC_INDEX + 1] << 8))) {
-        return PKT_ERR_CRC;
-    }
     if (in[PKT_HALF_INDEX] >= PKT_HALVES) {
         return PKT_ERR_HALF;
     }
@@ -75,6 +77,17 @@ enum pkt_status pkt_unpack(const uint8_t in[PKT_SIZE], struct pkt_frame *frame)
         frame->depth[2 * pair + 1] = (uint16_t)((bytes[1] >> 4) | (bytes[2] << 4));
     }
     return PKT_OK;
+}
+
+enum pkt_status pkt_unpack(const uint8_t in[PKT_SIZE], struct pkt_frame *frame)
+{
+    if (in[0] != PKT_SYNC) {
+        return PKT_ERR_SYNC;
+    }
+    if (pkt_crc16(in, PKT_CRC_INDEX) != (in[PKT_CRC_INDEX] | (in[PKT_CRC_INDEX + 1] << 8))) {
+        return PKT_ERR_CRC;
+    }
+    return pkt_payload_unpack(&in[PKT_PAYLOAD_INDEX], frame);
 }
 
 void pkt_parser_init(struct pkt_parser *parser)

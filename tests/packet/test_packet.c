@@ -308,6 +308,44 @@ void test_unpack_leaves_frame_untouched_on_error(void)
 }
 
 /* --------------------------------------------------------------------- */
+/* Tests: payload                                                        */
+/* --------------------------------------------------------------------- */
+
+void test_a_packet_is_its_payload_between_a_sync_byte_and_a_crc(void)
+{
+    uint8_t payload[PKT_PAYLOAD_SIZE];
+    uint8_t pkt[PKT_SIZE];
+
+    pkt_payload_pack(&frame_a, payload);
+    pkt_pack(&frame_a, pkt);
+
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(&pkt[1], payload, PKT_PAYLOAD_SIZE);
+}
+
+void test_a_payload_round_trips(void)
+{
+    uint8_t payload[PKT_PAYLOAD_SIZE];
+    struct pkt_frame out;
+
+    pkt_payload_pack(&frame_b, payload);
+
+    TEST_ASSERT_EQUAL_INT(PKT_OK, pkt_payload_unpack(payload, &out));
+    assert_frame_equal(&frame_b, &out);
+}
+
+void test_a_payload_of_an_unknown_half_leaves_the_frame_untouched(void)
+{
+    uint8_t payload[PKT_PAYLOAD_SIZE];
+    struct pkt_frame out = frame_b;
+
+    pkt_payload_pack(&frame_a, payload);
+    payload[0] = PKT_HALVES;
+
+    TEST_ASSERT_EQUAL_INT(PKT_ERR_HALF, pkt_payload_unpack(payload, &out));
+    assert_frame_equal(&frame_b, &out);
+}
+
+/* --------------------------------------------------------------------- */
 /* Tests: byte-stream parser                                             */
 /* --------------------------------------------------------------------- */
 
@@ -423,6 +461,10 @@ int main(void)
     RUN_TEST(test_wrong_sync_rejected);
     RUN_TEST(test_unknown_half_rejected_even_with_valid_crc);
     RUN_TEST(test_unpack_leaves_frame_untouched_on_error);
+
+    RUN_TEST(test_a_packet_is_its_payload_between_a_sync_byte_and_a_crc);
+    RUN_TEST(test_a_payload_round_trips);
+    RUN_TEST(test_a_payload_of_an_unknown_half_leaves_the_frame_untouched);
 
     RUN_TEST(test_parser_single_packet);
     RUN_TEST(test_parser_back_to_back_packets);

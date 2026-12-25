@@ -41,6 +41,7 @@ set(ALGO_SOURCES
     ${FIRMWARE_SRC_DIR}/pipeline.c
     ${FIRMWARE_SRC_DIR}/merge.c
     ${FIRMWARE_SRC_DIR}/handoff.c
+    ${FIRMWARE_SRC_DIR}/flow.c
 )
 
 if(ALGO_SOURCES)
@@ -73,6 +74,7 @@ add_subdirectory(consumer_report)
 add_subdirectory(pipeline)
 add_subdirectory(merge)
 add_subdirectory(handoff)
+add_subdirectory(flow)
 add_subdirectory(halves)
 add_subdirectory(fake_scan)
 
