@@ -47,7 +47,7 @@ A build is one role. `CONFIG_ROLE_CENTRAL`, the default, or `CONFIG_ROLE_PERIPHE
 | Module | Runs On | Purpose | Source |
 |--------|---------|---------|--------|
 | Transport | All | Phase 1 UART link between halves. Owns one UART through the async API: sends a packed frame by DMA, and receives by DMA into rotating one-packet buffers whose bytes go to the Packet parser, which calls back with each valid packet from an interrupt. Restarts reception after a line error and counts frames, rejected candidates, line errors, restarts the driver refused, and refused sends. Central receives through it in the default build, and Peripheral sends through it with `transport_send()`. The Stage 3 instrument (`prototyping/stage3-uart/`) was its first user. Planned: BLE (Phase 2). | `transport.c` |
-| Link | All | This board's end of the wire between the halves. Gives UART0 to Transport, and says which half the board is: `CONFIG_HALF_LEFT` or `CONFIG_HALF_RIGHT`. The default is left on the central and right on the peripheral. The peripheral sends its own half id, and the central listens for the other half's. `link.c` fails a build whose console is UART0, or whose UART0 is not at the link's 1 Mbaud, unless `CONFIG_FAKE_SCAN=y`. The base board variant with its default console is such a build. No board has run it. | `link.c` |
+| Link | All | This board's end of the wire between the halves. Gives UART0 to Transport, and says which half the board is: `CONFIG_HALF_LEFT` or `CONFIG_HALF_RIGHT`. The default is left on the central and right on the peripheral. The peripheral sends its own half id, and the central listens for the other half's. Logs the link's faults from Transport's counters every 5 s. See [What the link logs](#what-the-link-logs). `link.c` fails a build whose console is UART0, or whose UART0 is not at the link's 1 Mbaud, unless `CONFIG_FAKE_SCAN=y`. The base board variant with its default console is such a build. No board has run it. | `link.c` |
 | HE Scan driver | Each half | Runs the HE Scan plan on the SAADC registers and the MUX address lines: three CD74HC4051 outputs on AIN0, AIN5, and AIN7, and shared address lines on P0.17, P0.20, and P0.22, the Stage 5 assignment in `firmware/app.overlay`. As in the Stage 2 instrument (`prototyping/stage2-mux/`), the address changes in one OUT register write and the settle delay counts from that write. It polls the SAADC with the CPU awake. The PPI chain (#22) is not built. It owns the SAADC, so the Zephyr ADC driver stays off. Central runs it on the central's own keys in the default build, and Peripheral runs it on its keys. No board has run it. See [HE Scan: not measured](#he-scan-not-measured). | `he_scan_hw.c` |
 | Central | Central | One scan of all 36 key positions. Runs the HE Scan driver on the central's own keys, receives the other half through Transport, and joins the two in Merge. Owns the Merge state, the Handoff, and the spinlock around it, and starts the Link. Each scan ends with the Power driver's step for the central's own keys and returns the time to the next scan. `main.c` calls `central_init()` and `central_scan()` in the default build, and neither in a build with `CONFIG_FAKE_SCAN=y`. No board has run it. See [Joining the halves](#joining-the-halves). | `central.c` |
 | Peripheral | Peripheral | One scan of the peripheral's 18 keys, sent to the central. Runs the HE Scan driver, writes the scan's frame with `he_scan_frame()`, and starts its send with `transport_send()`. The link is one way, so it gives the Link no callback. A scan whose send Transport refuses is not sent again, because the next scan sends newer depths. After the send starts, each scan takes the Power driver's step and returns the time to the next scan. The cable of the link powers the peripheral, so that time is the 1 ms of ACTIVE. `main_peripheral.c` calls `peripheral_init()` and `peripheral_scan()` in a build with `CONFIG_ROLE_PERIPHERAL=y`. `tests/halves/` runs the same pure calls on the host, from a scan's samples to the scan the central reads, with a half that has slowed. No board has run it. See [Joining the halves](#joining-the-halves). | `peripheral.c` |
@@ -139,7 +139,7 @@ When the Power Manager joined the scan loops, the UF2 builds used 64528 B of fla
 Not built or not measured:
 
 - **The peripheral on a board.** No board has run the peripheral. `peripheral.c`, `link.c`, and the UART driver's send are compiled and nothing more. `tests/halves/` covers the pure calls. Two halves have not shared a link.
-- **A send that is refused.** `transport_send()` refuses a packet while the one before it is on the wire, which takes 310 us. At every period of `power_default_config` the wire is idle by the next scan. Scans that catch up after a delay follow each other at the scan time, so a scan shorter than 310 us would lose every second packet of such a run. The scan time is not measured (#21). Transport counts each refusal as `tx_busy`, and nothing in the firmware reports its counters.
+- **A send that is refused.** `transport_send()` refuses a packet while the one before it is on the wire, which takes 310 us. At every period of `power_default_config` the wire is idle by the next scan. Scans that catch up after a delay follow each other at the scan time, so a scan shorter than 310 us would lose every second packet of such a run. The scan time is not measured (#21). Transport counts each refusal as `tx_busy`, and the peripheral logs that count when it rises.
 - **The peripheral's scan rate.** 1 ms. The Power Manager sets it, and holds a wired peripheral in ACTIVE. See [Power Manager: not built or not measured](#power-manager-not-built-or-not-measured).
 - **The time interrupts are off.** `central_scan()` and the Transport callback each turn interrupts off around one Handoff call. The time that takes on the nRF52840 is not measured.
 - **The scan period and its jitter.** No board has run the schedule. `he_scan_hw_run()` blocks for the scan. Whether 18 keys fit Stage 2's 500 us budget is open (#21), and the time the Pipeline takes on the nRF52840 is not measured.
@@ -149,6 +149,23 @@ Not built or not measured:
 - **The timeout.** 20 ms has no measurement behind it. Stage 3's `max_gap_us` on a healthy link is the number to hold it against, and BLE (Phase 2) will have gaps of its own.
 - **CRC time.** The CRC runs over 29 bytes in the interrupt that delivers each packet. Its cost on the nRF52840 is not measured.
 - **The right half's key order.** Merge takes either half from either source. A right half whose PCB mirrors the left one gets its own `he_scan_key_map`, not a second position table. `he_scan_key_map` is one table today, so both halves scan with the same map.
+
+#### What the link logs
+
+Each half reports its own end of the link on its own console. `link.c` reads the Transport counters every 5 s, in a thread below the scan thread, so a report waits for a scan and does not delay one. A half logs at most four lines in 5 s. A healthy link logs nothing, except perhaps a count or two from the moment the halves start.
+
+| Line | Counter | Logged | Where it can appear |
+|------|---------|--------|---------------------|
+| `Reception is off until a reset: the UART refused to restart` | `rx_restart_failed` | Every 5 s from then on. Nothing retries a restart. | Either half |
+| `No packet from the other half in 5000 ms` | `frames` has not risen | Every 5 s until a packet arrives | Central |
+| `UART line errors: N since start` | `rx_errors` | When it has risen | Either half |
+| `Rejected packet candidates: N since start` | `rejected` | When it has risen | Either half |
+| `Refused sends: N since start` | `tx_busy` | When it has risen | Peripheral |
+
+- **An unplugged cable.** RX has a pull-up, so the line idles high and raises no error. The central's `No packet` line is the only sign of it.
+- **The peripheral's own reception.** The central sends nothing, but the peripheral's UART still listens. A line about errors or reception there says that the wire from the central is bad. The packets to the central use the other wire.
+- **What it does not see.** A packet that carries the central's own half id counts as a packet, so two boards built as the same half log nothing.
+- **Not run.** No board has logged any of these lines.
 
 ### Stand-ins
 

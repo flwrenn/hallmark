@@ -8,7 +8,12 @@
 
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
+#include <zephyr/kernel.h>
+#include <zephyr/logging/log.h>
 #include <zephyr/sys/util.h>
+#include <stdint.h>
+
+LOG_MODULE_REGISTER(link, LOG_LEVEL_INF);
 
 #define LINK_NODE DT_NODELABEL(uart0)
 
@@ -36,9 +41,62 @@ BUILD_ASSERT(IS_ENABLED(CONFIG_FAKE_SCAN) || DT_PROP(LINK_NODE, current_speed) =
              "firmware/boards/supermini_nrf52840_nrf52840_uf2.overlay, which gives UART0 the "
              "link's pins and rate.");
 
+#define LINK_REPORT_EVERY_MS   5000
+#define LINK_REPORT_STACK_SIZE 1024
+
+/* Below the scan thread, so a report waits for a scan and never delays one. */
+#define LINK_REPORT_PRIORITY K_LOWEST_APPLICATION_THREAD_PRIO
+
 static const struct device *const link_uart = DEVICE_DT_GET(LINK_NODE);
+static struct k_thread report_thread;
+static K_KERNEL_STACK_DEFINE(report_stack, LINK_REPORT_STACK_SIZE);
+
+static void report_rise(const char *fault, uint32_t count, uint32_t *logged)
+{
+    if (count != *logged) {
+        LOG_WRN("%s: %u since start", fault, count);
+        *logged = count;
+    }
+}
+
+/*
+ * A counter is logged when it has risen since the last report.  The two
+ * lines about reception describe a state that lasts, so they repeat for
+ * a console opened after the link broke.  Only the central is sent
+ * packets, so only there does their absence show a fault.
+ */
+static void report(void *p1, void *p2, void *p3)
+{
+    struct transport_stats logged = {0};
+    struct transport_stats now;
+
+    ARG_UNUSED(p1);
+    ARG_UNUSED(p2);
+    ARG_UNUSED(p3);
+
+    while (1) {
+        k_msleep(LINK_REPORT_EVERY_MS);
+        transport_stats_get(&now);
+        report_rise("Rejected packet candidates", now.rejected, &logged.rejected);
+        report_rise("UART line errors", now.rx_errors, &logged.rx_errors);
+        report_rise("Refused sends", now.tx_busy, &logged.tx_busy);
+        if (now.rx_restart_failed != 0) {
+            LOG_ERR("Reception is off until a reset: the UART refused to restart");
+        } else if (IS_ENABLED(CONFIG_ROLE_CENTRAL) && now.frames == logged.frames) {
+            LOG_WRN("No packet from the other half in %d ms", LINK_REPORT_EVERY_MS);
+        }
+        logged.frames = now.frames;
+    }
+}
 
 int link_init(transport_frame_cb on_frame)
 {
-    return transport_init(link_uart, on_frame);
+    int err = transport_init(link_uart, on_frame);
+
+    if (err != 0) {
+        return err;
+    }
+    k_thread_create(&report_thread, report_stack, K_KERNEL_STACK_SIZEOF(report_stack), report, NULL,
+                    NULL, NULL, LINK_REPORT_PRIORITY, 0, K_NO_WAIT);
+    return 0;
 }
