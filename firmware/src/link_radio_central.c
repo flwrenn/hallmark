@@ -230,7 +230,7 @@ static void on_mtu(struct bt_conn *conn, uint8_t err, struct bt_gatt_exchange_pa
     ARG_UNUSED(exchanged);
 
     if (err != 0 || bt_gatt_get_mtu(conn) < LINK_RADIO_ATT_MTU) {
-        link_radio_give_up(conn, "size the packets", err);
+        link_radio_give_up(conn, "size the packets", err != 0 ? err : -EMSGSIZE);
         return;
     }
     params = (struct bt_gatt_discover_params){
