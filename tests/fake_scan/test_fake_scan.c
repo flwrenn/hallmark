@@ -13,6 +13,9 @@
 #include "boot_report.h"
 #include "consumer_report.h"
 #include "fake_scan.h"
+#include "he_scan.h"
+#include "merge.h"
+#include "packet.h"
 #include "pipeline.h"
 #include "unity.h"
 
@@ -112,6 +115,40 @@ static void run_for_ms(enum fake_scan_script script, uint32_t duration_ms,
     for (scan_ms = 0; scan_ms < duration_ms; scan_ms += scan_interval_ms) {
         fake_scan_read(script, scan_ms, raw);
         pipeline_scan(&pl, raw, scan_ms, host_receive);
+    }
+}
+
+/*
+ * Two bare boards: the half plays script, the central's own half rests,
+ * and the merge joins their frames as central_scan() does.
+ */
+static void run_two_halves_for_ms(enum fake_scan_script script, enum pkt_half half,
+                                  enum he_scan_averaging averaging, uint32_t duration_ms)
+{
+    const enum pkt_half central = half == PKT_HALF_LEFT ? PKT_HALF_RIGHT : PKT_HALF_LEFT;
+    struct he_scan_config cfg = he_scan_default_config;
+    int16_t samples[HE_SCAN_FRAME_SAMPLES_MAX];
+    uint16_t depth[KEYMAP_KEYS];
+    struct he_scan scans[PKT_HALVES];
+    struct he_scan_result result;
+    struct pkt_frame frame;
+    struct merge merge;
+
+    cfg.averaging = averaging;
+    merge_init(&merge);
+    he_scan_init(&scans[half], &cfg);
+    he_scan_init(&scans[central], &cfg);
+    for (scan_ms = 0; scan_ms < duration_ms; scan_ms++) {
+        fake_scan_samples(script, scan_ms, half, &scans[half].plan, samples);
+        he_scan_update(&scans[half], samples, &result);
+        he_scan_frame(&result, half, &frame);
+        merge_put(&merge, &frame, scan_ms);
+        fake_scan_samples(FAKE_SCAN_AT_REST, scan_ms, central, &scans[central].plan, samples);
+        he_scan_update(&scans[central], samples, &result);
+        he_scan_frame(&result, central, &frame);
+        merge_put(&merge, &frame, scan_ms);
+        merge_read(&merge, scan_ms, depth);
+        pipeline_scan_depth(&pl, depth, scan_ms, host_receive);
     }
 }
 
@@ -245,6 +282,26 @@ void test_keys_rest_at_readings_of_their_own(void)
 
 /* --------------------------------------------------------------------- */
 
+void test_the_right_half_alone_types_hello(void)
+{
+    run_two_halves_for_ms(FAKE_SCAN_TYPING_RIGHT, PKT_HALF_RIGHT, HE_SCAN_AVG_BURST,
+                          2 * FAKE_SCAN_PERIOD_MS);
+
+    TEST_ASSERT_EQUAL_STRING("hellohello", typed);
+    TEST_ASSERT_FALSE(modifier_seen);
+    assert_nothing_held();
+}
+
+void test_the_left_half_alone_types_draft(void)
+{
+    run_two_halves_for_ms(FAKE_SCAN_TYPING_LEFT, PKT_HALF_LEFT, HE_SCAN_AVG_SOFTWARE,
+                          2 * FAKE_SCAN_PERIOD_MS);
+
+    TEST_ASSERT_EQUAL_STRING("draftdraft", typed);
+    TEST_ASSERT_FALSE(modifier_seen);
+    assert_nothing_held();
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -262,6 +319,8 @@ int main(void)
     RUN_TEST(test_a_slower_scan_runs_the_same_mute_check);
 
     RUN_TEST(test_keys_rest_at_readings_of_their_own);
+    RUN_TEST(test_the_right_half_alone_types_hello);
+    RUN_TEST(test_the_left_half_alone_types_draft);
 
     return UNITY_END();
 }

@@ -10,7 +10,6 @@ target_sources(app PRIVATE
   src/flow.c
   src/calibration.c
   src/he_scan.c
-  src/he_scan_hw.c
   src/power.c
   src/power_hw.c
 )
@@ -31,6 +30,7 @@ target_sources_ifdef(CONFIG_ROLE_CENTRAL app PRIVATE
   src/merge.c
   src/handoff.c
   src/central.c
+  src/arrivals.c
   src/fake_scan.c
   src/hid.c
 )
@@ -39,6 +39,14 @@ target_sources_ifdef(CONFIG_ROLE_PERIPHERAL app PRIVATE
   src/main_peripheral.c
   src/peripheral.c
 )
+
+# CONFIG_FAKE_HALF puts made-up samples in place of the SAADC.
+if(CONFIG_FAKE_HALF)
+  target_sources(app PRIVATE src/he_scan_fake.c)
+  target_sources_ifdef(CONFIG_ROLE_PERIPHERAL app PRIVATE src/fake_scan.c src/merge.c)
+else()
+  target_sources(app PRIVATE src/he_scan_hw.c)
+endif()
 
 # CONFIG_LINK_UART or CONFIG_LINK_RADIO picks what is behind link.h.  The
 # radio has an end for each role.

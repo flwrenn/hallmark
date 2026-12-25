@@ -7,6 +7,7 @@
  * keyboard.  Its USB device is the board's console alone.
  */
 
+#include "he_scan_hw.h"
 #include "link.h"
 #include "peripheral.h"
 
@@ -35,7 +36,7 @@ int main(void)
         LOG_ERR("Peripheral failed to start: %d", err);
         return err;
     }
-    LOG_INF("Real scan: the %s half is the peripheral, and sends its keys on " LINK_NAME,
+    LOG_INF(HE_SCAN_HW_NAME ": the %s half is the peripheral, and sends its keys on " LINK_NAME,
             IS_ENABLED(CONFIG_HALF_RIGHT) ? "right" : "left");
 
     slot_us = k_ticks_to_us_floor64(k_uptime_ticks());

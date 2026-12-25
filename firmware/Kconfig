@@ -103,6 +103,18 @@ config FAKE_SCAN
 	  nothing wired to it, where the real scan would read floating inputs.
 	  Leave it off for a board that has its keys.
 
+config FAKE_HALF
+	bool "Made-up keys stand in for this half's sensors"
+	depends on !FAKE_SCAN
+	help
+	  Tests the link on two boards with nothing wired to them.  Each board
+	  makes up the samples of its own keys, and everything after the SAADC
+	  is the real firmware.  The peripheral types a word with its own keys
+	  every 5 seconds, "hello" as the right half and "draft" as the left.
+	  The central's keys rest, so whatever the host receives has crossed
+	  the link.  Set it on both halves.  Leave it off for a half that has
+	  its keys.
+
 config FAKE_SCAN_MUTE_CHECK
 	bool "Fake scan taps Mute twice after each \"hallmark \""
 	depends on FAKE_SCAN
