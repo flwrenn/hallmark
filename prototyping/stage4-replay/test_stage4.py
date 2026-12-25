@@ -292,11 +292,11 @@ class Typing(Stage4):
                           self.sentences(times, letter, **reading))
 
     def test_quick_letters_are_no_modifier_at_any_depth_and_still_no_pass(self):
-        """The replay cannot see a modifier that a second key decides, so it never says PASS."""
+        """The replay cannot see a modifier that a second key decides."""
         for letter in (LETTER, TAP):
             rows = self.typed(100, letter, sigma=2)
             self.assertRow(rows[self.FIRMWARE], "inconclusive",
-                           '^0 in 700 home row keystrokes of "the cat sat", without those a second')
+                           '^0 in 700 home row keystrokes of "the cat sat" by time alone')
             self.assertRow(rows[self.TIME], "-", "^0 in 700 ")
 
     def test_a_letter_that_turns_the_modifier_on_twice_counts_twice(self):
@@ -304,18 +304,19 @@ class Typing(Stage4):
         rows = self.typed(100, LETTER, first=twice)
         self.assertRow(rows[self.FIRMWARE], "inconclusive", "^2 in 700 ")
 
-    def test_lingering_letters_fail_time_alone_before_the_firmware_rule(self):
+    def test_lingering_letters_count_but_do_not_fail(self):
+        """In the firmware, a letter of the same hand would have made them letters."""
         def lingering(ms):
             return [(1.1, 5), (1.1, ms), (0, 5), (0, 5)]
 
         rows = self.typed(10, lingering(155))
         self.assertRow(rows[self.FIRMWARE], "inconclusive", "^0 in 70 ")
         self.assertRow(rows[self.TIME], "-", "^70 in 70 ")
-        self.assertRow(self.typed(10, lingering(260))[self.FIRMWARE], "FAIL", "^70 in 70 ")
+        self.assertRow(self.typed(10, lingering(260))[self.FIRMWARE], "inconclusive", "^70 in 70 ")
 
-    def test_one_finger_past_its_own_time_fails_alone(self):
+    def test_one_finger_past_its_own_time_counts_alone(self):
         letter = [(1.1, 5), (1.1, 185), (0, 5), (0, 5)]
-        self.assertRow(self.typed(10, letter)[self.FIRMWARE], "FAIL", "^30 in 70 ")
+        self.assertRow(self.typed(10, letter)[self.FIRMWARE], "inconclusive", "^30 in 70 ")
         rows = self.typed(10, letter, "--try", "t=1.2/220")
         self.assertRow(rows[self.FIRMWARE], "inconclusive", "^0 in 70 ")
 
