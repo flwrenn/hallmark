@@ -77,10 +77,38 @@ static enum bt_security_err on_pairing_request(struct bt_conn *conn,
     return BT_SECURITY_ERR_SUCCESS;
 }
 
+static int note_stored(const char *key, size_t len, settings_read_cb read_cb, void *cb_arg,
+                       void *param)
+{
+    bool *stored = param;
+
+    ARG_UNUSED(key);
+    ARG_UNUSED(len);
+    ARG_UNUSED(read_cb);
+    ARG_UNUSED(cb_arg);
+
+    *stored = true;
+    return 1;
+}
+
+static bool pairing_is_stored(void)
+{
+    bool stored = false;
+
+    (void)settings_load_subtree_direct("bt/keys", note_stored, &stored);
+    return stored;
+}
+
+/*
+ * The stack reports a pairing the same way when the flash did not take its
+ * key.  Such a half would have no partner after its next power-up, and
+ * would take the first device it meets, so the pairing is undone here.
+ */
 static void on_paired(struct bt_conn *conn, bool bonded)
 {
-    if (!bonded) {
+    if (!bonded || !pairing_is_stored()) {
         link_radio_give_up(conn, "store the pairing", -EIO);
+        (void)bt_unpair(BT_ID_DEFAULT, NULL);
         return;
     }
     paired = true;
