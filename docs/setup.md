@@ -226,16 +226,23 @@ Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
 Two SuperMinis with nothing wired to them can test the link between the halves. `CONFIG_FAKE_HALF=y` makes up the samples of each board's own keys, and the rest is the real firmware. No board has run these steps.
 
-1. Build both halves:
+1. Build both halves for the link you test. For the radio:
 
    ```sh
    west build -d build/link-central -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_FAKE_HALF=y
    west build -d build/link-peripheral -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_FAKE_HALF=y -DCONFIG_ROLE_PERIPHERAL=y
    ```
 
-   For the cable link, leave out `-DCONFIG_LINK_RADIO=y` and use two other directories. A build directory keeps every option it was once given, even when a later command leaves the option out.
+   For the cable:
 
-2. Flash `build/link-central/firmware/zephyr/zephyr.uf2` to one board and `build/link-peripheral/firmware/zephyr/zephyr.uf2` to the other, as in [section 7](#7-flash-via-uf2). Disconnect the first board before you connect the second. A board starts as soon as it is flashed, and a central with its peripheral types into whatever window has the focus. For the cable link, join D1 of the peripheral to D0 of the central, and GND to GND.
+   ```sh
+   west build -d build/cable-central -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_FAKE_HALF=y
+   west build -d build/cable-peripheral -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_FAKE_HALF=y -DCONFIG_ROLE_PERIPHERAL=y
+   ```
+
+   Each image needs a directory of its own. A build directory keeps every option it was once given, even when a later command leaves the option out.
+
+2. Flash the image of the central to one board and the image of the peripheral to the other, as in [section 7](#7-flash-via-uf2). For the radio they are `build/link-central/firmware/zephyr/zephyr.uf2` and `build/link-peripheral/firmware/zephyr/zephyr.uf2`, and for the cable the same files under `build/cable-central` and `build/cable-peripheral`. Disconnect the first board before you connect the second. A board starts as soon as it is flashed, and a central with its peripheral types into whatever window has the focus. For the cable link, join D1 of the peripheral to D0 of the central, and GND to GND.
 3. With the peripheral disconnected, connect the central over USB and open its console, as in [section 8](#8-verify-serial-output-optional). With one board connected there is one port to choose. Leave the console open.
 4. Open an empty text file, and leave the keyboard focus in it.
 5. Connect the peripheral over USB. The central logs that it found the other half, and `hello` arrives in the text file every 5 seconds. Every letter comes from the peripheral:
@@ -246,12 +253,12 @@ Two SuperMinis with nothing wired to them can test the link between the halves. 
    <inf> central: Link: 5000 packets in 5000 ms, longest gap 1 ms
    ```
 
-   Over the cable only the last of these lines appears. The peripheral has a console of its own, on a second port.
+   Over the cable only the last of these lines appears. If one of the others does, the board has the image for the radio. The peripheral has a console of its own, on a second port.
 
 How to read the count, which the central logs every 5 seconds:
 
 - **About 5000 packets and a gap of 1 or 2 ms** is what a healthy link shows. A few packets more or fewer can be the edge of a report or lost packets, and one report cannot tell which. The first count is lower, because it includes the time before the halves were connected. Over the radio its gap is about 10 ms, because the link starts at a 10 ms interval. Until the first packet arrives, every report says 0 packets and a gap of 0 ms.
-- **Clearly fewer packets, report after report,** are lost ones, or an interval above 1 ms. While a link that was up is down, the count is 0, and the gap grows from one report to the next.
+- **Clearly fewer packets, report after report,** are lost ones, or an interval above 1 ms. When a link that was up goes down, the next report still counts the packets from before. Each report after that shows 0 packets and a longer gap.
 - **A gap above 20 ms** can release every key of the half. The central releases them when it scans more than 20 ms after the last packet. Then a letter that was tapped inside the gap is missing, and a letter that was down before the gap and is still down after it can come twice, because the key goes down again. A finished keyboard does the same. Each tap of this build lasts 40 ms.
 - **Over the radio** the count leaves out the packets that the central drops after such a gap. They are 3 when the link comes back at once, and more when it comes back in pieces, more than 12 ms apart. The gap includes that time.
 
@@ -263,9 +270,9 @@ What to try over the radio, and what to look for:
 | Unplug both, and repeat steps 3 to 5 | The central logs `Looking for the paired half` and `Link up`, without `Paired` |
 | Start the peripheral on a battery, with no USB cable in from the start | `hello` comes as before. If it comes only once USB is plugged in, one possible cause is a wait for USB power at the start ([Power Manager: not built or not measured](firmware.md#power-manager-not-built-or-not-measured)) |
 | Run the peripheral from a battery, and move it around | How the count and the longest gap change with the place. They need not get worse steadily with distance |
-| Make the peripheral forget the central, as below | The central logs `Refused a half that does not hold the key`, again and again. Disconnect the peripheral, make the central forget too, and repeat steps 3 to 5. The central then logs `Paired` |
+| Make the peripheral forget the central, as below | The central logs `Refused a half that does not hold the key`, again and again. Disconnect the peripheral, from its battery too, make the central forget too, and repeat steps 3 to 5. The central then logs `Paired` |
 
-To make a half forget its partner, flash an image that forgets, let it run for a second, and then flash the image from step 1 again. It forgets at its start, and logs `Pairing forgotten` on its own console. The image that forgets needs a build directory of its own. In the directory of step 1 the option would stay on, and that image would keep the link off. Keep `-DCONFIG_FAKE_HALF=y` here too. Without it the central reads its floating inputs and can type anything:
+To make a half forget its partner, flash an image that forgets, let it run for a second, and then flash the image from step 1 again. It forgets at its start. Its own console shows `Pairing forgotten`, about 4 seconds after the start. The image that forgets needs a build directory of its own. In the directory of step 1 the option would stay on, and that image would keep the link off. Keep `-DCONFIG_FAKE_HALF=y` here too. Without it the central reads its floating inputs and can type anything:
 
 ```sh
 west build -d build/link-central-forget -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_FAKE_HALF=y -DCONFIG_LINK_RADIO_FORGET=y
