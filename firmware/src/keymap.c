@@ -13,6 +13,9 @@
 /* What combo_for_oldest returns while later presses could still complete a combo. */
 #define COMBO_WAIT (-2)
 
+/* What waiting_press returns for a position with no press in the queue. */
+#define NOT_WAITING (-1)
+
 _Static_assert(KEYMAP_LAYERS <= 16, "layer masks are 16 bits wide");
 _Static_assert(KEYMAP_MAX_REPORTS <= UINT8_MAX, "report counts are 8 bits wide");
 _Static_assert(KEYMAP_KEYS <= 64, "position sets are 64 bits wide");
@@ -269,11 +272,11 @@ static struct keymap_hold macro_hold(struct keymap_state *km, unsigned int id)
 }
 
 /*
- * What an action holds from the moment its press applies.  The one
- * place action kinds are told apart.  KM_TG holds nothing: it flips its
- * layer here instead.  KM_TH and KM_HRM hold their tap key, or once
- * decision is HRM_HOLD, the layer in bits 8-11 or the modifier in bits
- * 8-10.  KM_UC holds nothing: it starts typing its codepoint here.
+ * What an action holds from the moment its press applies.  KM_TG holds
+ * nothing: it flips its layer here instead.  KM_TH and KM_HRM hold their
+ * tap key, or once decision is HRM_HOLD, the layer in bits 8-11 or the
+ * modifier in bits 8-10.  KM_UC holds nothing: it starts typing its
+ * codepoint here.
  */
 static struct keymap_hold press_action(struct keymap_state *km, uint16_t action,
                                        enum hrm_action decision)
@@ -678,15 +681,15 @@ static void push(struct keymap_state *km, struct keymap_event event, struct keym
     drain(km, out);
 }
 
-/* The waiting press of a position still down, else NULL. */
-static struct keymap_event *waiting_press(struct keymap_state *km, enum keymap_pos pos)
+/* The queue index of the waiting press of a position still down, else NOT_WAITING. */
+static int waiting_press(const struct keymap_state *km, enum keymap_pos pos)
 {
     for (int i = km->queued - 1; i >= 0; i--) {
         if (km->queue[i].pos == pos) {
-            return km->queue[i].down ? &km->queue[i] : NULL;
+            return km->queue[i].down ? i : NOT_WAITING;
         }
     }
-    return NULL;
+    return NOT_WAITING;
 }
 
 /* --------------------------------------------------------------------- */
@@ -740,10 +743,10 @@ struct keymap_reports keymap_release(struct keymap_state *km, enum keymap_pos po
     struct keymap_reports out = {0};
 
     if ((unsigned int)pos < KEYMAP_KEYS) {
-        struct keymap_event *press = waiting_press(km, pos);
+        int press = waiting_press(km, pos);
 
-        if (press != NULL) {
-            hrm_release(&press->hrm);
+        if (press != NOT_WAITING) {
+            hrm_release(&km->queue[press].hrm);
         }
         push(km, (struct keymap_event){.pos = pos}, &out);
     }
@@ -754,13 +757,13 @@ struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos
                                     uint32_t timestamp_ms)
 {
     struct keymap_reports out = {0};
-    struct keymap_event *press = waiting_press(km, pos);
+    int press = waiting_press(km, pos);
 
-    if (press != NULL) {
+    if (press != NOT_WAITING) {
         struct hrm_config cfg = tap_hold_config(pos);
 
         km->now_ms = timestamp_ms;
-        hrm_update(&press->hrm, depth, timestamp_ms, &cfg);
+        hrm_update(&km->queue[press].hrm, depth, timestamp_ms, &cfg);
         drain(km, &out);
     }
     return out;
@@ -798,4 +801,10 @@ struct keymap_held keymap_get_held(const struct keymap_state *km)
         }
     }
     return held;
+}
+
+bool keymap_ignores_reversal(const struct keymap_state *km, enum keymap_pos pos)
+{
+    return waiting_press(km, pos) != NOT_WAITING || km->holds[pos].mods != 0 ||
+           km->holds[pos].layers != 0;
 }

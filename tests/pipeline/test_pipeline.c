@@ -18,7 +18,8 @@
 #include <stdbool.h>
 #include <string.h>
 
-/* HID modifier byte bit (HID Usage Tables, keyboard page 0x07). */
+/* HID modifier byte bits (HID Usage Tables, keyboard page 0x07). */
+#define HID_MOD_LCTL 0x01
 #define HID_MOD_LSFT 0x02
 
 #define NO_KEY 0x00
@@ -30,17 +31,22 @@
 /* Depth of a key held down, past actuation and short of every hold threshold. */
 #define DOWN (PIPELINE_ACTUATION_ADC + 10)
 
+/* Depth of a key pushed to the bottom: 3.4mm at ~147 counts/mm. */
+#define BOTTOM 500
+
 /*
  * Positions in no keymap_combos chord of the base layer, so no press
  * waits for a combo, and the tap-hold key has no keymap_hrm_table
  * entry, so it takes the keymap's default thresholds.
  * test_positions_are_in_no_combo checks both.
  */
-#define KEY_A    POS_L05
-#define KEY_B    POS_L10
-#define POS_HOLD POS_R01
-#define KEY_EURO POS_L01
-#define KEY_HOST POS_L02
+#define KEY_A        POS_L05
+#define KEY_B        POS_L10
+#define POS_HOLD     POS_R01
+#define KEY_EURO     POS_L01
+#define KEY_HOST     POS_L02
+#define POS_LAYER    POS_LT2
+#define POS_ONE_SHOT POS_R02
 
 #define LEN(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -52,7 +58,10 @@ static const uint16_t test_layers[KEYMAP_LAYERS][KEYMAP_KEYS] = {
                         [POS_HOLD] = KM_HRM(KC_E, KC_LSFT),
                         [KEY_EURO] = KM_UC(0x20AC),
                         [KEY_HOST] = UC_NEXT,
+                        [POS_LAYER] = KM_MO(L_SYM),
+                        [POS_ONE_SHOT] = KM_OS(KC_LCTL),
                 },
+        [L_SYM] = {[KEY_A] = KC_1},
 };
 
 static struct pipeline_state pl;
@@ -281,6 +290,87 @@ void test_travel_short_of_the_sensitivity_changes_nothing(void)
 }
 
 /* --------------------------------------------------------------------- */
+/* Keys that hold a modifier or a layer                                  */
+/* --------------------------------------------------------------------- */
+
+/* The finger eases from the bottom to just past actuation, then lifts. */
+void test_a_held_modifier_goes_up_at_actuation_and_not_as_the_finger_eases(void)
+{
+    const struct report_spec up[] = {{0, {NO_KEY}}};
+
+    set_depth(POS_HOLD, BOTTOM);
+    scan_for_ms(KEYMAP_TAP_HOLD_TIME_MS + 1);
+    forget();
+    set_depth(POS_HOLD, PIPELINE_ACTUATION_ADC + 1);
+    scan_for_ms(10);
+    set_depth(POS_HOLD, BOTTOM);
+    scan_for_ms(10);
+    assert_nothing_received();
+
+    set_depth(POS_HOLD, PIPELINE_ACTUATION_ADC);
+    scan();
+    assert_received(up, LEN(up));
+}
+
+void test_a_held_layer_key_keeps_its_layer_as_the_finger_eases(void)
+{
+    const struct report_spec expected[] = {{0, {KC_1}}, {0, {NO_KEY}}, {0, {NO_KEY}}, {0, {KC_A}}};
+
+    set_depth(POS_LAYER, BOTTOM);
+    scan();
+    set_depth(POS_LAYER, PIPELINE_ACTUATION_ADC + 1);
+    scan();
+    forget();
+
+    set_depth(KEY_A, DOWN);
+    scan();
+    set_depth(KEY_A, 0);
+    scan();
+    set_depth(POS_LAYER, PIPELINE_ACTUATION_ADC);
+    scan();
+    set_depth(KEY_A, DOWN);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+/* Let go, a one-shot key arms, so an early release would modify the a only and not the b. */
+void test_a_held_one_shot_key_stays_a_plain_modifier_as_the_finger_eases(void)
+{
+    set_depth(POS_ONE_SHOT, BOTTOM);
+    scan();
+    set_depth(POS_ONE_SHOT, PIPELINE_ACTUATION_ADC + 1);
+    scan();
+    set_depth(KEY_A, DOWN);
+    scan();
+    set_depth(KEY_A, 0);
+    scan();
+    set_depth(KEY_B, DOWN);
+    scan();
+    assert_report_keys(sent[sent_count - 1], HID_MOD_LCTL, (const uint8_t[]){KC_B, NO_KEY});
+}
+
+/* The layer key goes down while the tap-hold key is undecided, so its press still waits. */
+void test_a_layer_key_that_waits_stays_down_as_the_finger_eases(void)
+{
+    const struct report_spec expected[] = {
+            {0, {KC_E}}, {0, {KC_E}}, {0, {KC_E, KC_1}}, {0, {KC_1}}};
+
+    set_depth(POS_HOLD, DOWN);
+    scan();
+    set_depth(POS_LAYER, BOTTOM);
+    scan();
+    set_depth(POS_LAYER, PIPELINE_ACTUATION_ADC + 1);
+    scan();
+    set_depth(KEY_A, DOWN);
+    scan();
+    assert_nothing_received();
+
+    set_depth(POS_HOLD, 0);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+/* --------------------------------------------------------------------- */
 /* Order within a scan                                                   */
 /* --------------------------------------------------------------------- */
 
@@ -453,6 +543,8 @@ void test_positions_are_in_no_combo(void)
     TEST_ASSERT_FALSE(in_a_combo(POS_HOLD));
     TEST_ASSERT_FALSE(in_a_combo(KEY_EURO));
     TEST_ASSERT_FALSE(in_a_combo(KEY_HOST));
+    TEST_ASSERT_FALSE(in_a_combo(POS_LAYER));
+    TEST_ASSERT_FALSE(in_a_combo(POS_ONE_SHOT));
     TEST_ASSERT_FALSE(has_hrm_entry(POS_HOLD));
 }
 
@@ -483,6 +575,11 @@ int main(void)
 
     RUN_TEST(test_reversal_releases_and_presses_again_above_the_release_point);
     RUN_TEST(test_travel_short_of_the_sensitivity_changes_nothing);
+
+    RUN_TEST(test_a_held_modifier_goes_up_at_actuation_and_not_as_the_finger_eases);
+    RUN_TEST(test_a_held_layer_key_keeps_its_layer_as_the_finger_eases);
+    RUN_TEST(test_a_held_one_shot_key_stays_a_plain_modifier_as_the_finger_eases);
+    RUN_TEST(test_a_layer_key_that_waits_stays_down_as_the_finger_eases);
 
     RUN_TEST(test_two_presses_in_one_scan_report_in_position_order);
     RUN_TEST(test_release_is_reported_before_a_press_of_the_same_scan);
