@@ -41,8 +41,8 @@
  * keymap_hrm_table thresholds, or KEYMAP_TAP_HOLD_DEPTH_ADC and
  * KEYMAP_TAP_HOLD_TIME_MS where the table has none:
  *
- *   a key of the other hand, or a thumb  hold, once it is past its depth
- *   key, went down and up since          threshold
+ *   a key of the other hand, or a thumb  hold, if it is past its depth
+ *   key, went down and up since          threshold by then
  *   down for the time threshold          hold
  *   a key of the same hand went down     tap, unless that key is a
  *                                        tap-hold key on some layer

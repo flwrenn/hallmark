@@ -55,9 +55,9 @@ Each firmware event then belongs to the stroke it falls in, so a false trigger a
 | RT false triggers | Presses after the first in a stroke, at 0.1, 0.2, and 0.5 mm | 1000 taps the firmware saw |
 | RT min sensitivity | The finest setting with no false trigger, among those three and the calculated 3 x sigma. Never finer than the calculated one. Sigma is the median over the recordings' first seconds | 1000 taps the firmware saw |
 | HRM false activations | Times a modifier went down in a `typing` recording because a key was down for its hold time. One keystroke can do it twice. The row is never graded, because a second key can add and remove modifiers and the replay does not see it | Never |
-| HRM key held alone | Whether every hold became a modifier without typing its letter first. It also prints the slowest one, from the first press, which is the key's hold time | 20 holds |
+| HRM key held alone | Whether every hold became a modifier without typing its letter first. A letter typed after the modifier is not counted. It also prints the slowest one, from the first press, which is the key's hold time | 20 holds |
 
-A row with too few strokes reads `inconclusive`, unless the errors already seen would cross the fail line over 100 taps or 50 keystrokes. Rows that the plan sets no limit for show `-`:
+A row with too few strokes reads `inconclusive`, unless the errors already seen would cross the fail line over 100 taps. Rows that the plan sets no limit for show `-`:
 
 - **RT missed actuations.** Strokes with no press. It says how many never reached the actuation point, which the first press from rest needs at any sensitivity.
 - **Time-only 150 ms.** The baseline for [#35](https://github.com/flwrenn/hallmark/issues/35), scored on the same recordings.

@@ -1890,6 +1890,7 @@ void test_home_row_mod_in_a_combo_is_decided_once_the_timeout_passes(void)
     init_with_test_combos();
     key_down(POS_R03, BOTTOM);
     elapse_ms(KEYMAP_COMBO_TIMEOUT_MS + 1);
+    assert_nothing_received();
     key_tap(POS_L12);
     assert_received(expected, LEN(expected));
 }
