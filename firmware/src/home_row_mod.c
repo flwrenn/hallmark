@@ -54,10 +54,17 @@ enum hrm_action hrm_update(struct hrm_key_state *key, uint16_t adc, uint32_t tim
 
 /* --------------------------------------------------------------------- */
 
+bool hrm_may_hold(const struct hrm_key_state *key, const struct hrm_config *cfg)
+{
+    return key->action == HRM_HOLD || (key->action == HRM_PENDING && key->pressed &&
+                                       key->max_depth_adc >= cfg->depth_threshold_adc);
+}
+
+/* --------------------------------------------------------------------- */
+
 void hrm_other_tapped(struct hrm_key_state *key, const struct hrm_config *cfg)
 {
-    if (key->action == HRM_PENDING && key->pressed &&
-        key->max_depth_adc >= cfg->depth_threshold_adc) {
+    if (hrm_may_hold(key, cfg)) {
         key->action = HRM_HOLD;
     }
 }

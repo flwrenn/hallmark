@@ -2539,6 +2539,25 @@ void test_real_layout_num_mods_of_one_hand_stack_when_pressed_together(void)
     assert_received(expected, LEN(expected));
 }
 
+/*
+ * GUI+Shift+M pressed right after € on Linux.  The Symbols thumb is up,
+ * but its release still waits behind the sequence, and on Symbols a is -.
+ * a is a home row mod all the same, so it does not make t a letter.
+ */
+void test_home_row_mods_stack_while_a_layer_release_waits(void)
+{
+    init_without_combos(keymap_layers);
+    km.uc_host = KEYMAP_UC_LINUX;
+    key_down(POS_RT2, LIGHT);
+    key_tap(POS_R06);
+    key_up(POS_RT2);
+    key_down(POS_L09, BOTTOM);
+    key_down(POS_L06, BOTTOM);
+    key_tap(POS_R06);
+    elapse_ms(6 * KEYMAP_UC_TAP_MS);
+    assert_report(sent[sent_count - 2], HID_MOD_LGUI | HID_MOD_LSFT, KC_M);
+}
+
 /* --------------------------------------------------------------------- */
 /* Tests: keys going down or up while a tap-hold key is undecided        */
 /* --------------------------------------------------------------------- */
@@ -2968,6 +2987,7 @@ int main(void)
     RUN_TEST(test_fast_roll_over_home_row_mods_types_letters);
     RUN_TEST(test_home_row_mods_pushed_down_together_modify_a_key);
     RUN_TEST(test_real_layout_num_mods_of_one_hand_stack_when_pressed_together);
+    RUN_TEST(test_home_row_mods_stack_while_a_layer_release_waits);
 
     RUN_TEST(test_key_down_before_home_row_mod_reaches_its_depth_gets_the_modifier);
     RUN_TEST(test_key_down_during_undecided_home_row_mod_gets_its_time_hold);

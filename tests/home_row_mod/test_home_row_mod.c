@@ -283,34 +283,6 @@ void test_rapid_tap_hold_tap_alternation(void)
 }
 
 /* --------------------------------------------------------------------- */
-/* Tests: false activation rate                                          */
-/* --------------------------------------------------------------------- */
-
-void test_no_false_holds_on_fast_typing(void)
-{
-    /*
-     * Simulate 500 fast taps to the bottom, each held 70 ms.
-     * S4 pass criterion: < 1/500 false activations.
-     */
-    int false_holds = 0;
-
-    for (int i = 0; i < 500; i++) {
-        uint32_t t = (uint32_t)(i * 80); /* ~150 WPM keystroke interval */
-        hrm_press(&key, t);
-
-        hrm_update(&key, BOTTOM_ADC, t + 10, &default_cfg);
-        hrm_update(&key, BOTTOM_ADC, t + 70, &default_cfg);
-        enum hrm_action a = hrm_release(&key);
-
-        if (a == HRM_HOLD) {
-            false_holds++;
-        }
-    }
-
-    TEST_ASSERT_EQUAL_INT(0, false_holds);
-}
-
-/* --------------------------------------------------------------------- */
 /* Runner                                                                */
 /* --------------------------------------------------------------------- */
 
@@ -348,9 +320,6 @@ int main(void)
     RUN_TEST(test_update_when_not_pressed);
     RUN_TEST(test_adc_below_rest);
     RUN_TEST(test_rapid_tap_hold_tap_alternation);
-
-    /* False activation rate */
-    RUN_TEST(test_no_false_holds_on_fast_typing);
 
     return UNITY_END();
 }

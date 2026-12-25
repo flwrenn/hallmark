@@ -91,6 +91,20 @@ static bool is_tap_hold(uint16_t action)
 }
 
 /*
+ * Whether a position is a tap-hold key on some layer.  The layer a press
+ * resolves through is not known while layer keys ahead of it still wait.
+ */
+static bool can_be_tap_hold(const struct keymap_state *km, enum keymap_pos pos)
+{
+    for (int layer = 0; layer < KEYMAP_LAYERS; layer++) {
+        if (is_tap_hold(km->layers[layer][pos])) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/*
  * A position's tap-hold thresholds: its keymap_hrm_table entry, else
  * the KEYMAP_TAP_HOLD_ defaults.  Depth arrives above rest, so
  * rest_adc is 0.
@@ -496,14 +510,19 @@ static void apply_key_press(struct keymap_state *km, enum keymap_pos pos, enum h
     apply_press(km, pos, km->layers[layer][pos], decision, before, out);
 }
 
+/* The hold slot of a position: its own, or that of the output of the combo that took its press. */
+static int hold_slot(const struct keymap_state *km, enum keymap_pos pos)
+{
+    return km->combo_of[pos] != 0 ? KEYMAP_KEYS + km->combo_of[pos] - 1 : (int)pos;
+}
+
 /*
- * A position went up.  It releases its own slot, or, if a combo took
- * its press, the slot of that combo's output, which the first of the
- * combo's keys to go up empties.
+ * A position went up and empties its hold slot.  The first key of a combo
+ * to go up empties the slot of the combo's output.
  */
 static void apply_release(struct keymap_state *km, enum keymap_pos pos, struct keymap_reports *out)
 {
-    int slot = km->combo_of[pos] != 0 ? KEYMAP_KEYS + km->combo_of[pos] - 1 : (int)pos;
+    int slot = hold_slot(km, pos);
 
     km->combo_of[pos] = 0;
     km->one_shot |= km->holds[slot].one_shot;
@@ -709,13 +728,13 @@ static int waiting_press(const struct keymap_state *km, enum keymap_pos pos)
 }
 
 /*
- * A key at pos goes down.  Unless it is a tap-hold key, it makes the
+ * A key at pos goes down.  Unless it can be a tap-hold key, it makes the
  * undecided keys of its hand taps.  Presses of plain keys carry a
  * decision too, which nothing reads.
  */
 static void decide_by_press(struct keymap_state *km, enum keymap_pos pos)
 {
-    if (is_tap_hold(resolve(km, pos))) {
+    if (can_be_tap_hold(km, pos)) {
         return;
     }
     for (int i = 0; i < km->queued; i++) {
@@ -855,8 +874,26 @@ struct keymap_held keymap_get_held(const struct keymap_state *km)
     return held;
 }
 
+/* Whether a waiting press may turn out to hold a layer or, as a tap-hold key, a modifier. */
+static bool may_hold(const struct keymap_state *km, const struct keymap_event *press)
+{
+    struct hrm_config cfg = tap_hold_config(press->pos);
+
+    if (can_be_tap_hold(km, press->pos)) {
+        return hrm_may_hold(&press->hrm, &cfg);
+    }
+    return KM_KIND(resolve(km, press->pos)) == KM_KIND_MO;
+}
+
 bool keymap_ignores_reversal(const struct keymap_state *km, enum keymap_pos pos)
 {
-    return waiting_press(km, pos) != NOT_WAITING || km->holds[pos].mods != 0 ||
-           km->holds[pos].layers != 0;
+    const struct keymap_hold *hold = &km->holds[hold_slot(km, pos)];
+    int press = waiting_press(km, pos);
+
+    for (int i = 0; i <= press; i++) {
+        if (km->queue[i].down && may_hold(km, &km->queue[i])) {
+            return true;
+        }
+    }
+    return press == NOT_WAITING && (hold->mods != 0 || hold->layers != 0);
 }

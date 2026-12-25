@@ -99,6 +99,12 @@ enum hrm_action hrm_update(struct hrm_key_state *key, uint16_t adc, uint32_t tim
 void hrm_other_tapped(struct hrm_key_state *key, const struct hrm_config *cfg);
 
 /**
+ * Whether the key is a HOLD, or is undecided and would become one if
+ * another key were tapped now.
+ */
+bool hrm_may_hold(const struct hrm_key_state *key, const struct hrm_config *cfg);
+
+/**
  * Resolve an undecided key as TAP while it is still down.
  */
 void hrm_make_tap(struct hrm_key_state *key);

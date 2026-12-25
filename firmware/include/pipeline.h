@@ -17,15 +17,18 @@
  *   pipeline_scan()        Raw readings, calibrated here.  The fake scan
  *                          enters here, and nothing else should.
  *
- * A key that holds a modifier or a layer, or that still waits for a
- * tap-hold decision, ignores the rapid trigger reversal
- * (keymap_ignores_reversal()): it stays down while the finger eases on
- * it, and goes up once it is back at PIPELINE_ACTUATION_ADC.
+ * A key that holds a modifier or a layer, or that may do so once a
+ * tap-hold key is decided, ignores the rapid trigger reversal
+ * (keymap_ignores_reversal()).  It stays down while the finger eases on
+ * it, and goes up once it is back at PIPELINE_ACTUATION_ADC and has come
+ * up by PIPELINE_RT_SENSITIVITY_ADC.  So a key held barely past actuation
+ * goes up a little above it.
  *
  * The keymap is fed in the order keymap.h asks for: the scan's time,
  * then a depth sample for every position still down from an earlier
- * scan, then this scan's releases, then its presses.  Within each step
- * positions go in enum keymap_pos order.
+ * scan, then this scan's releases, then its presses.  Releases go in the
+ * order the positions went down, the other steps in enum keymap_pos
+ * order.
  *
  * Readings increase as a key is pressed deeper.  The scan source flips
  * the sensor polarity and puts each value at its key position.
@@ -86,11 +89,15 @@ typedef void (*pipeline_report_cb)(const struct keymap_held *report);
  *
  * @cal     Rest baseline of each position.  Used by pipeline_scan() only.
  * @rt      Rapid trigger state of each position.
+ * @order   When each position last went down: the value presses had.
+ * @presses  Presses so far.
  * @keymap  What every position holds, and the events that wait.
  */
 struct pipeline_state {
     struct cal_key cal[KEYMAP_KEYS];
     struct rt_key_state rt[KEYMAP_KEYS];
+    uint32_t order[KEYMAP_KEYS];
+    uint32_t presses;
     struct keymap_state keymap;
 };
 
