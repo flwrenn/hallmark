@@ -208,6 +208,7 @@ The age is the time from a scan to its arrival at the central. The simulation as
 - A link cut for 2 s is lost, and is back 0.3 s after the radio returns.
 - A paired half does not take a stranger, nor a half that uses its partner's address without the key.
 - A half with no partner drops a device that starts a pairing and does not finish it.
+- A peripheral on battery keeps the link while it scans every 10 ms or 100 ms. The Power Manager ran there with shorter timeouts, in place of a stand-in that never slows. Taps of 110 ms from IDLE and from SLEEP were each read once. Of the taps of 40 ms, those that fell between two scans were missed.
 - A half whose flash refuses the key undoes the pairing. A central whose scan does not stop, or whose subscription does not start, tries again after 1 s. The image that deletes a pairing says so when the flash still holds it.
 
 The pairing used Mbed TLS there, and uses Nordic's Oberon library on a board. The simulator has no model of the time code takes, of WiFi, or of distance. It shows that the protocol works, and says nothing about latency, delivery, or range on a board.
