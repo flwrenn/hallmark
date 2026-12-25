@@ -194,6 +194,10 @@ static void on_connected(struct bt_conn *conn, uint8_t err)
 /*
  * The partner always holds the key.  Another device behind its address
  * does not, and neither does a partner that was made to forget it.
+ *
+ * A half that pairs calls on_paired() before this.  A device can encrypt
+ * the connection and then hold back a key it promised, and the stack waits
+ * 30 s for it, so a connection without a finished pairing is ended here.
  */
 static void on_security_changed(struct bt_conn *conn, bt_security_t level, enum bt_security_err err)
 {
@@ -203,6 +207,10 @@ static void on_security_changed(struct bt_conn *conn, bt_security_t level, enum 
     }
     if (err != BT_SECURITY_ERR_SUCCESS || level < BT_SECURITY_L2) {
         link_radio_give_up(conn, "encrypt the connection", err);
+        return;
+    }
+    if (!paired) {
+        link_radio_give_up(conn, "finish the pairing", -EPERM);
         return;
     }
     k_work_cancel_delayable(&secure_work);
