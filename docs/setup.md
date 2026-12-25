@@ -96,7 +96,7 @@ west build -d build/firmware-radio -b supermini_nrf52840/nrf52840/uf2 firmware/ 
 west build -d build/firmware-radio-peripheral -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_ROLE_PERIPHERAL=y
 ```
 
-The build warns that `BT_ATT_SENT_CB_AFTER_TX` is experimental. The two halves pair the first time both are on, and remember each other when they are flashed again with a UF2 file. A half that has to pair with a new partner is flashed once with `-DCONFIG_LINK_RADIO_FORGET=y` added to its build, and then with its normal build. [The radio link](firmware.md#the-radio-link) says what the pairing protects. No board has run these builds.
+The build warns that `BT_ATT_SENT_CB_AFTER_TX` is experimental. The two halves pair the first time both are on, and remember each other when they are flashed again with a UF2 file. A half that has to pair with a new partner is flashed once with an image built with `-DCONFIG_LINK_RADIO_FORGET=y` as well, and then with its normal image again. Build the image that forgets in a directory of its own. A build directory keeps every option it was once given, so the normal image built there would keep the link off. [The radio link](firmware.md#the-radio-link) says what the pairing protects. No board has run these builds.
 
 On a board with nothing wired to it the sensor inputs float, and what the central's build then sends to the host is not known. For such a board, build the fake scan into a directory of its own:
 
@@ -226,36 +226,53 @@ Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
 Two SuperMinis with nothing wired to them can test the link between the halves. `CONFIG_FAKE_HALF=y` makes up the samples of each board's own keys, and the rest is the real firmware. No board has run these steps.
 
-1. Build both halves. For the cable link, leave out `-DCONFIG_LINK_RADIO=y`.
+1. Build both halves:
 
    ```sh
    west build -d build/link-central -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_FAKE_HALF=y
    west build -d build/link-peripheral -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_FAKE_HALF=y -DCONFIG_ROLE_PERIPHERAL=y
    ```
 
-2. Flash `build/link-central/firmware/zephyr/zephyr.uf2` to one board and `build/link-peripheral/firmware/zephyr/zephyr.uf2` to the other, as in [section 7](#7-flash-via-uf2). For the cable link, join D1 of the peripheral to D0 of the central, and GND to GND.
-3. Open an empty text file, and leave the keyboard focus in it. The board types into whatever window has the focus.
-4. Connect both boards over USB, the peripheral first. The host receives `hello` every 5 seconds. Every letter comes from the peripheral.
-5. Open the central's console, as in [section 8](#8-verify-serial-output-optional). Over the radio it logs the link, and over either link a count every 5 seconds:
+   For the cable link, leave out `-DCONFIG_LINK_RADIO=y` and use two other directories. A build directory keeps every option it was once given, even when a later command leaves the option out.
+
+2. Flash `build/link-central/firmware/zephyr/zephyr.uf2` to one board and `build/link-peripheral/firmware/zephyr/zephyr.uf2` to the other, as in [section 7](#7-flash-via-uf2). Disconnect the first board before you connect the second. A board starts as soon as it is flashed, and a central with its peripheral types into whatever window has the focus. For the cable link, join D1 of the peripheral to D0 of the central, and GND to GND.
+3. With the peripheral disconnected, connect the central over USB and open its console, as in [section 8](#8-verify-serial-output-optional). With one board connected there is one port to choose. Leave the console open.
+4. Open an empty text file, and leave the keyboard focus in it.
+5. Connect the peripheral over USB. The central logs that it found the other half, and `hello` arrives in the text file every 5 seconds. Every letter comes from the peripheral:
 
    ```
+   <inf> link_radio: Paired with the other half
    <inf> link_radio: Link up: interval 1000 us, PHY 2M, 35 bytes per packet, security level 2
    <inf> central: Link: 5000 packets in 5000 ms, longest gap 1 ms
    ```
 
-   Those are about the figures of a link that loses nothing. The first count is lower, because it includes the time the halves take to connect. After that, fewer packets are lost ones or a slower interval. A gap above 20 ms releases every key of the half. Over the radio the count leaves out the 3 packets that the central drops after such a gap.
+   Over the cable only the last of these lines appears. The peripheral has a console of its own, on a second port.
 
-   The peripheral types every 5 seconds, so this build never slows down on battery. It cannot test the slower scans of a quiet half.
+How to read the count, which the central logs every 5 seconds:
 
-What to try over the radio, and what each shows:
+- **About 5000 packets and a gap of 1 or 2 ms** is a link that loses nothing. A few packets more or fewer are the edge of a report. The first count is lower, because it includes the time before the halves were connected.
+- **Fewer packets** are lost ones, or an interval above 1 ms. While the link is down the count is 0, and the gap grows from one report to the next.
+- **A gap above 20 ms** releases every key of the half. A letter that was tapped inside the gap is missing. A letter that was down before the gap and is still down after it comes twice, because the key goes down again. A finished keyboard does the same. Each tap of this build lasts 40 ms.
+- Over the radio the count leaves out the 3 packets that the central drops after such a gap.
 
-| Try | Expect |
+What to try over the radio, and what to look for:
+
+| Try | Look for |
 |-----|--------|
-| Unplug the peripheral while it types, and plug it in again | The central logs `Lost the other half` about 1 s later. A word that was cut off stays short, and no letter is held down or typed again. The halves find each other without `Paired` in the log |
-| Unplug both, and connect them again | `Link up` on both, without `Paired` |
-| Start the peripheral on a battery that was connected with no USB cable in | The letters come as before. If nothing comes until USB is plugged in, the half waited for USB power at its start ([Power Manager: not built or not measured](firmware.md#power-manager-not-built-or-not-measured)) |
-| Run the peripheral from a battery, and walk away with it | The count falls and the longest gap grows with distance. Stage 6 has the figures of its own app |
-| Flash the peripheral with `-DCONFIG_LINK_RADIO_FORGET=y` added, then with its own build again | The central logs `Refused a half that does not hold the key`. After the same two flashes on the central, both log `Paired` |
+| Unplug the peripheral while it types, and plug it in again | The central logs `Lost the other half` about 1 s later. A word that was cut off stays short, and no letter stays held down. After the peripheral starts again, the central logs `Link up` without `Paired`, and `hello` comes again |
+| Unplug both, and repeat steps 3 to 5 | The central logs `Looking for the paired half` and `Link up`, without `Paired` |
+| Start the peripheral on a battery, with no USB cable in from the start | `hello` comes as before. If it comes only once USB is plugged in, one possible cause is a wait for USB power at the start ([Power Manager: not built or not measured](firmware.md#power-manager-not-built-or-not-measured)) |
+| Run the peripheral from a battery, and move it around | How the count and the longest gap change with the place. They need not get worse steadily with distance |
+| Make the peripheral forget the central, as below | The central logs `Refused a half that does not hold the key`, again and again. Make the central forget too, and repeat steps 3 to 5. The central then logs `Paired` |
+
+To make a half forget its partner, flash an image that forgets, and then the image from step 1 again. The image that forgets needs a build directory of its own. In the directory of step 1 the option would stay on, and that image would keep the link off:
+
+```sh
+west build -d build/link-central-forget -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_LINK_RADIO_FORGET=y
+west build -d build/link-peripheral-forget -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_LINK_RADIO_FORGET=y -DCONFIG_ROLE_PERIPHERAL=y
+```
+
+What this build cannot test: the latency of a key, the sensors, and the slower scans of a quiet half, because the peripheral types too often to slow down. It does not read the battery either, so a line `Battery: 0 mV` means nothing.
 
 ## Tested versions
 
