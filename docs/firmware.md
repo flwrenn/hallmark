@@ -152,18 +152,19 @@ Not built or not measured:
 
 #### What the link logs
 
-Each half reports its own end of the link on its own console. `link.c` reads the Transport counters every 5 s, in a thread below the scan thread, so a report waits for a scan and does not delay one. A half logs at most four lines in 5 s. A healthy link logs nothing, except perhaps a count or two from the moment the halves start.
+Each half reports its own end of the link on its own console. `link.c` reads the Transport counters every 5 s, in a thread below the scan thread, so a report cannot preempt a scan. As with every log line, the USB console then sends the text from the system work queue, which can. What that costs a scan is not measured. A half logs at most four lines in 5 s. A healthy link logs nothing, except perhaps a count or two from the moment the halves start.
 
 | Line | Counter | Logged | Where it can appear |
 |------|---------|--------|---------------------|
 | `Reception is off until a reset: the UART refused to restart` | `rx_restart_failed` | Every 5 s from then on. Nothing retries a restart. | Either half |
-| `No packet from the other half in 5000 ms` | `frames` has not risen | Every 5 s until a packet arrives | Central |
+| `No packet from the other half in 5000 ms` | `frames` has not risen | Every 5 s until a packet arrives. The line about reception replaces it. | Central |
 | `UART line errors: N since start` | `rx_errors` | When it has risen | Either half |
 | `Rejected packet candidates: N since start` | `rejected` | When it has risen | Either half |
 | `Refused sends: N since start` | `tx_busy` | When it has risen | Peripheral |
 
 - **An unplugged cable.** RX has a pull-up, so the line idles high and raises no error. The central's `No packet` line is the only sign of it.
-- **The peripheral's own reception.** The central sends nothing, but the peripheral's UART still listens. A line about errors or reception there says that the wire from the central is bad. The packets to the central use the other wire.
+- **The peripheral's own reception.** The central sends nothing, but the peripheral's UART still listens. A line about errors or reception there is about the wire from the central or the peripheral's own receiver. The packets to the central use the other wire.
+- **A console opened late.** With no terminal open, the USB console drops text once its buffer is full. A count that stopped rising by then can go unseen. The two lines that repeat do not have this gap.
 - **What it does not see.** A packet that carries the central's own half id counts as a packet, so two boards built as the same half log nothing.
 - **Not run.** No board has logged any of these lines.
 

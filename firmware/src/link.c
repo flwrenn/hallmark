@@ -44,7 +44,7 @@ BUILD_ASSERT(IS_ENABLED(CONFIG_FAKE_SCAN) || DT_PROP(LINK_NODE, current_speed) =
 #define LINK_REPORT_EVERY_MS   5000
 #define LINK_REPORT_STACK_SIZE 1024
 
-/* Below the scan thread, so a report waits for a scan and never delays one. */
+/* Below the scan thread, so a report cannot preempt a scan. */
 #define LINK_REPORT_PRIORITY K_LOWEST_APPLICATION_THREAD_PRIO
 
 static const struct device *const link_uart = DEVICE_DT_GET(LINK_NODE);
