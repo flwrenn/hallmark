@@ -553,30 +553,47 @@ void test_tap_hold_key_short_of_its_depth_taps_at_each_reversal(void)
     assert_received(expected, LEN(expected));
 }
 
-/* Neither a waits on a tap-hold key, only on the euro sign, so each reversal counts. */
-void test_plain_key_waiting_for_a_unicode_sequence_repeats_at_a_reversal(void)
+/*
+ * "ea" rolled.  e reaches its hold depth in the very scan a's finger
+ * eases.  a is still down, so e is no modifier.
+ */
+void test_a_second_key_easing_as_the_first_reaches_its_depth_was_not_tapped(void)
 {
-    const struct report_spec expected[] = {{0, {KC_A}}, {0, {NO_KEY}}, {0, {KC_A}}};
+    const struct report_spec expected[] = {{0, {KC_E}}, {0, {KC_E, KC_A}}, {0, {KC_A}}};
 
+    set_depth(POS_HOLD, KEYMAP_TAP_HOLD_DEPTH_ADC - 1);
+    scan();
+    set_depth(KEY_A, BOTTOM);
+    scan();
+    set_depth(POS_HOLD, KEYMAP_TAP_HOLD_DEPTH_ADC);
+    set_depth(KEY_A, BOTTOM - PIPELINE_RT_SENSITIVITY_ADC);
+    scan();
+    set_depth(POS_HOLD, 0);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
+/*
+ * The one-shot key goes down lightly while the euro sign is typed on
+ * Linux, and its finger eases before the sequence ends.  Released, it would arm and
+ * modify the a only.
+ */
+void test_a_one_shot_key_waiting_for_a_unicode_sequence_stays_down_as_the_finger_eases(void)
+{
     set_depth(KEY_HOST, DOWN);
     scan();
     set_depth(KEY_HOST, 0);
     scan();
     set_depth(KEY_EURO, DOWN);
     scan();
-    set_depth(KEY_EURO, 0);
-    set_depth(KEY_A, BOTTOM);
+    set_depth(POS_ONE_SHOT, KEYMAP_TAP_HOLD_DEPTH_ADC - 1);
     scan();
-    set_depth(KEY_A, BOTTOM - PIPELINE_RT_SENSITIVITY_ADC);
-    scan();
-    set_depth(KEY_A, BOTTOM);
-    scan();
-    forget();
+    set_depth(POS_ONE_SHOT, PIPELINE_ACTUATION_ADC + 1);
     scan_for_ms(6 * KEYMAP_UC_TAP_MS);
-    for (size_t i = 0; i < LEN(expected); i++) {
-        assert_report_keys(sent[sent_count - LEN(expected) + i], expected[i].mods,
-                           expected[i].keys);
-    }
+    tap_a();
+    set_depth(KEY_B, DOWN);
+    scan();
+    assert_report_keys(sent[sent_count - 1], HID_MOD_LCTL, (const uint8_t[]){KC_B, NO_KEY});
 }
 
 /* a+b holds Shift from the combo's slot.  One finger easing must not let go of it. */
@@ -753,7 +770,8 @@ int main(void)
     RUN_TEST(test_an_eased_key_that_becomes_a_tap_is_not_up);
     RUN_TEST(test_two_keys_of_a_roll_released_in_one_scan_type_letters);
     RUN_TEST(test_tap_hold_key_short_of_its_depth_taps_at_each_reversal);
-    RUN_TEST(test_plain_key_waiting_for_a_unicode_sequence_repeats_at_a_reversal);
+    RUN_TEST(test_a_second_key_easing_as_the_first_reaches_its_depth_was_not_tapped);
+    RUN_TEST(test_a_one_shot_key_waiting_for_a_unicode_sequence_stays_down_as_the_finger_eases);
     RUN_TEST(test_a_modifier_held_by_a_combo_stays_as_a_finger_eases);
     RUN_TEST(test_a_second_key_whose_finger_eases_was_not_tapped);
     RUN_TEST(test_tap_hold_key_becomes_a_hold_after_its_time_threshold);

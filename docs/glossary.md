@@ -33,7 +33,7 @@
 | PPI | Programmable Peripheral Interconnect. nRF52840 hardware that chains peripherals (timer -> GPIO -> ADC) without CPU. |
 | PS | Product Specification. Nordic's datasheet for the nRF52840. |
 | RSSI | Received Signal Strength Indicator. The power of a received radio signal, in dBm. A value closer to 0 is stronger. |
-| RT | Rapid Trigger. A key first presses at the actuation depth. Then it releases as soon as it rises by a set distance, and presses again as soon as it falls by that distance. It returns to rest once it rises past the release depth. A key that holds a modifier or a layer, or that may do so once a tap-hold key is decided, is released only once it is back at the actuation depth. |
+| RT | Rapid Trigger. A key first presses at the actuation depth. Then it releases as soon as it rises by a set distance, and presses again as soon as it falls by that distance. It returns to rest once it rises past the release depth. A key that holds a modifier or a layer, or that waits for a tap-hold decision, is released only once it is back at the actuation depth. |
 | RTT | Real-Time Transfer. SEGGER debug protocol for log output from the MCU. |
 | SAADC | Successive Approximation ADC. The specific ADC peripheral on the nRF52840. |
 | SMD | Surface Mount Device. Components soldered flat onto a PCB, not through holes. Needs adapters for breadboard use. |

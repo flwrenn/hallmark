@@ -17,8 +17,8 @@
  *   pipeline_scan()        Raw readings, calibrated here.  The fake scan
  *                          enters here, and nothing else should.
  *
- * A key that holds a modifier or a layer, or that may do so once a
- * tap-hold key is decided, ignores the rapid trigger reversal
+ * A key that holds a modifier or a layer, or whose press still waits in
+ * the keymap, ignores the rapid trigger reversal
  * (keymap_ignores_reversal()).  It stays down while the finger eases on
  * it, and goes up once it is back at PIPELINE_ACTUATION_ADC and has come
  * up by PIPELINE_RT_SENSITIVITY_ADC.  So a key held barely past actuation
