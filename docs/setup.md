@@ -253,7 +253,7 @@ Two SuperMinis with nothing wired to them can test the link between the halves. 
    <inf> central: Link: 5000 packets in 5000 ms, longest gap 1 ms
    ```
 
-   Over the cable only the last of these lines appears. If one of the others does, the board has the image for the radio. The peripheral has a console of its own, on a second port.
+   Over the cable only the last of these lines appears. If one of the others does, both boards have the image for the radio. If the count stays at 0 packets, one of them may have it: the line `Made-up keys:`, which each board logs at its start, ends in `UART0` in an image for the cable and in `Bluetooth` in one for the radio. The peripheral has a console of its own, on a second port.
 
 How to read the count, which the central logs every 5 seconds:
 
@@ -272,7 +272,7 @@ What to try over the radio, and what to look for:
 | Run the peripheral from a battery, and move it around | How the count and the longest gap change with the place. They need not get worse steadily with distance |
 | Make the peripheral forget the central, as below | The central logs `Refused a half that does not hold the key`, again and again. Disconnect the peripheral, from its battery too, make the central forget too, and repeat steps 3 to 5. The central then logs `Paired` |
 
-To make a half forget its partner, flash an image that forgets, let it run for a second, and then flash the image from step 1 again. It forgets at its start. Its own console shows `Pairing forgotten`, about 4 seconds after the start. The image that forgets needs a build directory of its own. In the directory of step 1 the option would stay on, and that image would keep the link off. Keep `-DCONFIG_FAKE_HALF=y` here too. Without it the central reads its floating inputs and can type anything:
+To make a half forget its partner, flash an image that forgets, let it run for a second, and then flash the image from step 1 again. Build the images while the peripheral is disconnected, from its battery too, or its letters arrive in your terminal. The image forgets at its start. Its own console shows `Pairing forgotten` from about 4 seconds after that. The image that forgets needs a build directory of its own. In the directory of step 1 the option would stay on, and that image would keep the link off. Keep `-DCONFIG_FAKE_HALF=y` here too. Without it the central reads its floating inputs and can type anything:
 
 ```sh
 west build -d build/link-central-forget -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_FAKE_HALF=y -DCONFIG_LINK_RADIO_FORGET=y
