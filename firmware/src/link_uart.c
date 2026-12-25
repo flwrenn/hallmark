@@ -1,5 +1,5 @@
 /*
- * Link -- implementation.
+ * Link -- implementation over the cable between the halves.
  */
 
 #include "link.h"
@@ -89,7 +89,7 @@ static void report(void *p1, void *p2, void *p3)
     }
 }
 
-int link_init(transport_frame_cb on_frame)
+int link_init(link_frame_cb on_frame)
 {
     int err = transport_init(link_uart, on_frame);
 
@@ -99,4 +99,10 @@ int link_init(transport_frame_cb on_frame)
     k_thread_create(&report_thread, report_stack, K_KERNEL_STACK_SIZEOF(report_stack), report, NULL,
                     NULL, NULL, LINK_REPORT_PRIORITY, 0, K_NO_WAIT);
     return 0;
+}
+
+/* The transport counts a send it refuses, and report() logs the count. */
+void link_send(const struct pkt_frame *frame)
+{
+    (void)transport_send(frame);
 }
