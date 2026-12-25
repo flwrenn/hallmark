@@ -30,30 +30,32 @@
  * Without this rule a key that went up during the silence would go down
  * again, and type a second time.
  *
- * The limit in flight tells the central how old a packet can be.  The
- * sender hands a packet over only once the one FLOW_IN_FLIGHT_MAX before
- * it is acknowledged, so after that one arrived:
+ * The limit in flight tells the central how old a scan can be.  Take four
+ * packets that arrive one after the other:
  *
- *   arrivals   A ──── B ──── C        C was handed over after A arrived
- *              ╰── C's age ──╯
+ *   A ──── B ──── C ──── D        D was scanned after A arrived
  *
- * After a silence the central drops packets until that age is
- * MERGE_TIMEOUT_MS or less, and then takes every one until the next
- * silence.  The scan in a packet can be one scan period older than that,
- * because it may have waited here for the acknowledgement.  A new
- * connection changes nothing: its packets are all handed over after the
- * last one of the connection before it arrived.
+ * C was handed over once A was acknowledged, so after A arrived.  D was
+ * scanned after that: either it went to the radio at once, or it waited
+ * here behind B and C.  So the central drops FLOW_RECOVERY_PACKETS packets
+ * after a silence, and the scan in the next one is from after the silence.
+ * It starts again when two of them arrive more than FLOW_RECOVERY_GAP_MS
+ * apart, so that the scan is recent too.  From then on it takes every
+ * packet until the next silence.  A new connection changes nothing: its
+ * scans are all from after the last packet of the one before it.
  *
  * What a keyboard shows of this:
- *   - A key that went up before Merge released it does not go down again.
+ *   - A key the half scans up in the first MERGE_TIMEOUT_MS of a silence
+ *     does not go down again.
  *   - A key held for longer goes down again when the half returns, as
- *     merge.h says.  It can have gone up in the last MERGE_TIMEOUT_MS, and
- *     then a later packet releases it.
- *   - A half in SLEEP (power.h) sends every 100 ms, so the central drops
- *     each of its packets.  Merge already reads such a half at rest, and
- *     every key of it is.  The first key pressed reaches the central
- *     FLOW_IN_FLIGHT_MAX scans later than it would without the rule, and a
- *     press that lasts no longer than that is lost.
+ *     merge.h says.  The scan that says so is at most
+ *     FLOW_RECOVERY_PACKETS gaps old.  If the key went up since, a later
+ *     packet releases it.
+ *   - A half in SLEEP (power.h) sends every 100 ms, and the central drops
+ *     packets that arrive that far apart.  Merge already reads such a half
+ *     at rest, and every key of it is.  The first key pressed then reaches
+ *     the central FLOW_RECOVERY_PACKETS scans later than it would without
+ *     the rule, and a press that lasts no longer than that is lost.
  *
  * Not reentrant.  The caller makes the calls on one flow_tx, or on one
  * flow_rx, exclude each other.
@@ -69,6 +71,16 @@
 
 /* Frames handed to the radio and not acknowledged.  Both halves count on it. */
 #define FLOW_IN_FLIGHT_MAX 2
+
+/* Packets the central drops after a silence: those in flight, and one that waited to be. */
+#define FLOW_RECOVERY_PACKETS (FLOW_IN_FLIGHT_MAX + 1)
+
+/*
+ * Longest time between two of them.  A half in IDLE sends every 10 ms, and
+ * a link that has no 1 ms interval yet carries a packet as often, so it is
+ * above that.  Not measured.
+ */
+#define FLOW_RECOVERY_GAP_MS 12
 
 /* ---------------------------------------------------------------------
  * Types
@@ -91,12 +103,13 @@ struct flow_tx {
  * The central's side.  Initialise with flow_rx_init() once, not for each
  * connection.
  *
- * @taken     The last packet went to the merge.
- * @heard_ms  When each of the last packets arrived, the oldest first.
+ * @run       Packets since the last gap.  It stops above
+ *            FLOW_RECOVERY_PACKETS, where packets are taken.
+ * @heard_ms  When the last one arrived.  Meaningful while run is above 0.
  */
 struct flow_rx {
-    bool taken;
-    uint32_t heard_ms[FLOW_IN_FLIGHT_MAX];
+    uint8_t run;
+    uint32_t heard_ms;
 };
 
 /* ---------------------------------------------------------------------
@@ -132,11 +145,9 @@ bool flow_tx_take(struct flow_tx *tx, struct pkt_frame *frame);
 void flow_tx_done(struct flow_tx *tx);
 
 /**
- * Start with the half silent.  Call before the half can send.
- *
- * @now_ms  The time, on the clock flow_rx_accept() is given.
+ * Start with the half silent.  Call before the first packet can arrive.
  */
-void flow_rx_init(struct flow_rx *rx, uint32_t now_ms);
+void flow_rx_init(struct flow_rx *rx);
 
 /**
  * Whether a packet that arrives at now_ms may go to the merge.  Call once
