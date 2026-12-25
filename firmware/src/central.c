@@ -38,16 +38,20 @@ static void on_frame(const struct pkt_frame *frame)
 
     K_SPINLOCK(&handoff_lock) {
         handoff_put(&handoff, frame, now_ms);
-        if (IS_ENABLED(CONFIG_FAKE_HALF)) {
+        if (IS_ENABLED(CONFIG_FAKE_HALF) && frame->half == LINK_HALF_OTHER) {
             arrivals_note(&arrivals, now_ms);
         }
     }
 }
 
-/* Only a build that tests the link on bare boards reports on it. */
-static void report_arrivals(uint32_t now_ms)
+/*
+ * Only a build that tests the link on bare boards reports on it.  The scan
+ * takes time in which packets arrive, so the clock is read again here.
+ */
+static void report_arrivals(void)
 {
     static uint32_t reported_ms;
+    uint32_t now_ms = k_uptime_get_32();
     struct arrivals taken;
 
     if (now_ms - reported_ms < ARRIVALS_REPORT_EVERY_MS) {
@@ -83,8 +87,8 @@ int central_init(void)
  * is stamped with its arrival time, which can be later than now_ms.
  * merge_read() takes such a packet as fresh.
  *
- * Interrupts are off for the handoff_take() call alone.  The merge runs
- * with them on.
+ * Interrupts are off for the handoff_take() call alone, and for the count
+ * of a bare-board test.  The merge runs with them on.
  */
 uint32_t central_scan(uint32_t now_ms, uint16_t depth[KEYMAP_KEYS])
 {
@@ -106,7 +110,7 @@ uint32_t central_scan(uint32_t now_ms, uint16_t depth[KEYMAP_KEYS])
     }
     merge_read(&merge, now_ms, depth);
     if (IS_ENABLED(CONFIG_FAKE_HALF)) {
-        report_arrivals(now_ms);
+        report_arrivals();
     }
     return power_hw_scan(scanned.depth, now_ms);
 }
