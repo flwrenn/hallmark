@@ -341,6 +341,40 @@ void test_a_key_pressed_on_a_sleeping_half_is_a_few_scans_later_over_the_radio(v
     assert_a_press_reaches_the_central_from(POWER_SLEEP, FLOW_RECOVERY_PACKETS);
 }
 
+/* A tap that a sleeping half scans down this many times, and then up. */
+static bool a_tap_from_sleep_is_read(enum carrier over, uint32_t scans)
+{
+    uint8_t pos = merge_key_pos(PKT_HALF_RIGHT, HE_SCAN_K01);
+    uint16_t depth[KEYMAP_KEYS];
+    bool read = false;
+
+    setUp();
+    carrier = over;
+    half_boots_at_rest(PKT_HALF_RIGHT);
+    half_is_left_until_it_scans_at(POWER_SLEEP);
+
+    set_key(HE_SCAN_K01, REST + PRESS);
+    while (scans > 0) {
+        one_ms_passes(depth);
+        read = read || depth[pos] == PRESS;
+        scans -= half_scanned_this_ms ? 1 : 0;
+    }
+    set_key(HE_SCAN_K01, REST);
+    for (int ms = 0; ms < 10; ms++) {
+        one_ms_passes(depth);
+        read = read || depth[pos] == PRESS;
+    }
+    TEST_ASSERT_EQUAL_UINT16(0, depth[pos]);
+    return read;
+}
+
+void test_a_tap_from_sleep_has_to_outlast_the_packets_the_radio_drops(void)
+{
+    TEST_ASSERT_TRUE(a_tap_from_sleep_is_read(CARRIER_CABLE, 1));
+    TEST_ASSERT_FALSE(a_tap_from_sleep_is_read(CARRIER_RADIO, FLOW_RECOVERY_PACKETS));
+    TEST_ASSERT_TRUE(a_tap_from_sleep_is_read(CARRIER_RADIO, FLOW_RECOVERY_PACKETS + 1));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -352,6 +386,7 @@ int main(void)
             test_a_key_pressed_on_a_sleeping_half_reaches_the_central_one_read_after_one_sleep_period);
     RUN_TEST(test_a_key_pressed_on_an_idle_half_is_as_fast_over_the_radio);
     RUN_TEST(test_a_key_pressed_on_a_sleeping_half_is_a_few_scans_later_over_the_radio);
+    RUN_TEST(test_a_tap_from_sleep_has_to_outlast_the_packets_the_radio_drops);
 
     return UNITY_END();
 }
