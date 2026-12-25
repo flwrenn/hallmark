@@ -392,13 +392,14 @@ void test_held_key_that_eases_and_pushes_again_does_not_press_twice(void)
     TEST_ASSERT_EQUAL_INT(RT_EVENT_NONE, rt_update_held(&key, BOTTOM_ADC));
 }
 
-/* Barely past actuation, the key still has to rise by the sensitivity. */
+/* Barely past actuation, the key still has to rise by the sensitivity from its deepest point. */
 void test_held_key_pressed_shallow_is_released_no_earlier_than_by_a_reversal(void)
 {
     const uint16_t shallow = ACTUATION_ADC + 5;
 
     init_key(SENS_01MM);
-    rt_update(&key, shallow);
+    rt_update(&key, ACTUATION_ADC);
+    rt_update_held(&key, shallow);
     TEST_ASSERT_EQUAL_INT(RT_EVENT_NONE, rt_update_held(&key, shallow - SENS_01MM + 1));
     TEST_ASSERT_EQUAL_INT(RT_EVENT_RELEASE, rt_update_held(&key, shallow - SENS_01MM));
 }
@@ -431,6 +432,17 @@ void test_reversal_is_measured_from_where_a_held_key_eased_to(void)
     TEST_ASSERT_EQUAL_INT(RT_EVENT_NONE, rt_update(&key, eased));
     TEST_ASSERT_EQUAL_INT(RT_EVENT_NONE, rt_update(&key, eased - SENS_02MM + 1));
     TEST_ASSERT_EQUAL_INT(RT_EVENT_RELEASE, rt_update(&key, eased - SENS_02MM));
+}
+
+/* The easing already done between there and actuation is no reversal either. */
+void test_held_key_eased_to_just_past_actuation_stays_down_until_actuation(void)
+{
+    init_key(SENS_02MM);
+    rt_update(&key, BOTTOM_ADC);
+    rt_update_held(&key, ACTUATION_ADC + SENS_02MM + 1);
+    rt_update_held(&key, ACTUATION_ADC + 1);
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_NONE, rt_update(&key, ACTUATION_ADC + 1));
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_RELEASE, rt_update(&key, ACTUATION_ADC));
 }
 
 /* --------------------------------------------------------------------- */
@@ -470,6 +482,7 @@ int main(void)
     RUN_TEST(test_held_key_that_jumps_to_rest_is_released);
     RUN_TEST(test_held_key_presses_again_after_its_release);
     RUN_TEST(test_reversal_is_measured_from_where_a_held_key_eased_to);
+    RUN_TEST(test_held_key_eased_to_just_past_actuation_stays_down_until_actuation);
 
     RUN_TEST(test_mm_to_counts);
     RUN_TEST(test_counts_to_mm);
