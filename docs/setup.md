@@ -96,7 +96,7 @@ west build -d build/firmware-radio -b supermini_nrf52840/nrf52840/uf2 firmware/ 
 west build -d build/firmware-radio-peripheral -b supermini_nrf52840/nrf52840/uf2 firmware/ -- -DBOARD_ROOT=$(pwd) -DCONFIG_LINK_RADIO=y -DCONFIG_ROLE_PERIPHERAL=y
 ```
 
-The build warns that `BT_ATT_SENT_CB_AFTER_TX` is experimental. The two halves pair the first time both are on, and remember each other when they are flashed again with a UF2 file. A half that has to pair with a new partner is flashed once with an image built with `-DCONFIG_LINK_RADIO_FORGET=y` as well, and then with its normal image again. Build the image that forgets in a directory of its own. A build directory keeps every option it was once given, so the normal image built there would keep the link off. [The radio link](firmware.md#the-radio-link) says what the pairing protects. No board has run these builds.
+The build warns that `BT_ATT_SENT_CB_AFTER_TX` is experimental. The two halves pair the first time both are on, and remember each other when they are flashed again with a UF2 file. A half that has to pair with a new partner is flashed once with an image built with `-DCONFIG_LINK_RADIO_FORGET=y` as well, and then with its normal image again. Build the image that forgets in a directory of its own. A build directory keeps every option it was once given, so the normal image built there would keep the link off. [The radio link](firmware.md#the-radio-link) says what the pairing protects. Boards have run these builds with made-up keys only ([section 9](#9-test-the-link-on-two-bare-boards-optional)).
 
 On a board with nothing wired to it the sensor inputs float, and what the central's build then sends to the host is not known. For such a board, build the fake scan into a directory of its own:
 
@@ -159,7 +159,7 @@ The fake scan presses no consumer key unless the mute check is built in. Two che
 
 A board with the peripheral build enumerates as USB `2fe3:0004` (`CDC ACM serial backend`, manufacturer `Zephyr Project`) with one function, the serial console. Those are Zephyr's defaults for a board whose only USB function is its console. The host sees no keyboard on that board.
 
-This behavior is what the code is built to do. It has not been checked on a board yet.
+This behavior is what the code is built to do. A central with the image of [section 9](#9-test-the-link-on-two-bare-boards-optional) enumerated with these three functions and typed `hello`. No board has run the fake scan build or the mute check yet.
 
 Two things make the double-tap harder than it reads:
 
@@ -224,7 +224,7 @@ Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
 ## 9. Test the link on two bare boards (optional)
 
-Two SuperMinis with nothing wired to them can test the link between the halves. `CONFIG_FAKE_HALF=y` makes up the samples of each board's own keys, and the rest is the real firmware. No board has run these steps.
+Two SuperMinis with nothing wired to them can test the link between the halves. `CONFIG_FAKE_HALF=y` makes up the samples of each board's own keys, and the rest is the real firmware. Two boards ran steps 1 to 5 over the radio on 2026-12-29 and lost more packets than the healthy count below ([The radio link](firmware.md#the-radio-link)). Nobody has tried the cable, the battery, or forgetting a partner.
 
 1. Build both halves for the link you test. For the radio:
 
