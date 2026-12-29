@@ -58,7 +58,7 @@ A build is one role. `CONFIG_ROLE_CENTRAL`, the default, or `CONFIG_ROLE_PERIPHE
 
 ### HE Scan: not measured
 
-No board has run HE Scan. Host tests cover `he_scan.c`. The driver is compiled, and the default build calls it through Central. Nothing has checked it beyond that.
+Boards have run `he_scan.c` with made-up samples only. No board has run the driver, `he_scan_hw.c`. Host tests cover `he_scan.c`. The driver is compiled, and the default build calls it through Central. Nothing has checked it beyond that.
 
 - **Averaging.** The default is 4x bursts on one input at a time. Stage 1 measured that setting's noise on a single input, and Stage 2's scan-time arithmetic models it. A three-channel scan averaged in software has no measurement behind it. Stage 2's result picks. Its answer goes into `averaging` and `samples_log2` in `he_scan_default_config`.
 - **Settle delay and acquisition time.** The defaults, 10 us and 3 us, are placeholders until Stage 2's `settle` sweep.
@@ -219,9 +219,9 @@ The pairing used Mbed TLS there, and uses Nordic's Oberon library on a board. Th
 
 - The halves paired without help, at security level 2, and reached the 1000 us interval. The Mac took the central as a keyboard, and `hello` arrived every 5 s.
 - The peripheral was unplugged three times. The central logged the loss each time, and no letter stayed held after the first. Plugged in again, it linked twice without pairing.
-- Between 85.1 and 98.9% of the packets arrived in each of 24 full 5 s windows, 95.6% on average. Stage 6 measured 99.6 to 100% at a desk at the same power, with a smaller packet. The cause of the difference is not known.
+- In 24 full 5 s windows the central took 85.1 to 98.9% of one packet per millisecond, 95.6% on average. That counts a packet lost on the air and a scan that Flow never sent alike, because Flow replaces a scan that waits behind 2 packets on their way. Stage 6 measured 99.6 to 100% at a desk at the same power, with a smaller packet and up to 3 on their way. The cause of the difference is not known.
 - The longest gap was 3 to 6 ms in 23 of those windows. It was 39 ms in the other, in the session in which the peripheral was moved. That is above the 20 ms after which the central releases the keys.
-- Turning the Mac's WiFi off did not help. Nine windows with it on lost 2.1% on average, and the six after it went off lost 7.9%. The test stopped there, so this is one change and not a comparison.
+- Turning the Mac's WiFi off did not help. The central missed 2.1% of the packets it expected in the nine windows before, and 7.9% in the six after. The test stopped there. One change does not show what WiFi does to the link.
 
 **What runs where.** The Link's callback runs in the thread that receives for Bluetooth, not in an interrupt. That thread preempts the scan thread as the interrupt did, so Central keeps the Handoff and its spinlock. On the peripheral, the scan thread adds frames and the stack's threads report acknowledgements, so Flow has a spinlock of its own.
 
