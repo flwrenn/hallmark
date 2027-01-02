@@ -588,6 +588,15 @@ class Shortcuts(Stage4):
                           self.together(strokes, times=5))
         self.assertRow(rows[self.FIRMWARE], "-", "^10 of 10 .* slowest 80 ms")
 
+    def test_another_key_does_not_stand_in_for_a_late_or_missed_modifier(self):
+        """S is still down and gives C the Left Alt that E, pressed late or too lightly, does not."""
+        for mm in (3.4, 0.9):
+            strokes = [("s", 0, stroke(490)), ("h", 50, stroke(85)), ("c", 225, stroke(85)),
+                       ("e", 240, stroke(240, mm=mm))]
+            self.score("shortcuts", "--pairs", "sh ec", "--times", 5,
+                       self.together(strokes, times=5))
+            self.assertIn("e+c: 0 of 5 came out right", self.printed.getvalue())
+
     def test_a_shortcut_made_in_another_order_is_reported(self):
         strokes = [("t", 0, stroke(175)), ("h", 60, stroke(85)), ("s", 500, stroke(175)),
                    ("h", 560, stroke(85))]

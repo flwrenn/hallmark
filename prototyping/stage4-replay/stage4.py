@@ -73,6 +73,7 @@ class Press:
     down      the firmware saw the key go down
     sent      the press reached the host
     modifier  it went out as the key's modifier, and not as its letter
+    under     the keys that held a modifier when it went out
     mods      the modifiers in that report, as the host sees them
     up        the firmware saw the key go up
     released  its release reached the host
@@ -81,6 +82,7 @@ class Press:
     down: int
     sent: int
     modifier: bool
+    under: frozenset
     mods: int
     up: float = math.inf
     released: float = math.inf
@@ -143,13 +145,15 @@ class Outcome:
                 for p in held]
         return max([0, *gaps])
 
-    def shortcut_wait_ms(self, modifier, mods):
-        """How long after its press this stroke reached the host under mods, which the stroke
-        modifier was to hold. inf when it came out as anything else, or more than once."""
+    def shortcut_wait_ms(self, modifier, key, mods):
+        """How long after its press this stroke reached the host as a shortcut with key, whose
+        stroke is modifier and which holds mods. inf when it came out as anything else, or more
+        than once. Another key may hold mods too, and does not stand in for key."""
         if len(self.presses) != 1 or any(not p.modifier for p in modifier.presses):
             return math.inf
         (press,) = self.presses
-        return press.sent - press.down if not press.modifier and press.mods == mods else math.inf
+        right = not press.modifier and key in press.under and press.mods == mods
+        return press.sent - press.down if right else math.inf
 
 
 @dataclass
@@ -182,7 +186,8 @@ def match_presses(settings, edges, reports):
     presses, on = [], {}
     for (t, is_down, _, key), (sent, mods, usages) in zip(edges, reports, strict=False):
         if is_down:
-            on[key] = Press(key, t, sent, settings[key]["usage"] not in usages, mods)
+            under = frozenset(k for k, p in on.items() if p.modifier)
+            on[key] = Press(key, t, sent, settings[key]["usage"] not in usages, under, mods)
             presses.append(on[key])
         else:
             on[key].up = t
@@ -192,7 +197,7 @@ def match_presses(settings, edges, reports):
         if (mods, usages) != expected:
             sys.exit(f"the report at {sent} ms is not what one key going down or up makes. "
                      "Does the layout have combos or SOCD pairs on these keys?")
-    return presses + [Press(key, t, math.inf, False, 0)
+    return presses + [Press(key, t, math.inf, False, frozenset(), 0)
                       for t, is_down, _, key in edges[len(reports):] if is_down]
 
 
@@ -566,10 +571,11 @@ def measure_holds(replay, args):
     return rows
 
 
-def shortcut_waits(home_row, sequence, take):
+def shortcut_waits(args, home_row, sequence, take):
     """(pair, ms until its second key reached the host) for each shortcut of one recording, and
     the first one whose keys were never off rest together. Nothing when the strokes were not
     clear."""
+    letters = [*args.keys.values()]
     strokes = {letter: iter(outcomes) for letter, outcomes in take.items()}
     waits = []
     if any(not take[letter] for pair in sequence for letter in pair):
@@ -578,8 +584,8 @@ def shortcut_waits(home_row, sequence, take):
         held, tapped = next(strokes[modifier]), next(strokes[key])
         if held.end <= tapped.start or tapped.end <= held.start:
             return [], f"{modifier} and {key} were never down together in shortcut {i + 1}"
-        waits.append((modifier + key,
-                      tapped.shortcut_wait_ms(held, home_row[modifier]["modifier"])))
+        waits.append((modifier + key, tapped.shortcut_wait_ms(
+            held, letters.index(modifier), home_row[modifier]["modifier"])))
     return waits, None
 
 
@@ -600,7 +606,7 @@ def measure_shortcuts(replay, args):
     for rule, takes in replay_keys(replay, args, home_row, presses.__getitem__).items():
         waits = []
         for rec, take in zip(args.recordings, takes):
-            found, problem = shortcut_waits(home_row, sequence, take)
+            found, problem = shortcut_waits(args, home_row, sequence, take)
             waits += found
             if problem and rule == FIRMWARE_RULE:
                 args.problems.append(f"{rec.path}: {problem}")
