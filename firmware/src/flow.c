@@ -12,7 +12,7 @@
 
 void flow_tx_init(struct flow_tx *tx)
 {
-    *tx = (struct flow_tx){0};
+    *tx = (struct flow_tx){.limit = FLOW_IN_FLIGHT_MAX};
 }
 
 void flow_tx_put(struct flow_tx *tx, const struct pkt_frame *frame)
@@ -23,7 +23,7 @@ void flow_tx_put(struct flow_tx *tx, const struct pkt_frame *frame)
 
 bool flow_tx_take(struct flow_tx *tx, struct pkt_frame *frame)
 {
-    if (!tx->waiting || tx->in_flight >= FLOW_IN_FLIGHT_MAX) {
+    if (!tx->waiting || tx->in_flight >= tx->limit) {
         return false;
     }
     *frame = tx->newest;

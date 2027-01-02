@@ -43,6 +43,7 @@ set(ALGO_SOURCES
     ${FIRMWARE_SRC_DIR}/handoff.c
     ${FIRMWARE_SRC_DIR}/flow.c
     ${FIRMWARE_SRC_DIR}/arrivals.c
+    ${FIRMWARE_SRC_DIR}/link_test.c
 )
 
 if(ALGO_SOURCES)
@@ -77,6 +78,7 @@ add_subdirectory(merge)
 add_subdirectory(handoff)
 add_subdirectory(flow)
 add_subdirectory(arrivals)
+add_subdirectory(link_test)
 add_subdirectory(halves)
 add_subdirectory(fake_scan)
 
@@ -92,3 +94,6 @@ endforeach()
 find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 add_test(NAME stage4_replay COMMAND ${Python3_EXECUTABLE} -m unittest discover
     -s ${CMAKE_CURRENT_SOURCE_DIR}/../prototyping/stage4-replay)
+
+add_test(NAME link_test_script COMMAND ${Python3_EXECUTABLE} -m unittest discover
+    -s ${CMAKE_CURRENT_SOURCE_DIR}/../prototyping/link-test)

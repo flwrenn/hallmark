@@ -9,6 +9,7 @@
 #include "flow.h"
 #include "link.h"
 #include "link_radio.h"
+#include "link_test_hw.h"
 #include "packet.h"
 
 #include <zephyr/bluetooth/bluetooth.h>
@@ -150,7 +151,8 @@ static void on_phy(struct bt_conn *conn, struct bt_conn_le_phy_info *phy)
 
 /*
  * No data means that the subscription has ended or could not start.  A
- * payload of another size, or of no half, is not from this link.
+ * payload of another size, or of no half, is not from this link.  A test of
+ * the link keeps its packets here, so nothing reaches the keymap.
  */
 static uint8_t on_depths(struct bt_conn *conn, struct bt_gatt_subscribe_params *params,
                          const void *data, uint16_t len)
@@ -162,6 +164,10 @@ static uint8_t on_depths(struct bt_conn *conn, struct bt_gatt_subscribe_params *
     if (data == NULL) {
         link_radio_give_up(conn, "stay subscribed to the depths", -ENOENT);
         return BT_GATT_ITER_STOP;
+    }
+    if (IS_ENABLED(CONFIG_LINK_TEST)) {
+        link_test_hw_receive(data, len);
+        return BT_GATT_ITER_CONTINUE;
     }
     if (len == PKT_PAYLOAD_SIZE && pkt_payload_unpack(data, &frame) == PKT_OK &&
         flow_rx_accept(&flow, k_uptime_get_32())) {
@@ -261,6 +267,9 @@ void link_radio_end_init(link_frame_cb on_frame)
 {
     frame_cb = on_frame;
     flow_rx_init(&flow);
+    if (IS_ENABLED(CONFIG_LINK_TEST)) {
+        link_test_hw_init();
+    }
 }
 
 static void on_disconnected(struct bt_conn *conn, uint8_t reason)

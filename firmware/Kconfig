@@ -78,7 +78,7 @@ config LINK_RADIO
 	  Nordic's Low Latency Packet Mode, which only the SoftDevice
 	  Controller has.  The halves pair the first time they meet, store the
 	  key in flash, and encrypt the link with it (link_radio.h).  UART0
-	  stays free.  No board has run it.
+	  stays free.  Two bare boards have run it.
 
 endchoice
 
@@ -114,6 +114,21 @@ config FAKE_HALF
 	  The central's keys rest, so whatever the host receives has crossed
 	  the link.  Set it on both halves.  Leave it off for a half that has
 	  its keys.
+
+config LINK_TEST
+	bool "Count what becomes of each packet of the radio link"
+	depends on LINK_RADIO && FAKE_HALF && !LINK_RADIO_FORGET
+	select BT_HCI_VS_EVT_USER if ROLE_CENTRAL
+	select BT_CTLR_CONN_RSSI if ROLE_CENTRAL
+	help
+	  Tests the link on two boards with nothing wired to them, and types
+	  nothing.  The packets carry numbers in place of depths.  The
+	  peripheral changes how many packets may be in flight and how long
+	  they are every 2 seconds.  The central logs for each of those
+	  windows what became of the scans, how old they were, and how many
+	  connection events failed (link_test.h).  Set it on both halves.  A
+	  half without it exchanges no keys with one that has it.
+	  prototyping/link-test/ runs the test and reads the log.
 
 config FAKE_SCAN_MUTE_CHECK
 	bool "Fake scan taps Mute twice after each \"hallmark \""
@@ -198,6 +213,11 @@ config BT_GATT_AUTO_SEC_REQ
 config BT_SETTINGS_CCC_STORE_ON_WRITE
 	default n
 	depends on BT_SETTINGS && BT_CONN
+
+# The test has up to 3 notifications in flight, and the scan thread needs a
+# buffer for the next one.
+config BT_ATT_TX_COUNT
+	default 4 if LINK_TEST
 
 # The service never changes while a half runs.
 config BT_GATT_SERVICE_CHANGED

@@ -60,3 +60,10 @@ if(CONFIG_LINK_RADIO)
   target_sources_ifdef(CONFIG_ROLE_CENTRAL app PRIVATE src/link_radio_central.c)
   target_sources_ifdef(CONFIG_ROLE_PERIPHERAL app PRIVATE src/link_radio_peripheral.c)
 endif()
+
+# CONFIG_LINK_TEST numbers the packets on the peripheral, and counts them on
+# the central.
+if(CONFIG_LINK_TEST)
+  target_sources(app PRIVATE src/link_test.c)
+  target_sources_ifdef(CONFIG_ROLE_CENTRAL app PRIVATE src/link_test_hw.c)
+endif()
