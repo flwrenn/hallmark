@@ -492,9 +492,10 @@ struct keymap_held keymap_get_held(const struct keymap_state *km);
  *   - a key whose press waits, because it may turn out to hold one, or
  *     its release may decide a tap-hold key ahead of it
  *
- * The exception is the oldest waiting press, while it is an undecided
- * tap-hold key short of its depth threshold.  It is a letter so far, so a
- * reversal taps it, and light double letters stay quick.
+ * The exception is a press that is the oldest waiting event, while it is
+ * an undecided tap-hold key short of its depth threshold and no combo can
+ * still take it.  It is a letter so far, so a reversal taps it, and light
+ * double letters stay quick.
  *
  * What it returns for a position that is up has no meaning.
  */

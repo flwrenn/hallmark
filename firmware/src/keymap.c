@@ -883,7 +883,8 @@ bool keymap_ignores_reversal(const struct keymap_state *km, enum keymap_pos pos)
     case NOT_WAITING:
         return hold->mods != 0 || hold->layers != 0;
     case 0:
-        return !oldest_is_undecided(km) || hrm_may_hold(&km->queue[0].hrm, &cfg);
+        return !oldest_is_undecided(km) || hrm_may_hold(&km->queue[0].hrm, &cfg) ||
+               combo_for_oldest(km, false) == COMBO_WAIT;
     default:
         return true;
     }
