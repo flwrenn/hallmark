@@ -45,8 +45,9 @@ static void on_frame(const struct pkt_frame *frame)
 }
 
 /*
- * Only a build that tests the link on bare boards reports on it.  The scan
- * takes time in which packets arrive, so the clock is read again here.
+ * Only a build that types over the link on bare boards reports on it here.
+ * A test of the link keeps its packets and has a report of its own.  The
+ * scan takes time in which packets arrive, so the clock is read again here.
  */
 static void report_arrivals(void)
 {
@@ -109,7 +110,7 @@ uint32_t central_scan(uint32_t now_ms, uint16_t depth[KEYMAP_KEYS])
         merge_put(&merge, &other, heard_ms);
     }
     merge_read(&merge, now_ms, depth);
-    if (IS_ENABLED(CONFIG_FAKE_HALF)) {
+    if (IS_ENABLED(CONFIG_FAKE_HALF) && !IS_ENABLED(CONFIG_LINK_TEST)) {
         report_arrivals();
     }
     return power_hw_scan(scanned.depth, now_ms);

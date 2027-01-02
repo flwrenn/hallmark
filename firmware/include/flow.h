@@ -90,11 +90,14 @@
 /**
  * The sender's side.  Initialise with flow_tx_init() for each connection.
  *
+ * @limit      Frames the radio may hold, FLOW_IN_FLIGHT_MAX.  Only a test of
+ *             the link sets another one (link_test.h).
  * @in_flight  Frames the radio holds.
  * @waiting    newest has not been handed to the radio.
  * @newest     The newest frame.  Meaningful while waiting.
  */
 struct flow_tx {
+    uint8_t limit;
     uint8_t in_flight;
     bool waiting;
     struct pkt_frame newest;
@@ -132,7 +135,7 @@ void flow_tx_put(struct flow_tx *tx, const struct pkt_frame *frame);
  *
  * Returns true and writes *frame, which then counts as in flight until
  * flow_tx_done().  Returns false and leaves *frame as it was when no frame
- * waits or FLOW_IN_FLIGHT_MAX are in flight.
+ * waits or the limit is in flight.
  */
 bool flow_tx_take(struct flow_tx *tx, struct pkt_frame *frame);
 

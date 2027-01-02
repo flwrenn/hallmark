@@ -313,6 +313,9 @@ int link_init(link_frame_cb on_frame)
     if (IS_ENABLED(CONFIG_LINK_RADIO_FORGET)) {
         return forget_partner();
     }
+    if (IS_ENABLED(CONFIG_LINK_TEST)) {
+        LOG_INF("Test of the link: the packets carry numbers, and nothing is typed");
+    }
     link_radio_end_init(on_frame);
     k_work_schedule(&seek_work, K_NO_WAIT);
     return 0;

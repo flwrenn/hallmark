@@ -51,17 +51,26 @@
 #include <zephyr/bluetooth/addr.h>
 #include <zephyr/bluetooth/conn.h>
 #include <zephyr/bluetooth/uuid.h>
+#include <zephyr/sys/util.h>
+
+/*
+ * The UUIDs of the link.  Change the first number with the payload
+ * (packet.h).  Halves that differ do not connect.  A test of the link
+ * (link_test.h) has a payload of its own, so it has its own UUIDs, and a
+ * keyboard never reads its numbers as keys.
+ */
+#define LINK_RADIO_UUID(n)                                                                         \
+    BT_UUID_128_ENCODE((IS_ENABLED(CONFIG_LINK_TEST) ? 0xc1073e90 : 0xc1073e80) + (n), 0xf7a5,     \
+                       0x4ef5, 0x9813, 0xfb7ef315b207)
 
 /*
  * The service the peripheral offers, a UUID for each half, so a central
- * finds the other half and not a second one of its own.  Change these
- * three with the payload (packet.h).  Halves that differ do not connect.
+ * finds the other half and not a second one of its own.
  */
-#define LINK_RADIO_SERVICE(half)                                                                   \
-    BT_UUID_128_ENCODE(0xc1073e80 + (half), 0xf7a5, 0x4ef5, 0x9813, 0xfb7ef315b207)
+#define LINK_RADIO_SERVICE(half) LINK_RADIO_UUID(half)
 
 /* The characteristic that notifies one payload per scan. */
-#define LINK_RADIO_DEPTHS BT_UUID_128_ENCODE(0xc1073e82, 0xf7a5, 0x4ef5, 0x9813, 0xfb7ef315b207)
+#define LINK_RADIO_DEPTHS LINK_RADIO_UUID(2)
 
 /* A notification is its opcode and its handle, and then the payload. */
 #define LINK_RADIO_ATT_MTU (1 + 2 + PKT_PAYLOAD_SIZE)

@@ -11,6 +11,7 @@
 #include "flow.h"
 #include "link.h"
 #include "link_radio.h"
+#include "link_test.h"
 #include "packet.h"
 
 #include <zephyr/bluetooth/bluetooth.h>
@@ -25,7 +26,8 @@
 
 BUILD_ASSERT(IS_ENABLED(CONFIG_BT_ATT_SENT_CB_AFTER_TX),
              "flow.h counts a frame as in flight until the other half acknowledges it.");
-BUILD_ASSERT(CONFIG_BT_ATT_TX_COUNT > FLOW_IN_FLIGHT_MAX,
+BUILD_ASSERT(CONFIG_BT_ATT_TX_COUNT >
+                     (IS_ENABLED(CONFIG_LINK_TEST) ? LINK_TEST_IN_FLIGHT_MAX : FLOW_IN_FLIGHT_MAX),
              "The scan thread would wait for a buffer that only an acknowledgement frees.");
 BUILD_ASSERT(!IS_ENABLED(CONFIG_BT_GAP_AUTO_UPDATE_CONN_PARAMS),
              "The peripheral would ask the central to leave the 1 ms interval.");
@@ -53,6 +55,10 @@ static struct k_spinlock flow_lock;
 
 /* Set while a connection has room for a whole payload in one notification. */
 static atomic_t open;
+
+/* What a test of the link has handed to the stack, and what the stack refused of it. */
+static uint32_t test_sent;
+static uint16_t test_refused;
 
 /* ---------------------------------------------------------------------
  * Search
@@ -92,6 +98,21 @@ static void on_acknowledged(struct bt_conn *conn, void *user_data)
 }
 
 /*
+ * Write what the radio sends for frame, and return its size.  No other
+ * frame can be taken between flow_tx_take() and this call, because only the
+ * scan thread adds one and the other threads finish first.  So a test of
+ * the link counts the packets in the order they were taken.
+ */
+static uint16_t pack(const struct pkt_frame *frame, uint8_t payload[PKT_PAYLOAD_SIZE])
+{
+    if (IS_ENABLED(CONFIG_LINK_TEST)) {
+        return link_test_pack(frame, test_sent++, test_refused, payload);
+    }
+    pkt_payload_pack(frame, payload);
+    return PKT_PAYLOAD_SIZE;
+}
+
+/*
  * The stack refuses a notification until the connection is encrypted and
  * the central has subscribed.  The frame is then dropped, and the next
  * scan brings another.
@@ -102,7 +123,6 @@ static void send_newest(void)
     struct bt_gatt_notify_params params = {
             .attr = &depth_service.attrs[DEPTHS_ATTR],
             .data = payload,
-            .len = sizeof(payload),
             .func = on_acknowledged,
     };
     struct pkt_frame frame;
@@ -114,8 +134,9 @@ static void send_newest(void)
     if (!ready) {
         return;
     }
-    pkt_payload_pack(&frame, payload);
+    params.len = pack(&frame, payload);
     if (bt_gatt_notify_cb(NULL, &params) != 0) {
+        test_refused++;
         frame_left_the_radio();
     }
 }
@@ -126,6 +147,9 @@ void link_send(const struct pkt_frame *frame)
         return;
     }
     K_SPINLOCK(&flow_lock) {
+        if (IS_ENABLED(CONFIG_LINK_TEST)) {
+            flow.limit = link_test_setting_of(frame)->in_flight;
+        }
         flow_tx_put(&flow, frame);
     }
     send_newest();
