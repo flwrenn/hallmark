@@ -636,6 +636,25 @@ void test_a_light_tap_hold_key_stays_down_while_its_combo_waits(void)
     assert_received(expected, LEN(expected));
 }
 
+/* From the first scan past the combo's time, a small lift ends a light e as it does without one. */
+void test_a_light_tap_hold_key_taps_at_a_reversal_once_its_combo_is_too_late(void)
+{
+    static const struct keymap_combo tab[] = {
+            {{POS_HOLD, KEY_A, POS_NONE}, KC_TAB, KM_ALL_LAYERS},
+    };
+    const struct report_spec expected[] = {{0, {KC_E}}, {0, {NO_KEY}}};
+    const uint16_t light = KEYMAP_TAP_HOLD_DEPTH_ADC - 1;
+
+    keymap_set_combos(&pl.keymap, tab, LEN(tab));
+    set_depth(POS_HOLD, light);
+    scan();
+    scan_for_ms(KEYMAP_COMBO_TIMEOUT_MS);
+    assert_nothing_received();
+    set_depth(POS_HOLD, light - PIPELINE_RT_SENSITIVITY_ADC);
+    scan();
+    assert_received(expected, LEN(expected));
+}
+
 /*
  * "ea" rolled.  a's finger settles while e is still down, then e goes up
  * first.  a was not tapped inside e, so e is no modifier.
@@ -793,6 +812,7 @@ int main(void)
     RUN_TEST(test_a_one_shot_key_waiting_for_a_unicode_sequence_stays_down_as_the_finger_eases);
     RUN_TEST(test_a_modifier_held_by_a_combo_stays_as_a_finger_eases);
     RUN_TEST(test_a_light_tap_hold_key_stays_down_while_its_combo_waits);
+    RUN_TEST(test_a_light_tap_hold_key_taps_at_a_reversal_once_its_combo_is_too_late);
     RUN_TEST(test_a_second_key_whose_finger_eases_was_not_tapped);
     RUN_TEST(test_tap_hold_key_becomes_a_hold_after_its_time_threshold);
 

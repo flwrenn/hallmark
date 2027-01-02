@@ -26,9 +26,10 @@ struct scan {
 
 /* --------------------------------------------------------------------- */
 
-static enum rt_event key_event(struct pipeline_state *pl, enum keymap_pos pos, uint16_t depth)
+static enum rt_event key_event(struct pipeline_state *pl, enum keymap_pos pos, uint16_t depth,
+                               uint32_t timestamp_ms)
 {
-    if (keymap_ignores_reversal(&pl->keymap, pos)) {
+    if (keymap_ignores_reversal(&pl->keymap, pos, timestamp_ms)) {
         return rt_update_held(&pl->rt[pos], depth);
     }
     return rt_update(&pl->rt[pos], depth);
@@ -128,7 +129,7 @@ void pipeline_scan_depth(struct pipeline_state *pl, const uint16_t depth[KEYMAP_
 
     for (int pos = 0; pos < KEYMAP_KEYS; pos++) {
         scan.depth[pos] = depth[pos];
-        scan.event[pos] = key_event(pl, (enum keymap_pos)pos, depth[pos]);
+        scan.event[pos] = key_event(pl, (enum keymap_pos)pos, depth[pos], timestamp_ms);
     }
 
     feed_tick(pl, timestamp_ms, on_report);
