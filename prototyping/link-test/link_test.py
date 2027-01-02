@@ -9,7 +9,6 @@ README.md next to this file says what the numbers mean.
 
 import argparse
 import contextlib
-import ctypes
 import glob
 import os
 import random
@@ -72,7 +71,6 @@ class Window:
     longest: int
     gaps: tuple
     connection: int = 0  # tells the connections in the log apart
-    mouse: float = 0.0  # share of the window in which the mouse moved
 
     @property
     def setting(self):
@@ -174,8 +172,6 @@ class Log:
         elif any(words in text for words in NEW_CONNECTION):
             self.link_lost += "Lost the other half" in text
             self.connection += 1
-        elif (m := re.search(r"MOUSE ([\d.]+)", text)) and self.windows:
-            self.windows[-1].mouse = float(m[1])
         elif "<err>" in text:
             self.errors.append(text)
         return None
@@ -272,7 +268,7 @@ def report(log):
                         ["longest gap", "gaps above 20 ms"], rows)
 
     if len(blocks) < MIN_BLOCKS:
-        return out + ["", TOO_FEW, ""] + air(log, good)
+        return out + ["", TOO_FEW, ""] + air(log)
 
     rows = []
     for words, high, low in COMPARISONS:
@@ -287,7 +283,7 @@ def report(log):
     out += ["", "Differences within a block, in points, with 95% intervals:", ""]
     out += table(["Change"] + [words for _, words in SHARES] +
                  ["age of a scan at arrival", "age of the newest scan at the central"], rows)
-    return out + ["", verdict(blocks), ""] + air(log, good)
+    return out + ["", verdict(blocks), ""] + air(log)
 
 
 def total(windows, name):
@@ -296,8 +292,8 @@ def total(windows, name):
             sum(getattr(w, whole_of(name)) for w in windows))
 
 
-def air(log, windows):
-    """What the failed events have in common: their channels, and the mouse."""
+def air(log):
+    """Which channels the failed events were on."""
     out = []
     if log.channels:
         failed = [sum(c[i][0] for c in log.channels) for i in range(37)]
@@ -309,15 +305,6 @@ def air(log, windows):
         for name, channels in list(WIFI.items()) + [("the other channels", sorted(rest))]:
             f, e = sum(failed[i] for i in channels), sum(events[i] for i in channels)
             out.append(f"- {name}: {100 * f / e if e else 0:.2f}% of {e} events failed.")
-    moving = [w.percent("failed") for w in windows if w.mouse >= 0.5]
-    still = [w.percent("failed") for w in windows if w.mouse == 0]
-    if len(moving) >= 5 and len(still) >= 5:
-        out.append(f"Failed events while the mouse moved: {statistics.fmean(moving):.2f}% in "
-                   f"{len(moving)} windows. While it was still: {statistics.fmean(still):.2f}% in "
-                   f"{len(still)} windows.")
-    else:
-        out.append(f"The mouse moved in {len(moving)} windows and was still in {len(still)}, "
-                   "which is too few of one to compare.")
     return out
 
 
@@ -462,29 +449,6 @@ def flash_both():
                              "its reset pad.")
 
 
-class Mouse:
-    """Tells the share of the last samples in which the pointer moved. It reads no position."""
-
-    def __init__(self):
-        self.moved = []
-        try:
-            lib = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
-            self.since = lib.CGEventSourceSecondsSinceLastEventType
-            self.since.restype = ctypes.c_double
-            self.since.argtypes = [ctypes.c_int32, ctypes.c_uint32]
-        except (OSError, AttributeError):
-            self.since = None
-
-    def sample(self):
-        if self.since:
-            self.moved.append(self.since(1, 5) < 0.2)
-
-    def take(self):
-        share = sum(self.moved) / len(self.moved) if self.moved else 0.0
-        self.moved = []
-        return share
-
-
 def clock(seconds):
     return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
 
@@ -535,12 +499,12 @@ def collect(raw, goal):
     Returns the log, and whether it got there.
     """
     import serial
-    log, mouse, progress = Log(), Mouse(), Progress(goal)
+    log, progress = Log(), Progress(goal)
     told_half = False
 
     def keep(text):
         raw.write(f"{time.strftime('%H:%M:%S')} {text}\n")
-        return log.read(text)
+        log.read(text)
 
     while not progress.finished and not progress.stuck:
         device = wait(lambda: port_of(CENTRAL), "The second board is not on USB. Connect it.").device
@@ -551,9 +515,8 @@ def collect(raw, goal):
                 lines = lines_of(console)
                 while not progress.finished and not progress.stuck:
                     text = next(lines) or ""
-                    mouse.sample()
-                    if text and "udc" not in text and keep(text):
-                        keep(f"MOUSE {mouse.take():.2f}")
+                    if text and "udc" not in text:
+                        keep(text)
                     if IS_WINDOW in text:
                         heard = time.monotonic()
                         progress.note(log)

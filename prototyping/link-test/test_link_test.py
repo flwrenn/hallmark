@@ -100,10 +100,6 @@ class ReadsTheLog(unittest.TestCase):
                       window_line(3, reports=900), window_line(4)])
         self.assertEqual([w.n for w in log.usable()], [4])
 
-    def test_the_mouse_belongs_to_the_window_before_it(self):
-        log = log_of(["12:00:00 MOUSE 0.50", window_line(1), "12:00:02 MOUSE 0.75", window_line(2)])
-        self.assertEqual([w.mouse for w in log.windows], [0.75, 0.0])
-
     def test_a_line_with_a_digit_missing_is_ignored(self):
         line = link_test.plain(window_line(4, failed=30))
         start = line.index("n=")
@@ -244,7 +240,6 @@ class RunsAtTheDesk(unittest.TestCase):
         self.assertTrue(finished)
         self.assertEqual(len(link_test.blocks_of(log.usable())), 4)
         self.assertEqual(raw.getvalue().count("WINDOW"), len(log.windows))
-        self.assertEqual(raw.getvalue().count("MOUSE"), len(log.windows))
         self.assertEqual(said, ["The link test is half done."])
         self.assertIn("0:00 left", printed.getvalue())
 
