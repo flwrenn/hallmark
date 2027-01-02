@@ -5,6 +5,7 @@
 
 import contextlib
 import io
+import itertools
 import os
 import random
 import sys
@@ -120,23 +121,48 @@ class LeavesOutTheBacklog(unittest.TestCase):
 
     CHANNELS = "link_test: CHANNELS " + ",".join(["1/40"] * 37)
 
-    def test_windows_before_the_jump_do_not_count(self):
-        log = log_of([link_test.CONSOLE_OPENED] + [window_line(n) for n in (320, 321, 401, 402, 403)])
-        self.assertEqual([w.n for w in log.windows], [401, 402, 403])
-        self.assertEqual(log.backlog, 2)
+    def came(self, *windows):
+        """Lines of a log: each window by its number and the second in which its line came."""
+        return [f"12:{s // 60:02d}:{s % 60:02d} {link_test.plain(window_line(n))}" for n, s in windows]
 
-    def test_a_line_lost_in_the_middle_of_a_run_drops_nothing(self):
-        log = log_of([link_test.CONSOLE_OPENED] + [window_line(n) for n in range(4, 40) if n != 20])
-        self.assertEqual((len(log.windows), log.backlog), (35, 0))
+    def live(self, start, stop, at=0):
+        return [(n, at + 2 * (n - start)) for n in range(start, stop)]
+
+    def test_windows_before_the_jump_do_not_count(self):
+        log = log_of([link_test.CONSOLE_OPENED, "link_test: SIGNAL rssi=-30"] +
+                     self.came((320, 5), (321, 5), (401, 6), (402, 8)) + ["link_test: SIGNAL rssi=-50"])
+        self.assertEqual([w.n for w in log.windows], [401, 402])
+        self.assertEqual((log.backlog, log.signal), (2, [-50]))
+
+    def test_a_signal_kept_without_a_window_does_not_count(self):
+        log = log_of([link_test.CONSOLE_OPENED, "link_test: SIGNAL rssi=-30"] +
+                     self.came((401, 6)) + ["link_test: SIGNAL rssi=-50"])
+        self.assertEqual(log.signal, [-50])
+
+    def test_a_line_lost_at_any_point_of_a_run_drops_no_other(self):
+        for lost in range(4, 40):
+            for lines in (1, 3):
+                gone = range(lost, lost + lines)
+                log = log_of([link_test.CONSOLE_OPENED] +
+                             self.came(*(w for w in self.live(4, 44) if w[0] not in gone)))
+                self.assertEqual((len(log.windows), log.backlog), (40 - lines, 0), gone)
+
+    def test_a_line_lost_right_after_the_backlog_drops_no_live_one(self):
+        log = log_of([link_test.CONSOLE_OPENED] + self.came((16, 9), (19, 9), (20, 11), (21, 13), (23, 17)))
+        self.assertEqual([w.n for w in log.windows], [19, 20, 21, 23])
 
     def test_only_the_lines_since_the_console_was_opened_again_are_dropped(self):
-        log = log_of([link_test.CONSOLE_OPENED] + [window_line(n) for n in range(4, 16)] +
-                     [link_test.CONSOLE_OPENED] + [window_line(n) for n in (16, 17, 30, 31)])
+        log = log_of([link_test.CONSOLE_OPENED] + self.came(*self.live(4, 16)) +
+                     [link_test.CONSOLE_OPENED] + self.came((16, 50), (17, 50), (30, 52), (31, 54)))
         self.assertEqual([w.n for w in log.windows], [*range(4, 16), 30, 31])
 
+    def test_midnight_is_no_jump(self):
+        lines = ["23:59:58 " + link_test.plain(window_line(4)), "00:00:00 " + link_test.plain(window_line(5))]
+        self.assertEqual(len(log_of([link_test.CONSOLE_OPENED] + lines).windows), 2)
+
     def test_channels_that_cover_windows_from_before_do_not_count(self):
-        log = log_of([link_test.CONSOLE_OPENED] + [window_line(n) for n in range(25, 32)] +
-                     [self.CHANNELS] + [window_line(n) for n in range(32, 48)] + [self.CHANNELS])
+        log = log_of([link_test.CONSOLE_OPENED] + self.came(*self.live(25, 32)) + [self.CHANNELS] +
+                     self.came(*self.live(32, 48, at=14)) + [self.CHANNELS])
         self.assertEqual(len(log.channels), 1)
 
 
@@ -304,6 +330,15 @@ class RunsAtTheDesk(unittest.TestCase):
         self.assertFalse(finished)
         self.assertEqual(len(log.windows), 90)
         self.assertIn("because the controller left out reports", said[0])
+
+    def test_a_board_that_says_nothing_ends_the_test_after_three_minutes(self):
+        seconds = itertools.count()
+        with mock.patch.object(link_test.time, "monotonic", side_effect=lambda: next(seconds)):
+            _, finished, said, *_ = self.collect(75, [])
+        self.assertFalse(finished)
+        self.assertEqual(len(said), 6)
+        self.assertLess(next(seconds), 3 * 60 + 30)
+        self.assertIn("do not hear each other", said[0])
 
     def test_an_early_stop_does_not_sound_like_the_end(self):
         args = types.SimpleNamespace(no_flash=True, minutes=10)

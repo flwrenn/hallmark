@@ -71,6 +71,7 @@ class Window:
     longest: int
     gaps: tuple
     connection: int = 0  # tells the connections in the log apart
+    came_s: int = None  # time of day at which the line came, if the log says so
 
     @property
     def setting(self):
@@ -139,9 +140,6 @@ CONSOLE_OPENED = "CONSOLE opened"
 NEW_CONNECTION = ("Lost the other half", "Link up:", TEST_IMAGE_SAYS, CONSOLE_OPENED)
 
 
-# The console of a board holds 1024 bytes, which is fewer lines than this.
-BACKLOG_MOST = 6
-
 # A line with the channels covers the windows since the last one.
 CHANNELS_COVER = len(SETTINGS) ** 2
 
@@ -153,7 +151,8 @@ class Log:
     signal: list = field(default_factory=list)
     link_lost: int = 0
     damaged: int = 0
-    opened: int = None  # the windows there were when the console was opened
+    opened: int = 0  # the windows there were when the console was opened
+    opened_signal: int = 0
     backlog: int = 0
     connection: int = 0
     errors: list = field(default_factory=list)
@@ -171,12 +170,14 @@ class Log:
             window = Window(**counts, gaps=gaps)
             if self.windows and window.n <= self.windows[-1].n:
                 self.connection += 1
+            if m := re.match(r"(\d\d):(\d\d):(\d\d) ", text):
+                window.came_s = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
             self.drop_backlog_before(window)
             window.connection = self.connection
             self.windows.append(window)
             return window
         if m := CHANNELS.search(text):
-            live = self.windows[self.opened or 0:]
+            live = self.windows[self.opened:]
             if live and live[-1].n - live[0].n >= CHANNELS_COVER - 1:
                 self.channels.append([tuple(map(int, p.split("/"))) for p in m[1].split(",")])
         elif m := SIGNAL.search(text):
@@ -184,7 +185,8 @@ class Log:
         elif any(words in text for words in NEW_CONNECTION):
             self.link_lost += "Lost the other half" in text
             self.connection += 1
-            self.opened = len(self.windows) if CONSOLE_OPENED in text else self.opened
+            if CONSOLE_OPENED in text:
+                self.opened, self.opened_signal = len(self.windows), len(self.signal)
         elif "<err>" in text:
             self.errors.append(text)
         return None
@@ -192,12 +194,17 @@ class Log:
     def drop_backlog_before(self, window):
         """
         A board keeps its last few lines until a console reads them, and they can be from before the
-        boards were moved. The lines after them come live, with a jump in the numbers between.
+        boards were moved. Between them and the live ones the numbers jump further than time has
+        passed. A line lost on the way leaves a jump too, and takes its time.
         """
-        old = [] if self.opened is None else self.windows[self.opened:]
-        if old and len(old) <= BACKLOG_MOST and window.n > old[-1].n + 1:
-            self.backlog += len(old)
-            del self.windows[self.opened:]
+        old = self.windows[self.opened:]
+        if old and None not in (old[-1].came_s, window.came_s):
+            passed_s = (window.came_s - old[-1].came_s) % 86400
+            if (window.n - old[-1].n) * WINDOW_S > passed_s + 3:
+                self.backlog += len(old)
+                del self.windows[self.opened:]
+        if len(self.windows) == self.opened:
+            del self.signal[self.opened_signal:]
 
     def usable(self):
         return [w for w in self.windows if w.fault() is None]
@@ -486,7 +493,7 @@ class Progress:
     def __init__(self, goal):
         self.goal = goal
         self.done = 0
-        self.idle = 0  # windows since the last whole block
+        self.idle = 0  # windows since the last whole block, or the time for as many
 
     def note(self, log):
         done = len(blocks_of(log.usable()))
@@ -530,8 +537,9 @@ def collect(raw, goal):
     told_half = False
 
     def keep(text):
-        raw.write(f"{time.strftime('%H:%M:%S')} {text}\n")
-        log.read(text)
+        line = f"{time.strftime('%H:%M:%S')} {text}"
+        raw.write(line + "\n")
+        log.read(line)
 
     while not progress.finished and not progress.stuck:
         device = wait(lambda: port_of(CENTRAL), "The second board is not on USB. Connect it.").device
@@ -552,6 +560,7 @@ def collect(raw, goal):
                     if time.monotonic() - heard > 30:
                         needs_you("The two boards do not hear each other. Check that both have power.")
                         heard = time.monotonic()
+                        progress.idle += 30 // WINDOW_S
                     if not told_half and progress.done >= goal / 2:
                         told_half = True
                         speak("The link test is half done.")

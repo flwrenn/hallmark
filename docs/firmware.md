@@ -234,7 +234,7 @@ The pairing used Mbed TLS there, and uses Nordic's Oberon library on a board. Th
 - **A failed event costs a scan.** No packet was lost. The radio sends one that failed again, and each repeat takes the event of a later scan. Flow then skips that scan. Of 856,322 scans 3122 were skipped, and 3177 events had failed on the air.
 - **The limit of 2 costs almost nothing.** An event that worked and had nothing new to carry would be the limit's doing. The counts show 32 of those, and can be off by one in each of the 476 windows.
 - **2 in flight is the better limit.** With 3 no more scans arrived that the test could see, and the newest scan at the central was 0.9 to 1.0 ms older. Once an event fails the queue stays full, and every later scan waits behind the others.
-- **The size of the packet made no difference that the test could see.** It compared 20 bytes with 28.
+- **The size of the packet made no difference to delivery that the test could see.** It compared 20 bytes with 28.
 - **The place matters.** Close together the link delivers what Stage 6 measured at a desk. Further apart the signal was 7 dB weaker and five times as many events failed, mostly on the channels under WiFi channel 11, which a network nearby uses. Back in the first place the link was as good as before. That is one change there and back, and Stage 6 saw busy channels come and go within minutes. So the test does not show how much of it is the distance and how much is the interference, or chance. The distance was not measured.
 - **No gap came near 20 ms.** The longest was 5 ms. The boards did not move.
 
