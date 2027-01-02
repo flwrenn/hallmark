@@ -26,8 +26,9 @@
  *   failed    the packet of one half did not reach the other intact
  *   empty     both did, and the peripheral's was not a new one
  *
- * A failed event is the air.  An empty one is the limit in flight: the
- * peripheral had a scan and was not allowed to hand it over in time.
+ * A failed event is the air.  At an empty one the peripheral had nothing new
+ * in the radio.  When that happens with 2 in flight and not with 3, in the
+ * same minutes, the limit is the reason.
  *
  * The peripheral changes the setting under test every LINK_TEST_WINDOW_SCANS
  * scans, so that a room that changes from minute to minute changes for every
@@ -37,11 +38,13 @@
  *   window   0  1  2  3 | 4  5  6  7 | ...     one setting each
  *            `-- block -'                      every setting once
  *
- * Each block has an order of its own, and after LINK_TEST_SETTINGS blocks
- * every setting has followed every other one equally often.  The scans of a
- * block start LINK_TEST_PHASE_STEP_US later against the connection events
- * than those of the block before it.  Whether a scan catches an event depends
- * on that, and on two boards it drifts as their crystals do.
+ * Within LINK_TEST_SETTINGS blocks every setting follows every other one
+ * equally often, and each such group has an order of its own.  The scans of
+ * each block also start at a distance of its own from the connection events,
+ * because whether a scan catches an event depends on that.  Both look random
+ * and are the same in every run.  With a fixed order and a steady shift, the
+ * drift between the crystals of two boards could keep step with the order,
+ * and pass for a difference between the settings.
  *
  * Not reentrant.
  */
@@ -69,8 +72,9 @@
 /* The scans at the start of a window that are not counted, while the setting before it fades. */
 #define LINK_TEST_SETTLE_SCANS 200
 
-/* Two ticks of the 32.768 kHz clock the scans run on.  16 blocks cover one connection event. */
+/* Two ticks of the 32.768 kHz clock the scans run on.  16 of them are about one event. */
 #define LINK_TEST_PHASE_STEP_US 61
+#define LINK_TEST_PHASE_STEPS   16
 
 /* The bytes of a packet that say something.  The rest is padding. */
 #define LINK_TEST_PACKET_SIZE 16

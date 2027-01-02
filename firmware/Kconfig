@@ -124,10 +124,10 @@ config LINK_TEST
 	  Tests the link on two boards with nothing wired to them, and types
 	  nothing.  The packets carry numbers in place of depths.  The
 	  peripheral changes how many packets may be in flight and how long
-	  they are every 2 seconds, and the central logs for each of those
-	  windows how many scans were skipped, lost, or late, and how many
+	  they are every 2 seconds.  The central logs for each of those
+	  windows what became of the scans, how old they were, and how many
 	  connection events failed (link_test.h).  Set it on both halves.  A
-	  half without it does not connect to one that has it.
+	  half without it exchanges no keys with one that has it.
 	  prototyping/link-test/ runs the test and reads the log.
 
 config FAKE_SCAN_MUTE_CHECK

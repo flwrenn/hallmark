@@ -223,6 +223,8 @@ The pairing used Mbed TLS there, and uses Nordic's Oberon library on a board. Th
 - The longest gap was 3 to 6 ms in 23 of those windows. It was 39 ms in the other, in the session in which the peripheral was moved. That is above the 20 ms after which the central releases the keys.
 - Turning the Mac's WiFi off did not help. The central missed 2.1% of the packets it expected in the nine windows before, and 7.9% in the six after. The test stopped there. One change does not show what WiFi does to the link.
 
+**A test that says why scans go missing.** A build of both halves with `CONFIG_LINK_TEST=y` and `CONFIG_FAKE_HALF=y` sends numbers in place of depths, so it types nothing. `link_test.c` numbers the scans and the packets on the peripheral, and counts on the central what became of them. `link_test_hw.c` feeds it the controller's report of each connection event and logs the counts. That tells a scan that Flow never sent from a packet that failed on the air. The peripheral changes the limit in flight and the packet size every 2 seconds. [prototyping/link-test](../prototyping/link-test/) has the script that runs it on two bare boards and explains the numbers.
+
 **What runs where.** The Link's callback runs in the thread that receives for Bluetooth, not in an interrupt. That thread preempts the scan thread as the interrupt did, so Central keeps the Handoff and its spinlock. On the peripheral, the scan thread adds frames and the stack's threads report acknowledgements, so Flow has a spinlock of its own.
 
 Not built or not measured:

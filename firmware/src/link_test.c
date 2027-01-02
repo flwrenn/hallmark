@@ -38,6 +38,8 @@ static const uint8_t orders[][LINK_TEST_SETTINGS] = {
         {3, 0, 2, 1},
 };
 
+_Static_assert(LEN(orders) == LINK_TEST_SETTINGS, "one row for each block of a group");
+
 const uint32_t link_test_gap_us[] = {1500, 2500, 3500, 5500, 10500, 20000};
 
 _Static_assert(LEN(link_test_gap_us) + 1 == LINK_TEST_GAP_BINS,
@@ -52,12 +54,38 @@ static uint32_t window_of(uint32_t scan)
     return scan / LINK_TEST_WINDOW_SCANS;
 }
 
+/* A number that looks random and is the same for the same n on both halves. */
+static uint32_t scattered(uint32_t n)
+{
+    n = (n ^ (n >> 16)) * 0x45D9F3BU;
+    n = (n ^ (n >> 16)) * 0x45D9F3BU;
+    return n ^ (n >> 16);
+}
+
+/* One of the orders of 0 to LINK_TEST_SETTINGS - 1, picked by dice. */
+static void shuffle(uint8_t order[LINK_TEST_SETTINGS], uint32_t dice)
+{
+    for (uint8_t i = 0; i < LINK_TEST_SETTINGS; i++) {
+        uint8_t j = (uint8_t)(dice % (i + 1U));
+
+        dice /= i + 1U;
+        order[i] = order[j];
+        order[j] = i;
+    }
+}
+
+/* Swapping the rows or the names of a Williams square leaves one. */
 uint8_t link_test_setting_at(uint32_t scan)
 {
     uint32_t window = window_of(scan);
     uint32_t block = window / LINK_TEST_SETTINGS;
+    uint32_t group = block / LINK_TEST_SETTINGS;
+    uint8_t rows[LINK_TEST_SETTINGS] = {0};
+    uint8_t names[LINK_TEST_SETTINGS] = {0};
 
-    return orders[block % LEN(orders)][window % LINK_TEST_SETTINGS];
+    shuffle(rows, scattered(2 * group + 1));
+    shuffle(names, scattered(2 * group + 2));
+    return names[orders[rows[block % LINK_TEST_SETTINGS]][window % LINK_TEST_SETTINGS]];
 }
 
 /* ---------------------------------------------------------------------
@@ -101,9 +129,11 @@ const struct link_test_setting *link_test_setting_of(const struct pkt_frame *fra
 
 uint32_t link_test_period_us(uint32_t scan, uint32_t period_us)
 {
-    bool block_ends = (scan + 1) % (LINK_TEST_WINDOW_SCANS * LINK_TEST_SETTINGS) == 0;
+    uint32_t block_scans = LINK_TEST_WINDOW_SCANS * LINK_TEST_SETTINGS;
+    bool block_ends = (scan + 1) % block_scans == 0;
+    uint32_t steps = scattered(~(scan / block_scans)) % LINK_TEST_PHASE_STEPS;
 
-    return period_us + (block_ends ? LINK_TEST_PHASE_STEP_US : 0);
+    return period_us + (block_ends ? steps * LINK_TEST_PHASE_STEP_US : 0);
 }
 
 uint16_t link_test_pack(const struct pkt_frame *frame, uint32_t sent, uint16_t refused,

@@ -55,9 +55,10 @@
 
 /*
  * The UUIDs of the link.  Change the first number with the payload
- * (packet.h).  Halves that differ do not connect.  A test of the link
- * (link_test.h) has a payload of its own, so it has its own UUIDs, and a
- * keyboard never reads its numbers as keys.
+ * (packet.h).  Halves that differ do not pair, and two that were paired
+ * before connect and give up when the central finds no depths.  A test of
+ * the link (link_test.h) has a payload of its own, so it has its own UUIDs,
+ * and a keyboard never reads its numbers as keys.
  */
 #define LINK_RADIO_UUID(n)                                                                         \
     BT_UUID_128_ENCODE((IS_ENABLED(CONFIG_LINK_TEST) ? 0xc1073e90 : 0xc1073e80) + (n), 0xf7a5,     \

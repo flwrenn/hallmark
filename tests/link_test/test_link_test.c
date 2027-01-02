@@ -21,6 +21,7 @@
 /* --------------------------------------------------------------------- */
 
 #define BLOCK_SCANS (LINK_TEST_WINDOW_SCANS * LINK_TEST_SETTINGS)
+#define GROUP_SCANS (BLOCK_SCANS * LINK_TEST_SETTINGS)
 
 /* The clocks of the two halves are not set to each other. */
 #define CENTRAL_AHEAD_US 123456789U
@@ -221,34 +222,59 @@ void test_every_block_has_every_setting_once(void)
     }
 }
 
-void test_every_setting_follows_every_other_one_within_four_blocks(void)
+void test_every_setting_follows_every_other_one_within_each_group(void)
 {
-    int after[LINK_TEST_SETTINGS][LINK_TEST_SETTINGS] = {0};
+    for (uint32_t group = 0; group < 20; group++) {
+        int after[LINK_TEST_SETTINGS][LINK_TEST_SETTINGS] = {0};
 
-    for (uint32_t block = 0; block < LINK_TEST_SETTINGS; block++) {
-        for (uint32_t window = 1; window < LINK_TEST_SETTINGS; window++) {
-            uint32_t scan = (block * LINK_TEST_SETTINGS + window) * LINK_TEST_WINDOW_SCANS;
+        for (uint32_t window = 0; window < LINK_TEST_SETTINGS * LINK_TEST_SETTINGS; window++) {
+            uint32_t scan = group * GROUP_SCANS + window * LINK_TEST_WINDOW_SCANS;
 
-            after[link_test_setting_at(scan - 1)][link_test_setting_at(scan)]++;
+            if (window % LINK_TEST_SETTINGS > 0) {
+                after[link_test_setting_at(scan - 1)][link_test_setting_at(scan)]++;
+            }
         }
-    }
-    for (int a = 0; a < LINK_TEST_SETTINGS; a++) {
-        for (int b = 0; b < LINK_TEST_SETTINGS; b++) {
-            TEST_ASSERT_EQUAL_INT(a == b ? 0 : 1, after[a][b]);
+        for (int a = 0; a < LINK_TEST_SETTINGS; a++) {
+            for (int b = 0; b < LINK_TEST_SETTINGS; b++) {
+                TEST_ASSERT_EQUAL_INT(a == b ? 0 : 1, after[a][b]);
+            }
         }
     }
 }
 
-void test_the_scans_shift_once_a_block(void)
+/* A fixed order could keep step with the drift between two boards. */
+void test_the_order_does_not_repeat_from_group_to_group(void)
 {
-    uint32_t shifted = 0;
+    int first[LINK_TEST_SETTINGS] = {0};
 
-    for (uint32_t scan = 0; scan < 2 * BLOCK_SCANS; scan++) {
-        shifted += link_test_period_us(scan, 1000) - 1000;
+    for (uint32_t group = 0; group < 40; group++) {
+        first[link_test_setting_at(group * GROUP_SCANS)]++;
     }
-    TEST_ASSERT_EQUAL_UINT32(2 * LINK_TEST_PHASE_STEP_US, shifted);
-    TEST_ASSERT_EQUAL_UINT32(1000 + LINK_TEST_PHASE_STEP_US,
-                             link_test_period_us(BLOCK_SCANS - 1, 1000));
+    for (int setting = 0; setting < LINK_TEST_SETTINGS; setting++) {
+        TEST_ASSERT_INT_WITHIN(6, 10, first[setting]);
+    }
+}
+
+/* The scans shift only between two blocks, and over many blocks by every distance alike. */
+void test_the_scans_shift_by_a_distance_of_its_own_after_each_block(void)
+{
+    int seen[LINK_TEST_PHASE_STEPS] = {0};
+
+    for (uint32_t scan = 0; scan < 2 * BLOCK_SCANS - 1; scan++) {
+        if (scan != BLOCK_SCANS - 1) {
+            TEST_ASSERT_EQUAL_UINT32(1000, link_test_period_us(scan, 1000));
+        }
+    }
+    for (uint32_t block = 1; block <= 20 * LINK_TEST_PHASE_STEPS; block++) {
+        uint32_t shift_us = link_test_period_us(block * BLOCK_SCANS - 1, 1000) - 1000;
+
+        TEST_ASSERT_EQUAL_UINT32(0, shift_us % LINK_TEST_PHASE_STEP_US);
+        TEST_ASSERT_LESS_THAN_UINT32(LINK_TEST_PHASE_STEPS, shift_us / LINK_TEST_PHASE_STEP_US);
+        seen[shift_us / LINK_TEST_PHASE_STEP_US]++;
+    }
+    for (int step = 0; step < LINK_TEST_PHASE_STEPS; step++) {
+        TEST_ASSERT_INT_WITHIN(14, 20, seen[step]);
+    }
 }
 
 /* --------------------------------------------------------------------- */
@@ -501,8 +527,9 @@ int main(void)
     RUN_TEST(test_every_setting_differs_and_fits_a_packet);
     RUN_TEST(test_the_keyboards_own_setting_is_among_them);
     RUN_TEST(test_every_block_has_every_setting_once);
-    RUN_TEST(test_every_setting_follows_every_other_one_within_four_blocks);
-    RUN_TEST(test_the_scans_shift_once_a_block);
+    RUN_TEST(test_every_setting_follows_every_other_one_within_each_group);
+    RUN_TEST(test_the_order_does_not_repeat_from_group_to_group);
+    RUN_TEST(test_the_scans_shift_by_a_distance_of_its_own_after_each_block);
 
     RUN_TEST(test_a_packet_says_what_was_put_in_it);
     RUN_TEST(test_a_packet_of_another_build_or_size_is_refused);
