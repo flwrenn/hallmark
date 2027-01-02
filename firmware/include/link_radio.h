@@ -38,7 +38,7 @@
  * Controller with connection intervals down to 1 ms.  An event carries one
  * packet each way, on LE 2M PHY only.
  *
- * No board has run this link.
+ * Two bare boards have run this link.  docs/firmware.md says what they showed.
  */
 
 #ifndef LINK_RADIO_H

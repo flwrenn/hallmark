@@ -224,7 +224,7 @@ Press `Ctrl-A` then `Ctrl-\` to exit screen.
 
 ## 9. Test the link on two bare boards (optional)
 
-Two SuperMinis with nothing wired to them can test the link between the halves. `CONFIG_FAKE_HALF=y` makes up the samples of each board's own keys, and the rest is the real firmware. Two boards ran steps 1 to 5 over the radio on 2026-12-29 and the central counted fewer packets than the healthy count below ([The radio link](firmware.md#the-radio-link)). Nobody has tried the cable, the battery, or forgetting a partner.
+Two SuperMinis with nothing wired to them can test the link between the halves. `CONFIG_FAKE_HALF=y` makes up the samples of each board's own keys, and the rest is the real firmware. Two boards ran steps 1 to 5 over the radio on 2026-12-29 and the central counted fewer packets than the healthy count below. A later test found the packets failing on the air, more of them with the boards further apart ([The radio link](firmware.md#the-radio-link)). Nobody has tried the cable, the battery, or forgetting a partner.
 
 1. Build both halves for the link you test. For the radio:
 
@@ -258,7 +258,7 @@ Two SuperMinis with nothing wired to them can test the link between the halves. 
 How to read the count, which the central logs every 5 seconds:
 
 - **About 5000 packets and a gap of 1 or 2 ms** is what a healthy link shows. A few packets more or fewer can be the edge of a report or lost packets, and one report cannot tell which. The first count is lower, because it includes the time before the halves were connected. Over the radio its gap is about 10 ms, because the link starts at a 10 ms interval. Until the first packet arrives, every report says 0 packets and a gap of 0 ms.
-- **Clearly fewer packets, report after report,** are lost ones, scans the peripheral skipped because earlier packets were still on their way, or an interval above 1 ms. When a link that was up goes down, the next report still counts the packets from before. Each report after that shows 0 packets and a longer gap.
+- **Clearly fewer packets, report after report,** are packets that failed on the air, scans the peripheral skipped because earlier packets were still on their way, or an interval above 1 ms. On two boards nearly all of them had failed on the air, so first move the boards closer together, with the antenna ends in free air. The [radio link test](../prototyping/link-test/) tells the causes apart, and it types nothing. When a link that was up goes down, the next report still counts the packets from before. Each report after that shows 0 packets and a longer gap.
 - **A gap above 20 ms** can release every key of the half. The central releases them when it scans more than 20 ms after the last packet. Then a letter that was tapped inside the gap is missing, and a letter that was down before the gap and is still down after it can come twice, because the key goes down again. A finished keyboard does the same. Each tap of this build lasts 40 ms.
 - **Over the radio** the count leaves out the packets that the central drops after such a gap. They are 3 when the link comes back at once, and more when it comes back in pieces, more than 12 ms apart. The gap includes that time.
 

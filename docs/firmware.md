@@ -173,11 +173,11 @@ Each half reports its own end of the link on its own console. `link_uart.c` read
 
 ### The radio link
 
-A build with `CONFIG_LINK_RADIO=y` carries the peripheral's keys over Bluetooth instead of the cable. The central stays on USB. Everything on either side of the Link is the same as with the cable. Two bare boards have run it. What they showed is under "On two boards" below, and nothing else here is a measurement of a board.
+A build with `CONFIG_LINK_RADIO=y` carries the peripheral's keys over Bluetooth instead of the cable. The central stays on USB. Everything on either side of the Link is the same as with the cable. Two bare boards have run it. What they showed is under "On two boards" and "Why scans go missing" below, and nothing else here is a measurement of a board.
 
 **One flag picks it.** `CONFIG_LINK_RADIO` turns on every Bluetooth option the link needs, so no build has half of them. `link_radio.c` fails a build that combines it with `CONFIG_FAKE_SCAN`, which never starts the link, or that changes one of the options known to break the link. Two halves built with different links never hear each other, and no build can see that.
 
-**What a packet carries.** 28 bytes: the half id and 18 depths of 12 bits. The radio keeps packets apart and checks each one, so the sync byte and the CRC of the wire are not sent. Every packet is the full state of the half's keys, so a lost one is repaired by the next. With its headers a packet is 35 bytes, which is more than the 27 a Bluetooth connection starts with. The link raises that limit to 35 and no further. A payload split in two takes two connection events, which halves the rate. A limit of 69, the default of the stack, makes the controller refuse the 1 ms interval, because the longest packet each way would not fit it. Stage 6 measured 20-byte payloads, which fit the default. A 28-byte one is on the air for 200 us instead of 168 us. Whether that costs delivery is not measured. 20 bytes would leave less than 9 bits per key.
+**What a packet carries.** 28 bytes: the half id and 18 depths of 12 bits. The radio keeps packets apart and checks each one, so the sync byte and the CRC of the wire are not sent. Every packet is the full state of the half's keys, so a lost one is repaired by the next. With its headers a packet is 35 bytes, which is more than the 27 a Bluetooth connection starts with. The link raises that limit to 35 and no further. A payload split in two takes two connection events, which halves the rate. A limit of 69, the default of the stack, makes the controller refuse the 1 ms interval, because the longest packet each way would not fit it. Stage 6 measured 20-byte payloads, which fit the default. A 28-byte one is on the air for 200 us instead of 168 us. On two boards that cost no delivery. 20 bytes would leave less than 9 bits per key.
 
 **When a packet cannot be sent.** The radio repeats a packet until the other half acknowledges it. A 1 kHz stream over a 1 ms interval has no spare event, so scans would queue up and arrive late. The peripheral therefore hands over at most 2 packets that are not acknowledged, and keeps only the newest scan for the next one. A throwaway simulation of a 1 ms link compared the rules, over every alignment of the scan with the connection events:
 
@@ -188,7 +188,7 @@ A build with `CONFIG_LINK_RADIO=y` carries the peripheral's keys over Bluetooth 
 | **2 in flight, newest scan waits** | 1.17 ms | 1.43 ms | 100% |
 | 3 in flight, newest scan waits | 1.17 ms | 2.41 ms | 100% |
 
-The age is the time from a scan to its arrival at the central. The simulation assumes that a packet has to be in the radio 0.15 ms before an event to go out in it, that it arrives 0.5 ms after the start of that event, and that the sender learns of an acknowledgement 0.6 ms after the start of the event that carried it. Above about 0.85 ms, 2 in flight would drop to 67% and 3 would be needed. The real figure is not measured. Nordic's nRF Desktop also keeps 2 HID reports in flight, to send on every event.
+The age is the time from a scan to its arrival at the central. The simulation assumes that a packet has to be in the radio 0.15 ms before an event to go out in it, that it arrives 0.5 ms after the start of that event, and that the sender learns of an acknowledgement 0.6 ms after the start of the event that carried it. Above about 0.85 ms, 2 in flight would drop to 67% and 3 would be needed. On two boards it stayed early enough: 2 in flight left almost no event without a new packet, and 3 made the scans 0.9 to 1.0 ms older. Nordic's nRF Desktop also keeps 2 HID reports in flight, to send on every event.
 
 **When the link drops.** Merge reads the peripheral's keys at rest once its last packet is more than 20 ms old, as it does with the cable, so no key stays held. The link is lost after 1 s without a packet, and the halves then look for each other again.
 
@@ -219,11 +219,27 @@ The pairing used Mbed TLS there, and uses Nordic's Oberon library on a board. Th
 
 - The halves paired without help, at security level 2, and reached the 1000 us interval. The Mac took the central as a keyboard, and `hello` arrived every 5 s.
 - The peripheral was unplugged three times. The central logged the loss each time, and no letter stayed held after the first. Plugged in again, it linked twice without pairing.
-- In 24 full 5 s windows the central took 85.1 to 98.9% of one packet per millisecond, 95.6% on average. That counts a packet lost on the air and a scan that Flow never sent alike, because Flow replaces a scan that waits behind 2 packets on their way. Stage 6 measured 99.6 to 100% at a desk at the same power, with a smaller packet and up to 3 on their way. The cause of the difference is not known.
+- In 24 full 5 s windows the central took 85.1 to 98.9% of one packet per millisecond, 95.6% on average. That count cannot tell a packet that failed on the air from a scan that Flow never sent. Stage 6 measured 99.6 to 100% at a desk at the same power. The next paragraph says what makes the difference.
 - The longest gap was 3 to 6 ms in 23 of those windows. It was 39 ms in the other, in the session in which the peripheral was moved. That is above the 20 ms after which the central releases the keys.
 - Turning the Mac's WiFi off did not help. The central missed 2.1% of the packets it expected in the nine windows before, and 7.9% in the six after. The test stopped there. One change does not show what WiFi does to the link.
 
-**A test that says why scans go missing.** A build of both halves with `CONFIG_LINK_TEST=y` and `CONFIG_FAKE_HALF=y` sends numbers in place of depths, so it types nothing. `link_test.c` numbers the scans and the packets on the peripheral, and counts on the central what became of them. `link_test_hw.c` feeds it the controller's report of each connection event and logs the counts. That tells a scan that Flow never sent from a packet that failed on the air. The peripheral changes the limit in flight and the packet size every 2 seconds. [prototyping/link-test](../prototyping/link-test/) has the script that runs it on two bare boards and explains the numbers.
+**Why scans go missing (2027-01-02).** Two bare SuperMinis ran a test that tells the two apart, for 16 minutes at +8 dBm, both on a Mac's USB ports. They lay about 20 cm apart with the antenna ends in free air, then further apart as in the test before, and then as at first again:
+
+| Placement | Scans that arrived | Connection events that failed on the air | Signal, median |
+|---|---|---|---|
+| About 20 cm apart, 10 minutes | 99.80% | 0.20% | -45 dBm |
+| Further apart, 3 minutes | 98.91% | 1.09% | -52 dBm |
+| As at first again, 3 minutes | 99.77% | 0.24% | -44 dBm |
+
+- **The air, and not the limit.** 3275 of 874,312 scans went missing, and 3331 connection events failed. At most 32 events had nothing new in them. No packet was lost after the radio had taken it.
+- **The place matters.** Close together the link delivers what Stage 6 measured at a desk. Further apart the signal was 7 dB weaker and five times as many events failed, mostly on the channels under WiFi channel 11, which a network nearby uses. Back in the first place the link was as good as before. That is one change there and back. Stage 6 saw busy channels come and go within minutes, so part of it can be chance. The distance was not measured.
+- **2 in flight is the better limit.** With 3, as many scans arrived, and the newest scan at the central was 0.9 to 1.0 ms older. Once a packet fails the queue stays full, and every later scan waits behind the others.
+- **The size of the packet does not matter.** 20 bytes and 28 bytes delivered the same.
+- **No gap came near 20 ms.** The longest was 5 ms. The boards did not move.
+
+What it does not show: the 95.6% of the test before. That build could not say what it lost, and its placement gave 98.9% this time. The same limit and packet size cost nothing in either place, so what was missing then most likely failed on the air too. The test also says nothing about IDLE and SLEEP, because both boards had USB power and scanned every 1 ms. Stage 6 could have up to 6 packets on their way and not 3, because its app counts a packet only until the controller has it, and the controller holds 3.
+
+**How that was tested.** A build of both halves with `CONFIG_LINK_TEST=y` and `CONFIG_FAKE_HALF=y` sends numbers in place of depths, so it types nothing. `link_test.c` numbers the scans and the packets on the peripheral, and counts on the central what became of them. `link_test_hw.c` feeds it the controller's report of each connection event and logs the counts. The peripheral changes the limit in flight and the packet size every 2 seconds. [prototyping/link-test](../prototyping/link-test/) has the script that runs it on two bare boards and explains the numbers.
 
 **What runs where.** The Link's callback runs in the thread that receives for Bluetooth, not in an interrupt. That thread preempts the scan thread as the interrupt did, so Central keeps the Handoff and its spinlock. On the peripheral, the scan thread adds frames and the stack's threads report acknowledgements, so Flow has a spinlock of its own.
 

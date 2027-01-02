@@ -21,7 +21,8 @@
  * the packet of that event has to be in the radio before it.  With one in
  * flight every second event would carry nothing.  Lost packets fill the
  * radio, and it stays full, so every scan after them waits behind the
- * others: one event with two in flight, two with three.
+ * others: one event with two in flight, two with three.  On two boards
+ * three delivered no more scans, and made them 0.9 to 1.0 ms older.
  *
  * The central drops a packet that can hold an old scan, once the half has
  * been silent for longer than MERGE_TIMEOUT_MS.  From then on Merge reads

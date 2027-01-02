@@ -78,7 +78,7 @@ config LINK_RADIO
 	  Nordic's Low Latency Packet Mode, which only the SoftDevice
 	  Controller has.  The halves pair the first time they meet, store the
 	  key in flash, and encrypt the link with it (link_radio.h).  UART0
-	  stays free.  No board has run it.
+	  stays free.  Two bare boards have run it.
 
 endchoice
 
