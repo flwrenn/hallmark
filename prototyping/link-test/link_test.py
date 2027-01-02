@@ -25,7 +25,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 RESULTS = os.path.join(HERE, "results")
 VOLUMES = "/Volumes/NICENANO*"
-BOOTLOADER = "S140 6.1.1"
+# Bootloaders up to 0.6.2 say "S140 version 6.1.1", and later ones "S140 6.1.1".
+BOOTLOADER = re.compile(r"S140 (version )?6\.1\.1\b")
 TEST_IMAGE_SAYS = "Test of the link"
 WINDOW_S = 2
 SETTINGS = ((2, 28), (3, 28), (2, 20), (3, 20))
@@ -70,6 +71,7 @@ class Window:
     known: int
     longest: int
     gaps: tuple
+    connection: int = 0  # the connections before this one in the log
     mouse: float = 0.0  # share of the window in which the mouse moved
 
     @property
@@ -78,7 +80,8 @@ class Window:
 
     @property
     def block(self):
-        return self.n // len(SETTINGS)
+        """The numbers start again with the peripheral, and the ages with each connection."""
+        return self.connection, self.n // len(SETTINGS)
 
     @property
     def skipped(self):
@@ -93,8 +96,12 @@ class Window:
         return self.crc + self.timeout + self.nak
 
     @property
+    def unreported(self):
+        return self.events - self.reports
+
+    @property
     def empty(self):
-        return self.events - self.failed - self.arrived
+        return self.reports - self.failed - self.arrived
 
     def percent(self, name):
         """A count as a share of the scans, or of the events."""
@@ -106,13 +113,22 @@ class Window:
             return "packets stopped for part of it"
         if abs(self.events - self.scans) > 0.02 * self.scans:
             return "the connection interval was not 1 ms"
-        if self.reports < 0.98 * self.events:
-            return "the controller dropped reports"
+        if self.unreported > 0.005 * self.events:
+            return "the controller left out reports"
         return None
 
 
 def whole_of(name):
-    return "events" if name in ("failed", "empty") else "scans"
+    return "events" if name in ("failed", "empty", "unreported") else "scans"
+
+
+# A line that the console cut short matches none of these.
+COUNTS = ("n", "limit", "size", "scans", "sent", "refused", "arrived", "events", "reports", "crc",
+          "timeout", "nak", "age", "known", "longest")
+WINDOW = re.compile("link_test: WINDOW " + " ".join(rf"{c}=(-?\d+)" for c in COUNTS) +
+                    r" gaps=(?P<gaps>\d+(?:/\d+){6})$")
+CHANNELS = re.compile(r"link_test: CHANNELS (\d+/\d+(?:,\d+/\d+){36})$")
+SIGNAL = re.compile(r"link_test: SIGNAL rssi=(-?\d+)$")
 
 
 @dataclass
@@ -121,30 +137,26 @@ class Log:
     channels: list = field(default_factory=list)
     signal: list = field(default_factory=list)
     link_lost: int = 0
-    interval_us: int = 0
+    connection: int = 0
     errors: list = field(default_factory=list)
 
     def read(self, text):
         """Takes one line of a log. Returns the Window it holds, if it does."""
         text = plain(text)
-        fields = dict(re.findall(r"(\w+)=(\S+)", text))
-        if "link_test: WINDOW" in text:
-            gaps = tuple(int(v) for v in fields.pop("gaps", "").split("/") if v)
-            if len(gaps) != 7:
-                return None
-            self.windows.append(Window(**{k: int(v) for k, v in fields.items()}, gaps=gaps))
+        if m := WINDOW.search(text):
+            counts = dict(zip(COUNTS, map(int, m.groups())))
+            if self.windows and counts["n"] <= self.windows[-1].n:
+                self.connection += 1
+            self.windows.append(Window(**counts, gaps=tuple(map(int, m["gaps"].split("/"))),
+                                       connection=self.connection))
             return self.windows[-1]
-        if "link_test: CHANNELS" in text:
-            pairs = [tuple(map(int, p.split("/"))) for p in text.split()[-1].split(",")]
-            if len(pairs) == 37:
-                self.channels.append(pairs)
-        elif "link_test: SIGNAL" in text:
-            self.signal.append(int(fields["rssi"]))
+        if m := CHANNELS.search(text):
+            self.channels.append([tuple(map(int, p.split("/"))) for p in m[1].split(",")])
+        elif m := SIGNAL.search(text):
+            self.signal.append(int(m[1]))
         elif "Lost the other half" in text:
             self.link_lost += 1
-            self.interval_us = 0
-        elif m := re.search(r"Link up: interval (\d+) us", text):
-            self.interval_us = int(m[1])
+            self.connection += 1
         elif (m := re.search(r"MOUSE ([\d.]+)", text)) and self.windows:
             self.windows[-1].mouse = float(m[1])
         elif "<err>" in text:
@@ -180,18 +192,35 @@ def difference(blocks, value, high, low, rounds=2000):
     return statistics.fmean(each), means[int(0.025 * rounds)], means[int(0.975 * rounds) - 1]
 
 
+# The first one decides, because the keyboard sends 28 bytes.
 COMPARISONS = (
-    ("3 in flight, against 2", ((3, 28), (3, 20)), ((2, 28), (2, 20))),
-    ("20 bytes, against 28", ((2, 20), (3, 20)), ((2, 28), (3, 28))),
+    ("3 in flight against 2, at 28 bytes", ((3, 28),), ((2, 28),)),
+    ("3 in flight against 2, at 20 bytes", ((3, 20),), ((2, 20),)),
+    ("20 bytes against 28, at 2 in flight", ((2, 20),), ((2, 28),)),
 )
 SHARES = (("arrived", "scans that arrived"), ("skipped", "scans never sent"),
-          ("lost", "packets lost after sending"), ("failed", "events that failed on the air"),
-          ("empty", "events with nothing new in them"))
+          ("refused", "packets the stack refused"), ("lost", "packets lost after sending"),
+          ("failed", "events that failed on the air"),
+          ("empty", "events with nothing new in them"), ("unreported", "events without a report"))
 
 
 # The interval of a few blocks comes out too narrow, and then chance passes for an effect.
 MIN_BLOCKS = 10
 TOO_FEW = f"The settings are not compared, because that takes {MIN_BLOCKS} whole blocks."
+
+
+# A smaller difference can come from how the scans happen to fall between the events (README.md).
+MATTERS_MS = 0.1
+
+
+def verdict(blocks):
+    """The rule for the limit, as README.md has it."""
+    mean, least, most = difference(blocks, lambda w: w.known / 1000, *COMPARISONS[0][1:])
+    if most < 0 and mean <= -MATTERS_MS:
+        return f"By the rule: 3 in flight, because the newest scan is {-mean:.2f} ms younger."
+    if least > 0 and mean >= MATTERS_MS:
+        return f"By the rule: 2 in flight, because with 3 the newest scan is {mean:.2f} ms older."
+    return "By the rule: 2 in flight, because the two do not differ enough to matter."
 
 
 def table(head, rows):
@@ -240,7 +269,7 @@ def report(log):
     out += ["", "Differences within a block, in points, with 95% intervals:", ""]
     out += table(["Change"] + [words for _, words in SHARES] +
                  ["age of a scan at arrival", "age of the newest scan at the central"], rows)
-    return out + [""] + air(log, good)
+    return out + ["", verdict(blocks), ""] + air(log, good)
 
 
 def total(windows, name):
@@ -331,6 +360,18 @@ def open_port(device):
     return port
 
 
+def lines_of(console):
+    """Each whole line of the console, and None while none has ended."""
+    held = b""
+    while True:
+        held += console.readline()
+        if held.endswith(b"\n"):
+            yield plain(held.decode(errors="replace"))
+            held = b""
+        else:
+            yield None
+
+
 def drive():
     """The bootloader's drive once it can be read."""
     found = [v for v in glob.glob(VOLUMES) if os.path.isfile(os.path.join(v, "INFO_UF2.TXT"))]
@@ -355,9 +396,11 @@ def runs_the_test(role, seconds=15):
     try:
         with open_port(port.device) as console:
             end = time.monotonic() + seconds
-            while time.monotonic() < end:
-                if TEST_IMAGE_SAYS in console.readline().decode(errors="replace"):
+            for text in lines_of(console):
+                if TEST_IMAGE_SAYS in (text or ""):
                     return True
+                if time.monotonic() > end:
+                    return False
     except OSError:
         pass
     return False
@@ -368,8 +411,10 @@ def flash(role):
     while True:
         where = wait(drive, ask)
         with open(os.path.join(where, "INFO_UF2.TXT"), encoding="utf8", errors="replace") as info:
-            if BOOTLOADER not in info.read():
-                sys.exit(f"This bootloader is not {BOOTLOADER}. Nothing was written.")
+            said = info.read()
+        if not BOOTLOADER.search(said):
+            needs_you("This board has another bootloader. Nothing was written to it.")
+            sys.exit(said)
         show(f"Writing the {role.name} image to the {role.board} board.")
         # The board resets before the copy is acknowledged, which macOS reports as an error.
         with contextlib.suppress(OSError):
@@ -379,6 +424,15 @@ def flash(role):
             went_well(f"The {role.board} board is the {role.name} now. Leave it connected.")
             return
         ask = f"The {role.board} board did not start the test. Double tap its reset pad again."
+
+
+def flash_both():
+    """Both images, until both boards are there at once. One board can have been given both."""
+    for role in (PERIPHERAL, CENTRAL):
+        flash(role)
+    while gone := [role for role in (PERIPHERAL, CENTRAL) if port_of(role) is None]:
+        needs_you(f"The {gone[0].board} board is gone, or one board was given both images.")
+        flash(gone[0])
 
 
 class Mouse:
@@ -409,7 +463,7 @@ def clock(seconds):
 
 
 def progress(log, goal):
-    done = len(log.windows)
+    done = len(log.usable())
     left = max(0, goal - done) * WINDOW_S
     bar = "#" * (30 * min(done, goal) // goal)
     recent = log.usable()[-8:]
@@ -418,18 +472,38 @@ def progress(log, goal):
             f"{time.strftime('%H:%M', time.localtime(time.time() + left))}. {loss}")
 
 
+def unusable_in_a_row(log):
+    return next((i for i, w in enumerate(reversed(log.windows)) if not w.fault()), len(log.windows))
+
+
+def warn_of_unusable(log):
+    """Says so after 10 s of windows that cannot be used, and again every 30 s."""
+    row = unusable_in_a_row(log)
+    if row % 15 == 5:
+        needs_you(f"The test measures nothing now, because {log.windows[-1].fault()}. "
+                  "Disconnect both boards, and connect them again.")
+
+
 def collect(raw, goal):
-    """Reads the central until goal windows are in, through an unplugged cable or a lost link."""
+    """
+    Reads the central until goal usable windows are in, through an unplugged cable or a lost link.
+    Gives up after two minutes of windows that cannot be used.
+    """
     import serial
     log, mouse = Log(), Mouse()
     told_half = False
-    while len(log.windows) < goal:
+
+    def wanted():
+        return len(log.usable()) < goal and unusable_in_a_row(log) < 60
+
+    while wanted():
         device = wait(lambda: port_of(CENTRAL), "The second board is not on USB. Connect it.").device
         heard = time.monotonic()
         try:
             with open_port(device) as console:
-                while len(log.windows) < goal:
-                    text = plain(console.readline().decode(errors="replace"))
+                lines = lines_of(console)
+                while wanted():
+                    text = next(lines) or ""
                     mouse.sample()
                     if text and "udc" not in text:
                         raw.write(f"{time.strftime('%H:%M:%S')} {text}\n")
@@ -439,10 +513,11 @@ def collect(raw, goal):
                         log.read(moved)
                         raw.write(f"{time.strftime('%H:%M:%S')} {moved}\n")
                         print(f"\r\033[K{progress(log, goal)}", end="", flush=True)
+                        warn_of_unusable(log)
                     if time.monotonic() - heard > 30:
                         needs_you("The two boards do not hear each other. Check that both have power.")
                         heard = time.monotonic()
-                    if not told_half and len(log.windows) >= goal / 2:
+                    if not told_half and len(log.usable()) >= goal / 2:
                         told_half = True
                         speak("The link test is half done.")
         except (serial.SerialException, OSError):
@@ -462,12 +537,7 @@ def cmd_run(args):
     os.makedirs(args.out, exist_ok=True)
     name = os.path.join(args.out, time.strftime("%Y-%m-%d-%H%M%S"))
     if not args.no_flash:
-        flash(PERIPHERAL)
-        flash(CENTRAL)
-        while port_of(PERIPHERAL) is None:
-            needs_you("The first board is gone, or both images went to one board. "
-                      "Flash the peripheral again.")
-            flash(PERIPHERAL)
+        flash_both()
     went_well(f"The test runs now, for about {args.minutes:g} minutes. Leave both boards alone.")
     with open(name + ".log", "w", encoding="utf8", buffering=1) as raw:
         log = collect(raw, round(args.minutes * 60 / WINDOW_S))
