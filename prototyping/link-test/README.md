@@ -4,7 +4,7 @@ Finds out what becomes of the scans that never reach the central over the radio 
 
 The test answers two questions ([#165](https://github.com/flwrenn/hallmark/issues/165)):
 
-- Is a missing scan lost on the air, or did the peripheral never send it?
+- Why is a scan missing: was its packet lost, did the limit hold it back, or did the peripheral skip it because the radio had to repeat another one?
 - Does the link do better with 3 packets in flight than with 2, or with 20 bytes of payload than with 28?
 
 ## Run it
@@ -46,15 +46,15 @@ The peripheral numbers every scan, and every packet that it hands to the radio. 
 | Scans never sent | Scans that Flow replaced with a newer one | The peripheral could not send in time. The columns about events say why |
 | Packets the stack refused | Packets that Bluetooth did not take from the peripheral | The stack had no room, or the connection was going down. This should be 0 |
 | Packets lost after sending | Packets that the radio took and that never arrived | The radio gave up on a packet. It repeats one until it is acknowledged, so this should be 0 |
-| Events that failed on the air | Connection events in which the packet of one board did not reach the other intact. Either direction costs the event | Interference, distance, or the way the boards lie |
-| Events with nothing new in them, at most | Connection events that worked both ways and brought no new packet | The peripheral had nothing new in the radio. If 2 in flight has these and 3 has none, the limit is the reason |
-| Events without a report | Connection events of which the controller told nothing | Up to this many of the events in the column before were failures on the air. At 0, that column is exact. A window with more than 0.5% of them is left out |
+| Events that failed on the air | Connection events in which the packet of one board did not reach the other intact. The radio sends it again, and that takes the event of a later scan. Either direction costs one | Interference, distance, or the way the boards lie |
+| Events with nothing new in them | Connection events that worked both ways and brought no new packet | The peripheral had nothing new in the radio. If 2 in flight has these and 3 has none, the limit is the reason |
+| Events without a report | Connection events of which the controller told nothing | Up to this many of the events in the column before were failures on the air. A window with more than 0.5% of them is left out |
 | Age of a scan at arrival | How long a scan took to reach the central | Packets wait behind others |
 | Age of the newest scan at the central | How old the newest scan that the central has is, averaged over all the time | Missing scans and late ones both raise it |
 
 The clocks of the two boards are not set to each other. The two ages are therefore only given as differences between settings.
 
-The peripheral changes the setting every 2 seconds, in blocks of four windows with every setting once. A room that gets worse from one minute to the next does so for all four alike, and the report compares the settings only within a block. The first 0.2 s of a window is not counted. The order changes from block to block, and so does the distance between the scans and the connection events, because whether a scan catches the next event depends on it. Both are shuffled, so that the drift between the crystals of the two boards cannot keep step with them.
+The tables use whole blocks only. The peripheral changes the setting every 2 seconds, in blocks of four windows with every setting once. A room that gets worse from one minute to the next does so for all four alike, and the report compares the settings only within a block. The first 0.2 s of a window is not counted. The order changes from block to block, and so does the distance between the scans and the connection events, because whether a scan catches the next event depends on it. Both are shuffled, so that the drift between the crystals of the two boards cannot keep step with them.
 
 ## The rule for the limit
 
@@ -72,11 +72,11 @@ The 0.1 ms are there because the distance between scans and events alone can loo
 
 | Log | Placement | Blocks | Scans that arrived | Failed on the air | Newest scan with 3 in flight, against 2 |
 |---|---|---|---|---|---|
-| [161556](results/2027-01-02-161556.md) | About 20 cm apart, antenna ends in free air | 75 | 99.80% | 0.20% | 0.91 ms older (0.86 to 0.96) |
-| [162948](results/2027-01-02-162948.md) | Further apart, as on 2026-12-29 | 22 | 98.91% | 1.09% | 1.04 ms older (1.01 to 1.09) |
-| [163444](results/2027-01-02-163444.md) | As at first | 22 | 99.77% | 0.24% | 0.92 ms older (0.84 to 0.98) |
+| [161556](results/2027-01-02-161556.md) | About 20 cm apart, antenna ends in free air | 75 | 99.81% | 0.20% | 0.91 ms older (0.86 to 0.96) |
+| [162948](results/2027-01-02-162948.md) | Further apart, as on 2026-12-29 | 22 | 98.90% | 1.10% | 1.04 ms older (1.01 to 1.09) |
+| [163444](results/2027-01-02-163444.md) | As at first | 22 | 99.79% | 0.22% | 0.92 ms older (0.84 to 0.98) |
 
-By the rule the limit stays at 2. The distances are estimates. The `MOUSE` lines in these logs come from a check of the mouse that was never seen to work and is no longer in the script. The report ignores them.
+By the rule the limit stays at 2. The distances are estimates. The `MOUSE` lines in these logs come from a check of the mouse that was never seen to work and is no longer in the script. The report ignores them. It also leaves out the first windows of each log, which the board had kept from before the console was opened.
 
 ## What it cannot show
 

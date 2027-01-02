@@ -73,8 +73,8 @@ class ReadsTheLog(unittest.TestCase):
 
     def test_a_line_cut_short_is_ignored(self):
         channels = "link_test: CHANNELS " + ",".join(["1/40"] * 37)
-        whole = log_of([window_line(4), channels, "link_test: SIGNAL rssi=-41"])
-        self.assertEqual((len(whole.windows), len(whole.channels), whole.signal), (1, 1, [-41]))
+        whole = log_of([window_line(n) for n in range(16)] + [channels, "link_test: SIGNAL rssi=-41"])
+        self.assertEqual((len(whole.windows), len(whole.channels), whole.signal), (16, 1, [-41]))
         cut = log_of([plain[:i] for plain in (link_test.plain(window_line(4)), channels)
                       for i in range(len(plain) - 3)] + ["link_test: SIGNAL rssi="])
         self.assertEqual((cut.windows, cut.channels, cut.signal), ([], [], []))
@@ -113,6 +113,31 @@ class ReadsTheLog(unittest.TestCase):
                       "<wrn> link_radio: Lost the other half: reason 0x08",
                       "<inf> link_test: SIGNAL rssi=-41"])
         self.assertEqual((log.link_lost, log.signal), (1, [-41]))
+
+
+class LeavesOutTheBacklog(unittest.TestCase):
+    """What a board still had to say when the console was opened can be from another placement."""
+
+    CHANNELS = "link_test: CHANNELS " + ",".join(["1/40"] * 37)
+
+    def test_windows_before_the_jump_do_not_count(self):
+        log = log_of([link_test.CONSOLE_OPENED] + [window_line(n) for n in (320, 321, 401, 402, 403)])
+        self.assertEqual([w.n for w in log.windows], [401, 402, 403])
+        self.assertEqual(log.backlog, 2)
+
+    def test_a_line_lost_in_the_middle_of_a_run_drops_nothing(self):
+        log = log_of([link_test.CONSOLE_OPENED] + [window_line(n) for n in range(4, 40) if n != 20])
+        self.assertEqual((len(log.windows), log.backlog), (35, 0))
+
+    def test_only_the_lines_since_the_console_was_opened_again_are_dropped(self):
+        log = log_of([link_test.CONSOLE_OPENED] + [window_line(n) for n in range(4, 16)] +
+                     [link_test.CONSOLE_OPENED] + [window_line(n) for n in (16, 17, 30, 31)])
+        self.assertEqual([w.n for w in log.windows], [*range(4, 16), 30, 31])
+
+    def test_channels_that_cover_windows_from_before_do_not_count(self):
+        log = log_of([link_test.CONSOLE_OPENED] + [window_line(n) for n in range(25, 32)] +
+                     [self.CHANNELS] + [window_line(n) for n in range(32, 48)] + [self.CHANNELS])
+        self.assertEqual(len(log.channels), 1)
 
 
 class Compares(unittest.TestCase):

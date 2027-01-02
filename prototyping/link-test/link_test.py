@@ -100,8 +100,8 @@ class Window:
     @property
     def empty(self):
         """
-        At most this many. Events without a report are in it, unless their packet arrived. Below 0
-        when the report of the first or the last packet came on the other side of the packet.
+        Off by one when the report of the first or the last packet came on the other side of the
+        packet, so it can be -1. Events without a report are in it, unless their packet arrived.
         """
         return self.events - self.failed - self.arrived
 
@@ -139,6 +139,13 @@ CONSOLE_OPENED = "CONSOLE opened"
 NEW_CONNECTION = ("Lost the other half", "Link up:", TEST_IMAGE_SAYS, CONSOLE_OPENED)
 
 
+# The console of a board holds 1024 bytes, which is fewer lines than this.
+BACKLOG_MOST = 6
+
+# A line with the channels covers the windows since the last one.
+CHANNELS_COVER = len(SETTINGS) ** 2
+
+
 @dataclass
 class Log:
     windows: list = field(default_factory=list)
@@ -146,6 +153,8 @@ class Log:
     signal: list = field(default_factory=list)
     link_lost: int = 0
     damaged: int = 0
+    opened: int = None  # the windows there were when the console was opened
+    backlog: int = 0
     connection: int = 0
     errors: list = field(default_factory=list)
 
@@ -162,19 +171,33 @@ class Log:
             window = Window(**counts, gaps=gaps)
             if self.windows and window.n <= self.windows[-1].n:
                 self.connection += 1
+            self.drop_backlog_before(window)
             window.connection = self.connection
             self.windows.append(window)
             return window
         if m := CHANNELS.search(text):
-            self.channels.append([tuple(map(int, p.split("/"))) for p in m[1].split(",")])
+            live = self.windows[self.opened or 0:]
+            if live and live[-1].n - live[0].n >= CHANNELS_COVER - 1:
+                self.channels.append([tuple(map(int, p.split("/"))) for p in m[1].split(",")])
         elif m := SIGNAL.search(text):
             self.signal.append(int(m[1]))
         elif any(words in text for words in NEW_CONNECTION):
             self.link_lost += "Lost the other half" in text
             self.connection += 1
+            self.opened = len(self.windows) if CONSOLE_OPENED in text else self.opened
         elif "<err>" in text:
             self.errors.append(text)
         return None
+
+    def drop_backlog_before(self, window):
+        """
+        A board keeps its last few lines until a console reads them, and they can be from before the
+        boards were moved. The lines after them come live, with a jump in the numbers between.
+        """
+        old = [] if self.opened is None else self.windows[self.opened:]
+        if old and len(old) <= BACKLOG_MOST and window.n > old[-1].n + 1:
+            self.backlog += len(old)
+            del self.windows[self.opened:]
 
     def usable(self):
         return [w for w in self.windows if w.fault() is None]
@@ -214,7 +237,7 @@ COMPARISONS = (
 SHARES = (("arrived", "scans that arrived"), ("skipped", "scans never sent"),
           ("refused", "packets the stack refused"), ("lost", "packets lost after sending"),
           ("failed", "events that failed on the air"),
-          ("empty", "events with nothing new in them, at most"), ("unreported", "events without a report"))
+          ("empty", "events with nothing new in them"), ("unreported", "events without a report"))
 
 
 # The interval of a few blocks comes out too narrow, and then chance passes for an effect.
@@ -248,7 +271,8 @@ def report(log):
     faults = [w.fault() for w in log.windows if w.fault()]
     out = [f"{len(good)} usable windows in {len(blocks)} whole blocks. "
            f"{len(faults)} left out" + (f": {', '.join(sorted(set(faults)))}." if faults else ".") +
-           (f" {log.damaged} more came damaged." if log.damaged else ""),
+           (f" {log.damaged} more came damaged." if log.damaged else "") +
+           (f" {log.backlog} more were from before the console was opened." if log.backlog else ""),
            f"The link was lost {log.link_lost} times."]
     if log.signal:
         out.append(f"Signal at the central: {min(log.signal)} to {max(log.signal)} dBm, "
@@ -260,10 +284,13 @@ def report(log):
 
     rows = []
     for setting in SETTINGS:
-        ws = [w for w in good if w.setting == setting]
+        ws = [b[setting] for b in blocks]
         rows.append([f"{setting[0]} in flight, {setting[1]} bytes", str(len(ws))] + [
             f"{100 * total(ws, name):.2f}%" for name, _ in SHARES] + [
             f"{max(w.longest for w in ws) / 1000:.0f} ms", str(sum(w.gaps[-1] for w in ws))])
+    whole = [w for b in blocks for w in b.values()]
+    out += ["", f"In the whole blocks {100 * total(whole, 'arrived'):.2f}% of the scans arrived, and "
+            f"{100 * total(whole, 'failed'):.2f}% of the events failed."]
     out += [""] + table(["Setting", "Windows"] + [words for _, words in SHARES] +
                         ["longest gap", "gaps above 20 ms"], rows)
 
