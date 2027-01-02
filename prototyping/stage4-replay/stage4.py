@@ -66,14 +66,14 @@ class Recording:
     problem: str | None
 
 
-@dataclass
+@dataclass(eq=False)
 class Press:
     """One press of a key and what the host made of it. Times are t_ms.
 
     down      the firmware saw the key go down
     sent      the press reached the host
     modifier  it went out as the key's modifier, and not as its letter
-    under     the keys that held a modifier when it went out
+    under     the presses that held a modifier when it went out
     mods      the modifiers in that report, as the host sees them
     up        the firmware saw the key go up
     released  its release reached the host
@@ -145,14 +145,15 @@ class Outcome:
                 for p in held]
         return max([0, *gaps])
 
-    def shortcut_wait_ms(self, modifier, key, mods):
-        """How long after its press this stroke reached the host as a shortcut with key, whose
-        stroke is modifier and which holds mods. inf when it came out as anything else, or more
-        than once. Another key may hold mods too, and does not stand in for key."""
+    def shortcut_wait_ms(self, modifier, mods):
+        """How long after its press this stroke reached the host as a shortcut with the stroke
+        modifier, whose key holds mods. inf when it came out as anything else, or more than once.
+        Another press may hold mods too, and does not stand in for the one of that stroke."""
         if len(self.presses) != 1 or any(not p.modifier for p in modifier.presses):
             return math.inf
         (press,) = self.presses
-        right = not press.modifier and key in press.under and press.mods == mods
+        held = not press.under.isdisjoint(modifier.presses)
+        right = not press.modifier and held and press.mods == mods
         return press.sent - press.down if right else math.inf
 
 
@@ -186,7 +187,7 @@ def match_presses(settings, edges, reports):
     presses, on = [], {}
     for (t, is_down, _, key), (sent, mods, usages) in zip(edges, reports, strict=False):
         if is_down:
-            under = frozenset(k for k, p in on.items() if p.modifier)
+            under = frozenset(p for p in on.values() if p.modifier)
             on[key] = Press(key, t, sent, settings[key]["usage"] not in usages, under, mods)
             presses.append(on[key])
         else:
@@ -571,11 +572,10 @@ def measure_holds(replay, args):
     return rows
 
 
-def shortcut_waits(args, home_row, sequence, take):
+def shortcut_waits(home_row, sequence, take):
     """(pair, ms until its second key reached the host) for each shortcut of one recording, and
     the first one whose keys were never off rest together. Nothing when the strokes were not
     clear."""
-    letters = [*args.keys.values()]
     strokes = {letter: iter(outcomes) for letter, outcomes in take.items()}
     waits = []
     if any(not take[letter] for pair in sequence for letter in pair):
@@ -584,8 +584,8 @@ def shortcut_waits(args, home_row, sequence, take):
         held, tapped = next(strokes[modifier]), next(strokes[key])
         if held.end <= tapped.start or tapped.end <= held.start:
             return [], f"{modifier} and {key} were never down together in shortcut {i + 1}"
-        waits.append((modifier + key, tapped.shortcut_wait_ms(
-            held, letters.index(modifier), home_row[modifier]["modifier"])))
+        waits.append((modifier + key,
+                      tapped.shortcut_wait_ms(held, home_row[modifier]["modifier"])))
     return waits, None
 
 
@@ -606,7 +606,7 @@ def measure_shortcuts(replay, args):
     for rule, takes in replay_keys(replay, args, home_row, presses.__getitem__).items():
         waits = []
         for rec, take in zip(args.recordings, takes):
-            found, problem = shortcut_waits(args, home_row, sequence, take)
+            found, problem = shortcut_waits(home_row, sequence, take)
             waits += found
             if problem and rule == FIRMWARE_RULE:
                 args.problems.append(f"{rec.path}: {problem}")

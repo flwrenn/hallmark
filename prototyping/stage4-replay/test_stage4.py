@@ -597,6 +597,13 @@ class Shortcuts(Stage4):
                        self.together(strokes, times=5))
             self.assertIn("e+c: 0 of 5 came out right", self.printed.getvalue())
 
+    def test_an_earlier_press_of_the_modifier_does_not_stand_in_for_a_missed_one(self):
+        """The first E is still down when C goes down again. The second E never does."""
+        strokes = [("e", 0, stroke(290)), ("c", 185, stroke(45)), ("c", 260, stroke(90)),
+                   ("e", 305, stroke(70, mm=0.9))]
+        rows = self.score("shortcuts", "--pairs", "ec", "--times", 2, self.together(strokes))
+        self.assertRow(rows[self.FIRMWARE], "-", "^1 of 2 came out right")
+
     def test_a_shortcut_made_in_another_order_is_reported(self):
         strokes = [("t", 0, stroke(175)), ("h", 60, stroke(85)), ("s", 500, stroke(175)),
                    ("h", 560, stroke(85))]
