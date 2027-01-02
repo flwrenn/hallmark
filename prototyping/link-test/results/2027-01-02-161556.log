@@ -1,0 +1,748 @@
+16:17:07 CONSOLE opened
+16:17:09 0:00:00.011,596] <inf> hallmark: Made-up keys: the left half is the central, the other half is on Bluetooth
+16:17:09 [00:00:00.011,657] <inf> link_radio: Looking for the paired half
+16:17:09 [00:00:00.177,124] <inf> hid: USB host configured the device
+16:17:09 [00:00:00.314,910] <inf> link_radio: Link up: interval 1000 us, PHY 2M, 35 bytes per packet, security level 2
+16:17:09 [00:00:03.509,796] <inf> link_test: WINDOW n=16 limit=3 size=20 scans=1799 sent=1787 refused=0 arrived=1787 events=1799 reports=1799 crc=2 timeout=10 nak=0 age=-95 known=412 longest=3997 gaps=1777/9/0/1/0/0/0 sum=15123
+16:17:09 MOUSE 0.00
+16:17:09 [00:00:05.011,840] <inf> link_test: SIGNAL rssi=-52
+16:17:09 [00:00:05.509,826] <inf> link_test: WINDOW n=17 limit=3 size=28 scans=1799 sent=1773 refused=0 arrived=1773 events=1799 reports=1799 crc=5 timeout=21 nak=0 age=-38 kno[00:00:09.507,812] <inf> link_test: WINDOW n=19 limit=2 size=28 scans=1799 sent=1788 refused=0 arrived=1788 events=1799 reports=1799 crc=2 timeout=9 nak=0 age=-1638 known=-1132 longest=2014 gaps=1777/11/0/0/0/0/0 sum=10065
+16:17:09 MOUSE 0.00
+16:17:09 [00:00:10.012,268] <inf> link_test: SIGNAL rssi=-50
+16:17:11 [00:00:11.508,789] <inf> link_test: WINDOW n=20 limit=2 size=28 scans=1799 sent=1789 refused=0 arrived=1789 events=1799 reports=1799 crc=4 timeout=6 nak=0 age=-1257 known=-751 longest=2015 gaps=1779/10/0/0/0/0/0 sum=10831
+16:17:11 MOUSE 0.00
+16:17:13 [00:00:13.508,819] <inf> link_test: WINDOW n=21 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-1306 known=-804 longest=2014 gaps=1793/3/0/0/0/0/0 sum=10735
+16:17:13 MOUSE 0.00
+16:17:14 [00:00:15.012,847] <inf> link_test: SIGNAL rssi=-52
+16:17:14 [00:00:15.508,819] <inf> link_test: WINDOW n=22 limit=3 size=28 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=1 timeout=4 nak=1 age=-426 known=76 longest=2014 gaps=1787/6/0/0/0/0/0 sum=12499
+16:17:14 MOUSE 0.00
+16:17:17 [00:00:17.508,819] <inf> link_test: WINDOW n=23 limit=3 size=20 scans=1799 sent=1782 refused=0 arrived=1782 events=1799 reports=1799 crc=4 timeout=11 nak=2 age=-848 known=-338 longest=2808 gaps=1766/15/1/0/0/0/0 sum=12428
+16:17:17 MOUSE 0.00
+16:17:19 [00:00:19.509,796] <inf> link_test: WINDOW n=24 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-441 known=61 longest=2015 gaps=1791/4/0/0/0/0/0 sum=12476
+16:17:19 MOUSE 0.00
+16:17:19 [00:00:20.013,275] <inf> link_test: SIGNAL rssi=-48
+16:17:21 [00:00:21.508,789] <inf> link_test: WINDOW n=25 limit=2 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=1 timeout=0 nak=0 age=-1502 known=-1002 longest=1984 gaps=1797/1/0/0/0/0/0 sum=10327
+16:17:21 MOUSE 0.00
+16:17:23 [00:00:23.509,857] <inf> link_test: WINDOW n=26 limit=3 size=20 scans=1799 sent=1799 refused=0 arrived=1799 events=1800 reports=1800 crc=0 timeout=1 nak=0 age=-1222 known=-722 longest=2044 gaps=1798/1/0/0/0/0/0 sum=10946
+16:17:23 MOUSE 0.00
+16:17:24 [00:00:25.013,793] <inf> link_test: SIGNAL rssi=-45
+16:17:24 [00:00:25.508,789] <inf> link_test: WINDOW n=27 limit=2 size=20 scans=1799 sent=1799 refused=0 arrived=1799 events=1799 reports=1799 crc=0 timeout=0 nak=0 age=-1635 known=-1135 longest=1190 gaps=1799/0/0/0/0/0/0 sum=9263
+16:17:24 MOUSE 0.00
+16:17:27 [00:00:27.508,758] <inf> link_test: WINDOW n=28 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=1 timeout=1 nak=0 age=-1675 known=-1174 longest=2014 gaps=1795/2/0/0/0/0/0 sum=10005
+16:17:27 MOUSE 0.00
+16:17:29 [00:00:29.509,796] <inf> link_test: WINDOW n=29 limit=3 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1800 reports=1800 crc=0 timeout=2 nak=0 age=-1395 known=-894 longest=3022 gaps=1797/0/1/0/0/0/0 sum=11580
+16:17:29 MOUSE 0.00
+16:17:29 [00:00:30.014,221] <inf> link_test: SIGNAL rssi=-43
+16:17:31 [00:00:31.508,819] <inf> link_test: WINDOW n=30 limit=2 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-1743 known=-1242 longest=2044 gaps=1795/2/0/0/0/0/0 sum=9908
+16:17:31 MOUSE 0.00
+16:17:33 [00:00:33.509,796] <inf> link_test: WINDOW n=31 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=4 nak=0 age=-1222 known=-719 longest=2014 gaps=1792/4/0/0/0/0/0 sum=10926
+16:17:33 MOUSE 0.00
+16:17:33 [00:00:33.510,894] <inf> link_test: CHANNELS 12/903,2/924,4/891,5/868,6/890,4/902,3/894,6/881,2/928,4/918,5/899,8/901,5/897,4/890,5/896,10/900,5/905,4/875,3/921,2/912,2/870,1/879,3/904,1/903,1/880,2/915,1/900,4/894,3/914,1/924,1/898,0/897,0/893,4/898,1/853,1/895,1/901
+16:17:34 [00:00:35.014,709] <inf> link_test: SIGNAL rssi=-46
+16:17:34 [00:00:35.508,819] <inf> link_test: WINDOW n=32 limit=2 size=20 scans=1799 sent=1799 refused=0 arrived=1799 events=1799 reports=1799 crc=0 timeout=0 nak=0 age=-1873 known=-1373 longest=1221 gaps=1799/0/0/0/0/0/0 sum=8823
+16:17:34 MOUSE 0.00
+16:17:37 [00:00:37.509,796] <inf> link_test: WINDOW n=33 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=1 timeout=2 nak=0 age=-865 known=-363 longest=2014 gaps=1793/3/0/0/0/0/0 sum=11638
+16:17:37 MOUSE 0.00
+16:17:39 [00:00:39.509,796] <inf> link_test: WINDOW n=34 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-907 known=-405 longest=2014 gaps=1795/2/0/0/0/0/0 sum=11549
+16:17:39 MOUSE 0.00
+16:17:39 [00:00:40.014,923] <inf> link_test: SIGNAL rssi=-44
+16:17:41 [00:00:41.508,880] <inf> link_test: WINDOW n=35 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=3 nak=1 age=-1902 known=-1400 longest=2015 gaps=1791/4/0/0/0/0/0 sum=9564
+16:17:41 MOUSE 0.00
+16:17:43 [00:00:43.508,789] <inf> link_test: WINDOW n=36 limit=3 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1798 reports=1798 crc=0 timeout=4 nak=0 age=-1492 known=-990 longest=2045 gaps=1790/4/0/0/0/0/0 sum=10403
+16:17:43 MOUSE 0.00
+16:17:44 [00:00:45.015,319] <inf> link_test: SIGNAL rssi=-44
+16:17:44 [00:00:45.507,812] <inf> link_test: WINDOW n=37 limit=2 size=20 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=5 nak=1 age=-2472 known=-1968 longest=2990 gaps=1788/4/1/0/0/0/0 sum=9391
+16:17:44 MOUSE 0.00
+16:17:47 [00:00:47.507,812] <inf> link_test: WINDOW n=38 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=2 timeout=2 nak=0 age=-2476 known=-1974 longest=2014 gaps=1791/4/0/0/0/0/0 sum=8418
+16:17:47 MOUSE 0.00
+16:17:49 [00:00:49.508,819] <inf> link_test: WINDOW n=39 limit=3 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1800 reports=1800 crc=0 timeout=2 nak=0 age=-1698 known=-1198 longest=2014 gaps=1796/2/0/0/0/0/0 sum=9983
+16:17:49 MOUSE 0.00
+16:17:49 [00:00:50.015,838] <inf> link_test: SIGNAL rssi=-47
+16:17:51 [00:00:51.508,819] <inf> link_test: WINDOW n=40 limit=3 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-1543 known=-1042 longest=1984 gaps=1797/1/0/0/0/0/0 sum=10262
+16:17:51 MOUSE 0.00
+16:17:53 [00:00:53.507,781] <inf> link_test: WINDOW n=41 limit=2 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-2557 known=-2056 longest=2015 gaps=1795/2/0/0/0/0/0 sum=8263
+16:17:53 MOUSE 0.00
+16:17:54 [00:00:55.016,235] <inf> link_test: SIGNAL rssi=-47
+16:17:54 [00:00:55.507,781] <inf> link_test: WINDOW n=42 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-2589 known=-2087 longest=2014 gaps=1793/3/0/0/0/0/0 sum=8190
+16:17:54 MOUSE 0.00
+16:17:57 [00:00:57.508,819] <inf> link_test: WINDOW n=43 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=1 timeout=3 nak=0 age=-1609 known=-1107 longest=3021 gaps=1793/2/1/0/0/0/0 sum=11162
+16:17:57 MOUSE 0.00
+16:17:59 [00:00:59.507,781] <inf> link_test: WINDOW n=44 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-2446 known=-1944 longest=2045 gaps=1791/4/0/0/0/0/0 sum=8515
+16:17:59 MOUSE 0.00
+16:17:59 [00:01:00.016,784] <inf> link_test: SIGNAL rssi=-44
+16:18:01 [00:01:01.508,911] <inf> link_test: WINDOW n=45 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=3 nak=0 age=-1631 known=-1129 longest=2044 gaps=1792/4/0/0/0/0/0 sum=10142
+16:18:01 MOUSE 0.00
+16:18:03 [00:01:03.508,789] <inf> link_test: WINDOW n=46 limit=3 size=28 scans=1799 sent=1792 refused=0 arrived=1792 events=1799 reports=1799 crc=0 timeout=6 nak=1 age=-1451 known=-947 longest=2014 gaps=1785/7/0/0/0/0/0 sum=10473
+16:18:03 MOUSE 0.00
+16:18:04 [00:01:05.017,150] <inf> link_test: SIGNAL rssi=-44
+16:18:04 [00:01:05.507,812] <inf> link_test: WINDOW n=47 limit=2 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=1 timeout=4 nak=0 age=-2548 known=-2045 longest=2015 gaps=1789/5/0/0/0/0/0 sum=8275
+16:18:04 MOUSE 0.00
+16:18:04 [00:01:05.508,911] <inf> link_test: CHANNELS 3/856,4/840,0/873,2/900,4/873,4/863,2/870,4/882,0/834,0/839,1/866,6/864,3/870,2/873,1/864,0/863,2/857,3/887,0/838,3/851,1/891,1/887,0/857,1/859,0/881,1/848,0/860,0/870,0/847,0/840,1/867,1/868,3/867,2/860,2/908,2/863,0/862
+16:18:07 [00:01:07.508,789] <inf> link_test: WINDOW n=48 limit=2 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1800 reports=1800 crc=1 timeout=5 nak=0 age=-2527 known=-2025 longest=2044 gaps=1788/6/0/0/0/0/0 sum=8357
+16:18:07 MOUSE 0.00
+16:18:09 [00:01:09.508,819] <inf> link_test: WINDOW n=49 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-2242 known=-1740 longest=2015 gaps=1793/3/0/0/0/0/0 sum=8893
+16:18:09 MOUSE 0.00
+16:18:09 [00:01:10.017,669] <inf> link_test: SIGNAL rssi=-46
+16:18:11 [00:01:11.508,789] <inf> link_test: WINDOW n=50 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=1 timeout=1 nak=0 age=-2035 known=-1534 longest=2045 gaps=1795/2/0/0/0/0/0 sum=9347
+16:18:11 MOUSE 0.00
+16:18:13 [00:01:13.507,812] <inf> link_test: WINDOW n=51 limit=2 size=20 scans=1799 sent=1790 refused=0 arrived=1790 events=1799 reports=1799 crc=0 timeout=6 nak=3 age=-3112 known=-2607 longest=2044 gaps=1781/9/0/0/0/0/0 sum=7174
+16:18:13 MOUSE 0.00
+16:18:14 [00:01:15.017,944] <inf> link_test: SIGNAL rssi=-43
+16:18:14 [00:01:15.510,803] <inf> link_test: WINDOW n=52 limit=3 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1801 reports=1801 crc=0 timeout=3 nak=0 age=-2641 known=-2140 longest=2045 gaps=1795/3/0/0/0/0/0 sum=8145
+16:18:14 MOUSE 0.00
+16:18:17 [00:01:17.508,758] <inf> link_test: WINDOW n=53 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=1 timeout=2 nak=1 age=-2794 known=-2292 longest=2014 gaps=1791/4/0/0/0/0/0 sum=7797
+16:18:17 MOUSE 0.00
+16:18:19 [00:01:19.508,758] <inf> link_test: WINDOW n=54 limit=2 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=5 nak=0 age=-2872 known=-2369 longest=2014 gaps=1789/5/0/0/0/0/0 sum=7633
+16:18:19 MOUSE 0.00
+16:18:19 [00:01:20.018,341] <inf> link_test: SIGNAL rssi=-48
+16:18:21 [00:01:21.509,765] <inf> link_test: WINDOW n=55 limit=3 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1800 reports=1800 crc=0 timeout=4 nak=1 age=-2020 known=-1518 longest=2045 gaps=1790/5/0/0/0/0/0 sum=9374
+16:18:21 MOUSE 0.00
+16:18:23 [00:01:23.508,819] <inf> link_test: WINDOW n=56 limit=2 size=20 scans=1799 sent=1791 refused=0 arrived=1791 events=1799 reports=1799 crc=0 timeout=5 nak=3 age=-3095 known=-2590 longest=2044 gaps=1783/8/0/0/0/0/0 sum=7215
+16:18:23 MOUSE 0.00
+16:18:24 [00:01:25.018,859] <inf> link_test: SIGNAL rssi=-45
+16:18:24 [00:01:25.509,765] <inf> link_test: WINDOW n=57 limit=3 size=28 scans=1799 sent=1792 refused=0 arrived=1792 events=1799 reports=1799 crc=2 timeout=5 nak=0 age=-2027 known=-1523 longest=2014 gaps=1785/7/0/0/0/0/0 sum=9332
+16:18:24 MOUSE 0.00
+16:18:27 [00:01:27.509,826] <inf> link_test: WINDOW n=58 limit=3 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=4 nak=1 age=-2062 known=-1559 longest=2045 gaps=1789/5/0/0/0/0/0 sum=9289
+16:18:27 MOUSE 0.00
+16:18:29 [00:01:29.508,758] <inf> link_test: WINDOW n=59 limit=2 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=4 nak=1 age=-3071 known=-2568 longest=2014 gaps=1789/5/0/0/0/0/0 sum=7248
+16:18:29 MOUSE 0.00
+16:18:29 [00:01:30.019,256] <inf> link_test: SIGNAL rssi=-44
+16:18:31 [00:01:31.510,772] <inf> link_test: WINDOW n=60 limit=3 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1801 reports=1801 crc=0 timeout=5 nak=0 age=-2472 known=-1969 longest=2015 gaps=1789/6/0/0/0/0/0 sum=8448
+16:18:31 MOUSE 0.00
+16:18:33 [00:01:33.509,796] <inf> link_test: WINDOW n=61 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=1 nak=3 age=-3197 known=-2695 longest=2014 gaps=1791/4/0/0/0/0/0 sum=6991
+16:18:33 MOUSE 0.00
+16:18:34 [00:01:35.019,714] <inf> link_test: SIGNAL rssi=-46
+16:18:34 [00:01:35.509,796] <inf> link_test: WINDOW n=62 limit=2 size=28 scans=1799 sent=1791 refused=0 arrived=1791 events=1799 reports=1799 crc=1 timeout=6 nak=1 age=-3210 known=-2705 longest=2076 gaps=1783/8/0/0/0/0/0 sum=7031
+16:18:34 MOUSE 0.00
+16:18:37 [00:01:37.510,803] <inf> link_test: WINDOW n=63 limit=3 size=28 scans=1799 sent=1799 refused=0 arrived=1799 events=1800 reports=1800 crc=0 timeout=0 nak=1 age=-2423 known=-1923 longest=1983 gaps=1798/1/0/0/0/0/0 sum=8528
+16:18:37 MOUSE 0.00
+16:18:37 [00:01:37.511,932] <inf> link_test: CHANNELS 4/869,1/895,4/855,10/837,6/850,8/868,7/860,4/843,4/891,1/874,1/867,7/859,4/863,5/843,1/870,1/858,3/881,1/843,0/896,3/881,1/836,0/846,1/872,3/875,1/853,1/884,1/868,0/865,0/881,0/880,2/877,1/869,1/873,0/867,1/830,1/853,1/871
+16:18:39 [00:01:39.510,803] <inf> link_test: WINDOW n=64 limit=3 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=5 nak=0 age=-2743 known=-2240 longest=2136 gaps=1789/5/0/0/0/0/0 sum=8032
+16:18:39 MOUSE 0.00
+16:18:39 [00:01:40.020,111] <inf> link_test: SIGNAL rssi=-46
+16:18:41 [00:01:41.510,864] <inf> link_test: WINDOW n=65 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=1 nak=1 age=-2768 known=-2267 longest=2014 gaps=1795/2/0/0/0/0/0 sum=7857
+16:18:41 MOUSE 0.00
+16:18:43 [00:01:43.509,857] <inf> link_test: WINDOW n=66 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=1 nak=1 age=-3806 known=-3305 longest=2014 gaps=1795/2/0/0/0/0/0 sum=5781
+16:18:43 MOUSE 0.00
+16:18:44 [00:01:45.020,690] <inf> link_test: SIGNAL rssi=-42
+16:18:44 [00:01:45.509,765] <inf> link_test: WINDOW n=67 limit=2 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=2 timeout=2 nak=1 age=-3780 known=-3277 longest=2044 gaps=1789/5/0/0/0/0/0 sum=5868
+16:18:44 MOUSE 0.00
+16:18:47 [00:01:47.509,796] <inf> link_test: WINDOW n=68 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-3870 known=-3367 longest=2045 gaps=1791/4/0/0/0/0/0 sum=5684
+16:18:47 MOUSE 0.00
+16:18:49 [00:01:49.510,803] <inf> link_test: WINDOW n=69 limit=3 size=28 scans=1799 sent=1799 refused=0 arrived=1799 events=1800 reports=1800 crc=0 timeout=0 nak=1 age=-3046 known=-2546 longest=1983 gaps=1798/1/0/0/0/0/0 sum=7288
+16:18:49 MOUSE 0.00
+16:18:49 [00:01:50.021,240] <inf> link_test: SIGNAL rssi=-46
+16:18:51 [00:01:51.509,796] <inf> link_test: WINDOW n=70 limit=2 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-3860 known=-3359 longest=1922 gaps=1797/1/0/0/0/0/0 sum=5595
+16:18:51 MOUSE 0.00
+16:18:53 [00:01:53.510,803] <inf> link_test: WINDOW n=71 limit=3 size=20 scans=1799 sent=1792 refused=0 arrived=1792 events=1800 reports=1800 crc=0 timeout=7 nak=1 age=-2836 known=-2331 longest=2015 gaps=1784/8/0/0/0/0/0 sum=7725
+16:18:53 MOUSE 0.00
+16:18:54 [00:01:55.021,697] <inf> link_test: SIGNAL rssi=-47
+16:18:54 [00:01:55.510,772] <inf> link_test: WINDOW n=72 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=1 timeout=3 nak=0 age=-3675 known=-3172 longest=2014 gaps=1791/4/0/0/0/0/0 sum=6055
+16:18:54 MOUSE 0.00
+16:18:57 [00:01:57.510,772] <inf> link_test: WINDOW n=73 limit=2 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-3755 known=-3255 longest=2015 gaps=1797/1/0/0/0/0/0 sum=5892
+16:18:57 MOUSE 0.00
+16:18:59 [00:01:59.511,810] <inf> link_test: WINDOW n=74 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=4 nak=0 age=-3031 known=-2529 longest=2106 gaps=1792/4/0/0/0/0/0 sum=7434
+16:18:59 MOUSE 0.00
+16:18:59 [00:02:00.022,094] <inf> link_test: SIGNAL rssi=-47
+16:19:01 [00:02:01.511,779] <inf> link_test: WINDOW n=75 limit=3 size=28 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=5 nak=0 age=-2792 known=-2289 longest=2106 gaps=1787/6/0/0/0/0/0 sum=7912
+16:19:01 MOUSE 0.00
+16:19:03 [00:02:03.511,871] <inf> link_test: WINDOW n=76 limit=3 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=5 nak=0 age=-3004 known=-2501 longest=2076 gaps=1789/5/0/0/0/0/0 sum=7454
+16:19:03 MOUSE 0.00
+16:19:04 [00:02:05.022,369] <inf> link_test: SIGNAL rssi=-44
+16:19:04 [00:02:05.510,803] <inf> link_test: WINDOW n=77 limit=2 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-4304 known=-3803 longest=2015 gaps=1795/2/0/0/0/0/0 sum=4805
+16:19:04 MOUSE 0.00
+16:19:07 [00:02:07.511,779] <inf> link_test: WINDOW n=78 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=1 nak=1 age=-3335 known=-2834 longest=1984 gaps=1795/2/0/0/0/0/0 sum=6714
+16:19:07 MOUSE 0.00
+16:19:09 [00:02:09.510,803] <inf> link_test: WINDOW n=79 limit=2 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-4393 known=-3892 longest=2014 gaps=1797/1/0/0/0/0/0 sum=4622
+16:19:09 MOUSE 0.00
+16:19:09 [00:02:09.511,932] <inf> link_test: CHANNELS 2/856,1/851,1/873,3/890,1/880,3/863,0/870,0/888,0/839,1/851,1/864,7/870,3/865,3/880,1/864,1/868,1/852,4/880,3/839,2/852,6/888,2/890,0/848,0/857,2/861,2/855,0/862,0/869,0/840,0/853,1/855,0/861,0/867,1/857,2/900,0/881,3/861
+16:19:09 [00:02:10.022,857] <inf> link_test: SIGNAL rssi=-45
+16:19:11 [00:02:11.511,779] <inf> link_test: WINDOW n=80 limit=2 size=28 scans=1799 sent=1799 refused=0 arrived=1799 events=1799 reports=1799 crc=0 timeout=0 nak=0 age=-4056 known=-3556 longest=1191 gaps=1799/0/0/0/0/0/0 sum=4483
+16:19:11 MOUSE 0.00
+16:19:13 [00:02:13.512,786] <inf> link_test: WINDOW n=81 limit=3 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1800 reports=1800 crc=3 timeout=2 nak=0 age=-3130 known=-2627 longest=2015 gaps=1790/5/0/0/0/0/0 sum=7151
+16:19:13 MOUSE 0.00
+16:19:14 [00:02:15.023,254] <inf> link_test: SIGNAL rssi=-46
+16:19:14 [00:02:15.511,810] <inf> link_test: WINDOW n=82 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=1 timeout=2 nak=0 age=-4154 known=-3652 longest=2044 gaps=1793/3/0/0/0/0/0 sum=5130
+16:19:14 MOUSE 0.00
+16:19:17 [00:02:17.512,786] <inf> link_test: WINDOW n=83 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1800 reports=1800 crc=0 timeout=5 nak=0 age=-3213 known=-2710 longest=2045 gaps=1790/5/0/0/0/0/0 sum=7025
+16:19:17 MOUSE 0.00
+16:19:19 [00:02:19.512,908] <inf> link_test: WINDOW n=84 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-3249 known=-2748 longest=2014 gaps=1795/2/0/0/0/0/0 sum=6914
+16:19:19 MOUSE 0.00
+16:19:19 [00:02:20.023,864] <inf> link_test: SIGNAL rssi=-45
+16:19:21 [00:02:21.512,817] <inf> link_test: WINDOW n=85 limit=3 size=28 scans=1799 sent=1792 refused=0 arrived=1792 events=1799 reports=1799 crc=0 timeout=7 nak=0 age=-3261 known=-2758 longest=2045 gaps=1785/7/0/0/0/0/0 sum=6922
+16:19:21 MOUSE 0.00
+16:19:23 [00:02:23.511,779] <inf> link_test: WINDOW n=86 limit=2 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-4339 known=-3838 longest=2045 gaps=1793/3/0/0/0/0/0 sum=4772
+16:19:23 MOUSE 0.00
+16:19:24 [00:02:25.024,261] <inf> link_test: SIGNAL rssi=-44
+16:19:24 [00:02:25.511,779] <inf> link_test: WINDOW n=87 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-4397 known=-3895 longest=2045 gaps=1791/4/0/0/0/0/0 sum=4648
+16:19:24 MOUSE 0.00
+16:19:27 [00:02:27.511,810] <inf> link_test: WINDOW n=88 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-4797 known=-4296 longest=2014 gaps=1793/3/0/0/0/0/0 sum=3819
+16:19:27 MOUSE 0.00
+16:19:29 [00:02:29.511,810] <inf> link_test: WINDOW n=89 limit=2 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=2 nak=1 age=-4778 known=-4277 longest=2045 gaps=1793/3/0/0/0/0/0 sum=3897
+16:19:29 MOUSE 0.00
+16:19:29 [00:02:30.024,719] <inf> link_test: SIGNAL rssi=-47
+16:19:31 [00:02:31.512,786] <inf> link_test: WINDOW n=90 limit=3 size=28 scans=1799 sent=1790 refused=0 arrived=1790 events=1800 reports=1800 crc=0 timeout=8 nak=1 age=-3988 known=-3481 longest=2014 gaps=1780/10/0/0/0/0/0 sum=5444
+16:19:31 MOUSE 0.00
+16:19:33 [00:02:33.512,847] <inf> link_test: WINDOW n=91 limit=3 size=20 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=1 timeout=5 nak=0 age=-3748 known=-3245 longest=2015 gaps=1787/6/0/0/0/0/0 sum=5918
+16:19:33 MOUSE 0.00
+16:19:34 [00:02:35.025,268] <inf> link_test: SIGNAL rssi=-46
+16:19:34 [00:02:35.513,793] <inf> link_test: WINDOW n=92 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-3590 known=-3089 longest=1984 gaps=1795/2/0/0/0/0/0 sum=6218
+16:19:34 MOUSE 0.00
+16:19:37 [00:02:37.512,847] <inf> link_test: WINDOW n=93 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-4683 known=-4182 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4054
+16:19:37 MOUSE 0.00
+16:19:39 [00:02:39.513,793] <inf> link_test: WINDOW n=94 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=4 nak=0 age=-3867 known=-3365 longest=2045 gaps=1792/4/0/0/0/0/0 sum=5721
+16:19:39 MOUSE 0.00
+16:19:39 [00:02:40.025,726] <inf> link_test: SIGNAL rssi=-45
+16:19:41 [00:02:41.512,817] <inf> link_test: WINDOW n=95 limit=2 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=5 nak=0 age=-4748 known=-4245 longest=2014 gaps=1789/5/0/0/0/0/0 sum=3930
+16:19:41 MOUSE 0.00
+16:19:41 [00:02:41.513,916] <inf> link_test: CHANNELS 3/873,2/891,1/853,2/839,1/856,4/868,2/866,1/841,3/882,0/866,1/852,6/858,4/859,3/842,2/873,4/850,2/880,3/847,4/894,5/873,4/840,1/851,0/877,0/876,1/873,3/881,0/864,0/868,0/901,1/879,1/872,0/870,0/856,3/878,1/839,1/845,1/869
+16:19:43 [00:02:43.512,817] <inf> link_test: WINDOW n=96 limit=2 size=28 scans=1799 sent=1799 refused=0 arrived=1799 events=1799 reports=1799 crc=0 timeout=0 nak=0 age=-4792 known=-4292 longest=1191 gaps=1799/0/0/0/0/0/0 sum=3027
+16:19:43 MOUSE 0.00
+16:19:44 [00:02:45.026,123] <inf> link_test: SIGNAL rssi=-45
+16:19:44 [00:02:45.513,763] <inf> link_test: WINDOW n=97 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=3 nak=0 age=-3896 known=-3395 longest=2045 gaps=1794/3/0/0/0/0/0 sum=5675
+16:19:44 MOUSE 0.00
+16:19:47 [00:02:47.513,793] <inf> link_test: WINDOW n=98 limit=3 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=5 nak=0 age=-3909 known=-3406 longest=2014 gaps=1789/5/0/0/0/0/0 sum=5604
+16:19:47 MOUSE 0.00
+16:19:49 [00:02:49.512,817] <inf> link_test: WINDOW n=99 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-4971 known=-4468 longest=2991 gaps=1794/1/1/0/0/0/0 sum=4461
+16:19:49 MOUSE 0.00
+16:19:49 [00:02:50.026,367] <inf> link_test: SIGNAL rssi=-44
+16:19:51 [00:02:51.513,763] <inf> link_test: WINDOW n=100 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=1 timeout=2 nak=1 age=-3957 known=-3455 longest=2014 gaps=1791/4/0/0/0/0/0 sum=5519
+16:19:51 MOUSE 0.00
+16:19:53 [00:02:53.512,817] <inf> link_test: WINDOW n=101 limit=2 size=20 scans=1799 sent=1791 refused=0 arrived=1791 events=1799 reports=1799 crc=3 timeout=4 nak=1 age=-5049 known=-4545 longest=2045 gaps=1783/8/0/0/0/0/0 sum=3352
+16:19:53 MOUSE 0.00
+16:19:54 [00:02:55.026,855] <inf> link_test: SIGNAL rssi=-46
+16:19:54 [00:02:55.512,786] <inf> link_test: WINDOW n=102 limit=2 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-5070 known=-4569 longest=1983 gaps=1797/1/0/0/0/0/0 sum=3268
+16:19:54 MOUSE 0.00
+16:19:57 [00:02:57.513,763] <inf> link_test: WINDOW n=103 limit=3 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1800 reports=1800 crc=0 timeout=1 nak=1 age=-4330 known=-3830 longest=2014 gaps=1796/2/0/0/0/0/0 sum=4775
+16:19:57 MOUSE 0.00
+16:19:59 [00:02:59.513,793] <inf> link_test: WINDOW n=104 limit=3 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-4178 known=-3677 longest=2014 gaps=1797/1/0/0/0/0/0 sum=5078
+16:19:59 MOUSE 0.00
+16:19:59 [00:03:00.027,252] <inf> link_test: SIGNAL rssi=-44
+16:20:01 [00:03:01.512,786] <inf> link_test: WINDOW n=105 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-5206 known=-4704 longest=2014 gaps=1791/4/0/0/0/0/0 sum=3024
+16:20:01 MOUSE 0.00
+16:20:03 [00:03:03.512,817] <inf> link_test: WINDOW n=106 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=2 timeout=1 nak=0 age=-5285 known=-4783 longest=2015 gaps=1793/3/0/0/0/0/0 sum=2863
+16:20:03 MOUSE 0.00
+16:20:04 [00:03:05.027,740] <inf> link_test: SIGNAL rssi=-45
+16:20:04 [00:03:05.513,763] <inf> link_test: WINDOW n=107 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=3 nak=0 age=-4327 known=-3826 longest=2014 gaps=1794/3/0/0/0/0/0 sum=4792
+16:20:04 MOUSE 0.00
+16:20:07 [00:03:07.512,786] <inf> link_test: WINDOW n=108 limit=2 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-5493 known=-4992 longest=1984 gaps=1797/1/0/0/0/0/0 sum=2421
+16:20:07 MOUSE 0.00
+16:20:09 [00:03:09.513,824] <inf> link_test: WINDOW n=109 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=3 nak=0 age=-4712 known=-4211 longest=2014 gaps=1794/3/0/0/0/0/0 sum=4016
+16:20:09 MOUSE 0.00
+16:20:09 [00:03:10.028,167] <inf> link_test: SIGNAL rssi=-46
+16:20:11 [00:03:11.513,824] <inf> link_test: WINDOW n=110 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-4437 known=-3935 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4571
+16:20:11 MOUSE 0.00
+16:20:13 [00:03:13.512,786] <inf> link_test: WINDOW n=111 limit=2 size=28 scans=1799 sent=1792 refused=0 arrived=1792 events=1799 reports=1799 crc=2 timeout=5 nak=0 age=-5484 known=-4979 longest=2015 gaps=1785/7/0/0/0/0/0 sum=2473
+16:20:13 MOUSE 0.00
+16:20:13 [00:03:13.513,916] <inf> link_test: CHANNELS 2/852,2/849,4/883,5/887,3/884,4/853,2/870,0/889,1/859,0/863,0/886,9/874,1/875,1/876,1/855,2/877,1/855,4/876,2/843,2/862,0/882,1/880,1/845,4/852,0/853,0/840,0/866,0/868,0/824,0/842,0/864,1/854,1/880,1/852,0/887,1/880,1/863
+16:20:14 [00:03:15.028,717] <inf> link_test: SIGNAL rssi=-47
+16:20:14 [00:03:15.513,763] <inf> link_test: WINDOW n=112 limit=2 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=5 nak=0 age=-5563 known=-5060 longest=2015 gaps=1789/5/0/0/0/0/0 sum=2310
+16:20:14 MOUSE 0.00
+16:20:17 [00:03:17.514,801] <inf> link_test: WINDOW n=113 limit=3 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1800 reports=1800 crc=0 timeout=5 nak=0 age=-4615 known=-4112 longest=2105 gaps=1790/5/0/0/0/0/0 sum=4303
+16:20:17 MOUSE 0.00
+16:20:19 [00:03:19.513,793] <inf> link_test: WINDOW n=114 limit=2 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=1 nak=1 age=-5625 known=-5124 longest=2014 gaps=1795/2/0/0/0/0/0 sum=2199
+16:20:19 MOUSE 0.00
+16:20:19 [00:03:20.029,235] <inf> link_test: SIGNAL rssi=-44
+16:20:21 [00:03:21.514,801] <inf> link_test: WINDOW n=115 limit=3 size=28 scans=1799 sent=1791 refused=0 arrived=1791 events=1799 reports=1799 crc=0 timeout=6 nak=2 age=-4650 known=-4146 longest=2014 gaps=1783/8/0/0/0/0/0 sum=4142
+16:20:21 MOUSE 0.00
+16:20:23 [00:03:23.513,793] <inf> link_test: WINDOW n=116 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=1 timeout=3 nak=0 age=-5780 known=-5278 longest=2045 gaps=1791/4/0/0/0/0/0 sum=1919
+16:20:23 MOUSE 0.00
+16:20:24 [00:03:25.029,693] <inf> link_test: SIGNAL rssi=-46
+16:20:24 [00:03:25.513,793] <inf> link_test: WINDOW n=117 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-5815 known=-5314 longest=2015 gaps=1795/2/0/0/0/0/0 sum=1815
+16:20:24 MOUSE 0.00
+16:20:27 [00:03:27.514,770] <inf> link_test: WINDOW n=118 limit=3 size=28 scans=1799 sent=1799 refused=0 arrived=1799 events=1800 reports=1800 crc=0 timeout=1 nak=0 age=-4887 known=-4387 longest=2014 gaps=1798/1/0/0/0/0/0 sum=3686
+16:20:27 MOUSE 0.00
+16:20:29 [00:03:29.514,770] <inf> link_test: WINDOW n=119 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=2 nak=1 age=-4874 known=-4373 longest=2014 gaps=1793/3/0/0/0/0/0 sum=3697
+16:20:29 MOUSE 0.00
+16:20:29 [00:03:30.030,151] <inf> link_test: SIGNAL rssi=-42
+16:20:31 [00:03:31.515,808] <inf> link_test: WINDOW n=120 limit=3 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1800 reports=1800 crc=0 timeout=5 nak=0 age=-5015 known=-4512 longest=2045 gaps=1788/6/0/0/0/0/0 sum=3447
+16:20:31 MOUSE 0.00
+16:20:33 [00:03:33.515,777] <inf> link_test: WINDOW n=121 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=1 timeout=1 nak=0 age=-4877 known=-4376 longest=2045 gaps=1795/2/0/0/0/0/0 sum=3734
+16:20:33 MOUSE 0.00
+16:20:34 [00:03:35.030,670] <inf> link_test: SIGNAL rssi=-45
+16:20:34 [00:03:35.513,793] <inf> link_test: WINDOW n=122 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1798 reports=1798 crc=0 timeout=3 nak=0 age=-6295 known=-5794 longest=2045 gaps=1792/3/0/0/0/0/0 sum=883
+16:20:34 MOUSE 0.00
+16:20:37 [00:03:37.513,824] <inf> link_test: WINDOW n=123 limit=2 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-6424 known=-5922 longest=2015 gaps=1793/3/0/0/0/0/0 sum=610
+16:20:37 MOUSE 0.00
+16:20:39 [00:03:39.515,808] <inf> link_test: WINDOW n=124 limit=3 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1800 reports=1800 crc=0 timeout=6 nak=0 age=-5110 known=-4608 longest=2045 gaps=1788/6/0/0/0/0/0 sum=3269
+16:20:39 MOUSE 0.00
+16:20:39 [00:03:40.030,944] <inf> link_test: SIGNAL rssi=-44
+16:20:41 [00:03:41.514,770] <inf> link_test: WINDOW n=125 limit=2 size=28 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=4 nak=2 age=-6136 known=-5632 longest=2044 gaps=1787/6/0/0/0/0/0 sum=1213
+16:20:41 MOUSE 0.00
+16:20:43 [00:03:43.515,777] <inf> link_test: WINDOW n=126 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=4 nak=0 age=-5336 known=-4834 longest=2014 gaps=1792/4/0/0/0/0/0 sum=2784
+16:20:43 MOUSE 0.00
+16:20:44 [00:03:45.031,311] <inf> link_test: SIGNAL rssi=-46
+16:20:44 [00:03:45.514,801] <inf> link_test: WINDOW n=127 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-6261 known=-5759 longest=2045 gaps=1791/4/0/0/0/0/0 sum=960
+16:20:44 MOUSE 0.00
+16:20:44 [00:03:45.515,930] <inf> link_test: CHANNELS 1/876,2/869,8/852,4/842,3/854,2/885,3/844,1/849,2/873,0/871,0/850,4/859,4/852,1/860,1/865,2/857,2/877,4/855,5/890,3/862,3/855,1/850,2/881,0/867,0/886,0/881,1/871,0/859,0/902,0/882,0/857,0/878,1/845,1/879,3/848,2/850,2/869
+16:20:47 [00:03:47.515,777] <inf> link_test: WINDOW n=128 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=4 nak=0 age=-5324 known=-4822 longest=2045 gaps=1792/4/0/0/0/0/0 sum=2849
+16:20:47 MOUSE 0.00
+16:20:49 [00:03:49.514,801] <inf> link_test: WINDOW n=129 limit=2 size=20 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=6 nak=0 age=-6353 known=-5850 longest=2014 gaps=1787/6/0/0/0/0/0 sum=744
+16:20:49 MOUSE 0.00
+16:20:49 [00:03:50.031,799] <inf> link_test: SIGNAL rssi=-44
+16:20:51 [00:03:51.515,838] <inf> link_test: WINDOW n=130 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=1 timeout=2 nak=0 age=-5764 known=-5262 longest=2014 gaps=1794/3/0/0/0/0/0 sum=1934
+16:20:51 MOUSE 0.00
+16:20:53 [00:03:53.514,770] <inf> link_test: WINDOW n=131 limit=2 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-6417 known=-5916 longest=2015 gaps=1795/2/0/0/0/0/0 sum=633
+16:20:53 MOUSE 0.00
+16:20:54 [00:03:55.032,226] <inf> link_test: SIGNAL rssi=-46
+16:20:54 [00:03:55.515,808] <inf> link_test: WINDOW n=132 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1800 reports=1800 crc=0 timeout=5 nak=0 age=-6857 known=-6354 longest=2106 gaps=1790/5/0/0/0/0/0 sum=4294967134
+16:20:54 MOUSE 0.00
+16:20:57 [00:03:57.514,801] <inf> link_test: WINDOW n=133 limit=2 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1798 reports=1798 crc=1 timeout=1 nak=0 age=-6582 known=-6081 longest=2014 gaps=1794/2/0/0/0/0/0 sum=299
+16:20:57 MOUSE 0.00
+16:20:59 [00:03:59.515,777] <inf> link_test: WINDOW n=134 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=3 nak=0 age=-6145 known=-5643 longest=2014 gaps=1794/3/0/0/0/0/0 sum=1184
+16:20:59 MOUSE 0.00
+16:20:59 [00:04:00.032,806] <inf> link_test: SIGNAL rssi=-51
+16:21:01 [00:04:01.515,869] <inf> link_test: WINDOW n=135 limit=3 size=20 scans=1799 sent=1792 refused=0 arrived=1792 events=1799 reports=1799 crc=1 timeout=4 nak=1 age=-6014 known=-5510 longest=2044 gaps=1785/7/0/0/0/0/0 sum=1457
+16:21:01 MOUSE 0.00
+16:21:03 [00:04:03.515,777] <inf> link_test: WINDOW n=136 limit=2 size=28 scans=1799 sent=1799 refused=0 arrived=1799 events=1799 reports=1799 crc=0 timeout=0 nak=0 age=-6936 known=-6436 longest=1221 gaps=1799/0/0/0/0/0/0 sum=4294966105
+16:21:03 MOUSE 0.00
+16:21:04 [00:04:05.033,233] <inf> link_test: SIGNAL rssi=-45
+16:21:04 [00:04:05.516,876] <inf> link_test: WINDOW n=137 limit=3 size=20 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=6 nak=0 age=-5951 known=-5447 longest=3021 gaps=1788/4/1/0/0/0/0 sum=2565
+16:21:04 MOUSE 0.00
+16:21:07 [00:04:07.515,838] <inf> link_test: WINDOW n=138 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-6876 known=-6374 longest=2014 gaps=1791/4/0/0/0/0/0 sum=4294967006
+16:21:07 MOUSE 0.00
+16:21:09 [00:04:09.516,784] <inf> link_test: WINDOW n=139 limit=3 size=28 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=6 nak=0 age=-5825 known=-5322 longest=2044 gaps=1787/6/0/0/0/0/0 sum=1849
+16:21:09 MOUSE 0.00
+16:21:09 [00:04:10.033,691] <inf> link_test: SIGNAL rssi=-43
+16:21:11 [00:04:11.516,815] <inf> link_test: WINDOW n=140 limit=3 size=20 scans=1799 sent=1791 refused=0 arrived=1791 events=1799 reports=1799 crc=3 timeout=5 nak=0 age=-6198 known=-5694 longest=2015 gaps=1783/8/0/0/0/0/0 sum=1064
+16:21:11 MOUSE 0.00
+16:21:13 [00:04:13.516,815] <inf> link_test: WINDOW n=141 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-6181 known=-5680 longest=2014 gaps=1795/2/0/0/0/0/0 sum=1115
+16:21:13 MOUSE 0.00
+16:21:14 [00:04:15.034,210] <inf> link_test: SIGNAL rssi=-46
+16:21:14 [00:04:15.515,808] <inf> link_test: WINDOW n=142 limit=2 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-7178 known=-6677 longest=2045 gaps=1793/3/0/0/0/0/0 sum=4294966446
+16:21:14 MOUSE 0.00
+16:21:17 [00:04:17.515,808] <inf> link_test: WINDOW n=143 limit=2 size=20 scans=1799 sent=1790 refused=0 arrived=1790 events=1799 reports=1799 crc=0 timeout=8 nak=1 age=-7141 known=-6636 longest=2045 gaps=1781/9/0/0/0/0/0 sum=4294966505
+16:21:17 MOUSE 0.00
+16:21:17 [00:04:17.516,937] <inf> link_test: CHANNELS 1/854,2/857,3/870,6/890,3/882,4/843,5/890,3/878,2/857,2/850,0/879,2/860,5/876,3/873,2/864,2/876,2/847,3/886,0/849,4/860,4/862,1/882,2/858,2/867,0/850,2/846,0/856,0/858,0/835,0/847,0/869,1/859,2/877,3/856,0/885,0/883,1/870
+16:21:19 [00:04:19.516,784] <inf> link_test: WINDOW n=144 limit=2 size=28 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=5 nak=1 age=-7019 known=-6515 longest=2015 gaps=1787/6/0/0/0/0/0 sum=4294966733
+16:21:19 MOUSE 0.00
+16:21:19 [00:04:20.034,698] <inf> link_test: SIGNAL rssi=-44
+16:21:21 [00:04:21.516,784] <inf> link_test: WINDOW n=145 limit=2 size=20 scans=1799 sent=1791 refused=0 arrived=1791 events=1799 reports=1799 crc=2 timeout=6 nak=0 age=-7097 known=-6592 longest=2014 gaps=1783/8/0/0/0/0/0 sum=4294966566
+16:21:21 MOUSE 0.00
+16:21:23 [00:04:23.517,791] <inf> link_test: WINDOW n=146 limit=3 size=20 scans=1799 sent=1799 refused=0 arrived=1799 events=1800 reports=1800 crc=0 timeout=1 nak=0 age=-6481 known=-5981 longest=2014 gaps=1798/1/0/0/0/0/0 sum=518
+16:21:23 MOUSE 0.00
+16:21:24 [00:04:25.035,095] <inf> link_test: SIGNAL rssi=-46
+16:21:24 [00:04:25.517,791] <inf> link_test: WINDOW n=147 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-6145 known=-5644 longest=2075 gaps=1795/2/0/0/0/0/0 sum=1254
+16:21:24 MOUSE 0.00
+16:21:27 [00:04:27.517,822] <inf> link_test: WINDOW n=148 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-6527 known=-6025 longest=2014 gaps=1793/3/0/0/0/0/0 sum=429
+16:21:27 MOUSE 0.00
+16:21:29 [00:04:29.517,761] <inf> link_test: WINDOW n=149 limit=3 size=20 scans=1799 sent=1791 refused=0 arrived=1791 events=1799 reports=1799 crc=2 timeout=6 nak=0 age=-6529 known=-6024 longest=2015 gaps=1783/8/0/0/0/0/0 sum=412
+16:21:29 MOUSE 0.00
+16:21:29 [00:04:30.035,369] <inf> link_test: SIGNAL rssi=-44
+16:21:31 [00:04:31.516,815] <inf> link_test: WINDOW n=150 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-7532 known=-7031 longest=2045 gaps=1795/2/0/0/0/0/0 sum=4294965739
+16:21:31 MOUSE 0.00
+16:21:33 [00:04:33.516,784] <inf> link_test: WINDOW n=151 limit=2 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-7416 known=-6915 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294965948
+16:21:33 MOUSE 0.00
+16:21:34 [00:04:35.035,797] <inf> link_test: SIGNAL rssi=-46
+16:21:34 [00:04:35.517,822] <inf> link_test: WINDOW n=152 limit=3 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1800 reports=1800 crc=0 timeout=2 nak=0 age=-6770 known=-6269 longest=2044 gaps=1796/2/0/0/0/0/0 sum=4294967271
+16:21:34 MOUSE 0.00
+16:21:37 [00:04:37.516,845] <inf> link_test: WINDOW n=153 limit=2 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-7717 known=-7216 longest=2015 gaps=1793/3/0/0/0/0/0 sum=4294965349
+16:21:37 MOUSE 0.00
+16:21:39 [00:04:39.517,791] <inf> link_test: WINDOW n=154 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=1 timeout=1 nak=1 age=-6617 known=-6115 longest=2014 gaps=1793/3/0/0/0/0/0 sum=255
+16:21:39 MOUSE 0.00
+16:21:39 [00:04:40.036,254] <inf> link_test: SIGNAL rssi=-47
+16:21:41 [00:04:41.516,784] <inf> link_test: WINDOW n=155 limit=2 size=20 scans=1799 sent=1799 refused=0 arrived=1799 events=1799 reports=1799 crc=0 timeout=0 nak=0 age=-7634 known=-7134 longest=1190 gaps=1799/0/0/0/0/0/0 sum=4294964689
+16:21:41 MOUSE 0.00
+16:21:43 [00:04:43.516,815] <inf> link_test: WINDOW n=156 limit=2 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-7634 known=-7133 longest=2014 gaps=1797/1/0/0/0/0/0 sum=4294965513
+16:21:43 MOUSE 0.00
+16:21:44 [00:04:45.036,743] <inf> link_test: SIGNAL rssi=-47
+16:21:44 [00:04:45.517,822] <inf> link_test: WINDOW n=157 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=3 nak=0 age=-6641 known=-6140 longest=2014 gaps=1794/3/0/0/0/0/0 sum=214
+16:21:44 MOUSE 0.00
+16:21:47 [00:04:47.516,815] <inf> link_test: WINDOW n=158 limit=2 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-7674 known=-7173 longest=1953 gaps=1797/1/0/0/0/0/0 sum=4294965382
+16:21:47 MOUSE 0.00
+16:21:49 [00:04:49.517,822] <inf> link_test: WINDOW n=159 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=1 timeout=2 nak=0 age=-6737 known=-6236 longest=2014 gaps=1793/3/0/0/0/0/0 sum=11
+16:21:49 MOUSE 0.00
+16:21:49 [00:04:49.519,073] <inf> link_test: CHANNELS 1/869,1/870,1/855,1/841,3/854,7/894,1/844,4/851,3/868,0/880,0/861,3/873,2/852,1/842,3/874,3/848,2/884,3/843,3/883,1/865,2/859,1/852,0/876,0/875,0/886,2/880,0/860,0/866,0/896,0/886,0/856,1/874,2/843,3/882,2/855,2/845,0/860
+16:21:49 [00:04:50.037,139] <inf> link_test: SIGNAL rssi=-45
+16:21:51 [00:04:51.518,798] <inf> link_test: WINDOW n=160 limit=3 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1800 reports=1800 crc=0 timeout=2 nak=0 age=-6997 known=-6496 longest=1984 gaps=1796/2/0/0/0/0/0 sum=4294966773
+16:21:51 MOUSE 0.00
+16:21:53 [00:04:53.518,768] <inf> link_test: WINDOW n=161 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-6831 known=-6329 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294967122
+16:21:53 MOUSE 0.00
+16:21:54 [00:04:55.037,658] <inf> link_test: SIGNAL rssi=-44
+16:21:54 [00:04:55.517,791] <inf> link_test: WINDOW n=162 limit=2 size=20 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=6 nak=0 age=-7888 known=-7385 longest=2015 gaps=1787/6/0/0/0/0/0 sum=4294965004
+16:21:54 MOUSE 0.00
+16:21:57 [00:04:57.517,822] <inf> link_test: WINDOW n=163 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=3 nak=1 age=-7909 known=-7407 longest=2045 gaps=1791/4/0/0/0/0/0 sum=4294965004
+16:21:57 MOUSE 0.00
+16:21:59 [00:04:59.517,761] <inf> link_test: WINDOW n=164 limit=2 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-8343 known=-7842 longest=1984 gaps=1795/2/0/0/0/0/0 sum=4294964079
+16:21:59 MOUSE 0.00
+16:21:59 [00:05:00.037,933] <inf> link_test: SIGNAL rssi=-46
+16:22:01 [00:05:01.517,791] <inf> link_test: WINDOW n=165 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-8414 known=-7912 longest=1984 gaps=1793/3/0/0/0/0/0 sum=4294963928
+16:22:01 MOUSE 0.00
+16:22:03 [00:05:03.518,798] <inf> link_test: WINDOW n=166 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-7433 known=-6932 longest=2045 gaps=1793/3/0/0/0/0/0 sum=4294965953
+16:22:03 MOUSE 0.00
+16:22:04 [00:05:05.038,269] <inf> link_test: SIGNAL rssi=-46
+16:22:04 [00:05:05.518,768] <inf> link_test: WINDOW n=167 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=1 timeout=3 nak=0 age=-7414 known=-6912 longest=2015 gaps=1791/4/0/0/0/0/0 sum=4294965969
+16:22:04 MOUSE 0.00
+16:22:07 [00:05:07.518,798] <inf> link_test: WINDOW n=168 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-8172 known=-7670 longest=2015 gaps=1793/3/0/0/0/0/0 sum=4294964447
+16:22:07 MOUSE 0.00
+16:22:09 [00:05:09.519,805] <inf> link_test: WINDOW n=169 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1800 reports=1800 crc=0 timeout=5 nak=0 age=-7245 known=-6743 longest=2045 gaps=1790/5/0/0/0/0/0 sum=4294966342
+16:22:09 MOUSE 0.00
+16:22:09 [00:05:10.038,757] <inf> link_test: SIGNAL rssi=-43
+16:22:11 [00:05:11.518,768] <inf> link_test: WINDOW n=170 limit=2 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-8235 known=-7734 longest=1984 gaps=1797/1/0/0/0/0/0 sum=4294964303
+16:22:11 MOUSE 0.00
+16:22:13 [00:05:13.519,775] <inf> link_test: WINDOW n=171 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-7294 known=-6792 longest=2045 gaps=1793/3/0/0/0/0/0 sum=4294966237
+16:22:13 MOUSE 0.00
+16:22:15 [00:05:15.039,154] <inf> link_test: SIGNAL rssi=-47
+16:22:15 [00:05:15.519,836] <inf> link_test: WINDOW n=172 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-7372 known=-6871 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294966050
+16:22:15 MOUSE 0.00
+16:22:17 [00:05:17.518,798] <inf> link_test: WINDOW n=173 limit=2 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=1 timeout=4 nak=0 age=-8373 known=-7870 longest=2014 gaps=1789/5/0/0/0/0/0 sum=4294964054
+16:22:17 MOUSE 0.00
+16:22:19 [00:05:19.519,805] <inf> link_test: WINDOW n=174 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=4 nak=0 age=-7805 known=-7302 longest=2014 gaps=1792/4/0/0/0/0/0 sum=4294965199
+16:22:19 MOUSE 0.00
+16:22:19 [00:05:20.039,703] <inf> link_test: SIGNAL rssi=-45
+16:22:21 [00:05:21.518,798] <inf> link_test: WINDOW n=175 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-8497 known=-7995 longest=2015 gaps=1793/3/0/0/0/0/0 sum=4294963804
+16:22:21 MOUSE 0.00
+16:22:21 [00:05:21.519,897] <inf> link_test: CHANNELS 3/866,2/853,1/884,3/888,1/894,2/839,2/877,3/883,2/867,1/856,0/851,4/864,3/878,3/888,3/860,2/887,4/843,3/883,3/850,4/847,1/855,1/874,2/848,0/846,0/849,0/842,0/870,0/865,1/845,0/849,0/885,0/857,0/890,0/847,2/874,1/881,3/866
+16:22:23 [00:05:23.519,805] <inf> link_test: WINDOW n=176 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=3 nak=0 age=-8670 known=-8169 longest=2045 gaps=1794/3/0/0/0/0/0 sum=4294963493
+16:22:23 MOUSE 0.00
+16:22:24 [00:05:25.040,100] <inf> link_test: SIGNAL rssi=-44
+16:22:24 [00:05:25.520,782] <inf> link_test: WINDOW n=177 limit=3 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1800 reports=1800 crc=3 timeout=3 nak=0 age=-7550 known=-7047 longest=2015 gaps=1788/6/0/0/0/0/0 sum=4294965709
+16:22:24 MOUSE 0.00
+16:22:27 [00:05:27.519,805] <inf> link_test: WINDOW n=178 limit=3 size=20 scans=1799 sent=1793 refused=0 arrived=1793 events=1798 reports=1798 crc=0 timeout=5 nak=0 age=-7648 known=-7145 longest=2105 gaps=1788/5/0/0/0/0/0 sum=4294965588
+16:22:27 MOUSE 0.00
+16:22:29 [00:05:29.519,805] <inf> link_test: WINDOW n=179 limit=2 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-9061 known=-8559 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294962687
+16:22:29 MOUSE 0.00
+16:22:29 [00:05:30.040,374] <inf> link_test: SIGNAL rssi=-46
+16:22:31 [00:05:31.519,775] <inf> link_test: WINDOW n=180 limit=2 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-8873 known=-8371 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294963063
+16:22:31 MOUSE 0.00
+16:22:33 [00:05:33.520,812] <inf> link_test: WINDOW n=181 limit=3 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1800 reports=1800 crc=0 timeout=5 nak=0 age=-7992 known=-7490 longest=2015 gaps=1790/5/0/0/0/0/0 sum=4294964822
+16:22:33 MOUSE 0.00
+16:22:34 [00:05:35.040,832] <inf> link_test: SIGNAL rssi=-46
+16:22:34 [00:05:35.520,782] <inf> link_test: WINDOW n=182 limit=3 size=28 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=1 timeout=5 nak=0 age=-7800 known=-7296 longest=2045 gaps=1787/6/0/0/0/0/0 sum=4294965240
+16:22:34 MOUSE 0.00
+16:22:37 [00:05:37.519,805] <inf> link_test: WINDOW n=183 limit=2 size=20 scans=1799 sent=1799 refused=0 arrived=1799 events=1799 reports=1799 crc=0 timeout=0 nak=0 age=-8873 known=-8373 longest=1130 gaps=1799/0/0/0/0/0/0 sum=4294962179
+16:22:37 MOUSE 0.00
+16:22:39 [00:05:39.520,843] <inf> link_test: WINDOW n=184 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=3 nak=0 age=-8640 known=-8138 longest=3021 gaps=1795/1/1/0/0/0/0 sum=4294964547
+16:22:39 MOUSE 0.00
+16:22:39 [00:05:40.041,259] <inf> link_test: SIGNAL rssi=-47
+16:22:41 [00:05:41.519,775] <inf> link_test: WINDOW n=185 limit=2 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-9342 known=-8842 longest=2014 gaps=1797/1/0/0/0/0/0 sum=4294962133
+16:22:41 MOUSE 0.00
+16:22:43 [00:05:43.519,775] <inf> link_test: WINDOW n=186 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=1 nak=2 age=-9393 known=-8892 longest=2015 gaps=1793/3/0/0/0/0/0 sum=4294962022
+16:22:43 MOUSE 0.00
+16:22:44 [00:05:45.041,748] <inf> link_test: SIGNAL rssi=-46
+16:22:44 [00:05:45.520,782] <inf> link_test: WINDOW n=187 limit=3 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-8426 known=-7925 longest=2015 gaps=1797/1/0/0/0/0/0 sum=4294963962
+16:22:44 MOUSE 0.00
+16:22:47 [00:05:47.521,789] <inf> link_test: WINDOW n=188 limit=3 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=5 nak=0 age=-8119 known=-7616 longest=2014 gaps=1789/5/0/0/0/0/0 sum=4294964570
+16:22:47 MOUSE 0.00
+16:22:49 [00:05:49.520,812] <inf> link_test: WINDOW n=189 limit=2 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-9153 known=-8652 longest=1983 gaps=1797/1/0/0/0/0/0 sum=4294962477
+16:22:49 MOUSE 0.00
+16:22:49 [00:05:50.042,144] <inf> link_test: SIGNAL rssi=-44
+16:22:51 [00:05:51.520,843] <inf> link_test: WINDOW n=190 limit=2 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=4 nak=1 age=-9164 known=-8662 longest=1984 gaps=1789/5/0/0/0/0/0 sum=4294962458
+16:22:51 MOUSE 0.00
+16:22:53 [00:05:53.521,759] <inf> link_test: WINDOW n=191 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1800 reports=1800 crc=0 timeout=3 nak=2 age=-8293 known=-7791 longest=2045 gaps=1790/5/0/0/0/0/0 sum=4294964268
+16:22:53 MOUSE 0.00
+16:22:53 [00:05:53.522,888] <inf> link_test: CHANNELS 0/869,2/863,5/839,0/845,6/847,2/890,2/855,0/857,2/869,0/882,0/885,8/874,3/854,2/846,3/862,1/839,2/878,3/853,2/867,2/887,0/884,1/859,3/871,1/878,1/878,1/886,0/857,0/860,0/887,0/873,0/857,1/861,2/845,4/879,1/862,0/849,0/856
+16:22:54 [00:05:55.042,694] <inf> link_test: SIGNAL rssi=-44
+16:22:54 [00:05:55.521,820] <inf> link_test: WINDOW n=192 limit=3 size=20 scans=1799 sent=1791 refused=0 arrived=1791 events=1799 reports=1799 crc=0 timeout=6 nak=2 age=-8808 known=-8304 longest=2136 gaps=1783/8/0/0/0/0/0 sum=4294963313
+16:22:54 MOUSE 0.00
+16:22:57 [00:05:57.520,812] <inf> link_test: WINDOW n=193 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-9687 known=-9185 longest=2015 gaps=1791/4/0/0/0/0/0 sum=4294961448
+16:22:57 MOUSE 0.00
+16:22:59 [00:05:59.521,759] <inf> link_test: WINDOW n=194 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=4 nak=0 age=-9150 known=-8648 longest=2045 gaps=1792/4/0/0/0/0/0 sum=4294962559
+16:22:59 MOUSE 0.00
+16:22:59 [00:06:00.043,090] <inf> link_test: SIGNAL rssi=-47
+16:23:01 [00:06:01.520,782] <inf> link_test: WINDOW n=195 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-9770 known=-9268 longest=2044 gaps=1791/4/0/0/0/0/0 sum=4294961304
+16:23:01 MOUSE 0.00
+16:23:03 [00:06:03.520,812] <inf> link_test: WINDOW n=196 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=1 timeout=1 nak=0 age=-9960 known=-9458 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294960900
+16:23:03 MOUSE 0.00
+16:23:04 [00:06:05.043,365] <inf> link_test: SIGNAL rssi=-46
+16:23:04 [00:06:05.521,820] <inf> link_test: WINDOW n=197 limit=3 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=5 nak=0 age=-8870 known=-8367 longest=2014 gaps=1789/5/0/0/0/0/0 sum=4294963085
+16:23:04 MOUSE 0.00
+16:23:07 [00:06:07.520,782] <inf> link_test: WINDOW n=198 limit=2 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-9913 known=-9412 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294961001
+16:23:07 MOUSE 0.00
+16:23:09 [00:06:09.521,820] <inf> link_test: WINDOW n=199 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=3 nak=1 age=-9095 known=-8593 longest=2015 gaps=1792/4/0/0/0/0/0 sum=4294962636
+16:23:09 MOUSE 0.00
+16:23:09 [00:06:10.043,853] <inf> link_test: SIGNAL rssi=-45
+16:23:11 [00:06:11.521,759] <inf> link_test: WINDOW n=200 limit=2 size=28 scans=1799 sent=1789 refused=0 arrived=1789 events=1799 reports=1799 crc=0 timeout=10 nak=0 age=-9626 known=-9121 longest=2015 gaps=1779/10/0/0/0/0/0 sum=4294961568
+16:23:11 MOUSE 0.00
+16:23:13 [00:06:13.521,759] <inf> link_test: WINDOW n=201 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=2 timeout=1 nak=1 age=-9708 known=-9206 longest=2075 gaps=1791/4/0/0/0/0/0 sum=4294961466
+16:23:13 MOUSE 0.00
+16:23:14 [00:06:15.044,281] <inf> link_test: SIGNAL rssi=-45
+16:23:14 [00:06:15.522,796] <inf> link_test: WINDOW n=202 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-8741 known=-8240 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294963342
+16:23:14 MOUSE 0.00
+16:23:17 [00:06:17.522,796] <inf> link_test: WINDOW n=203 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-8762 known=-8260 longest=2014 gaps=1791/4/0/0/0/0/0 sum=4294963308
+16:23:17 MOUSE 0.00
+16:23:19 [00:06:19.522,766] <inf> link_test: WINDOW n=204 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-8805 known=-8304 longest=2015 gaps=1795/2/0/0/0/0/0 sum=4294963227
+16:23:19 MOUSE 0.00
+16:23:19 [00:06:20.044,799] <inf> link_test: SIGNAL rssi=-44
+16:23:21 [00:06:21.522,796] <inf> link_test: WINDOW n=205 limit=3 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=5 nak=0 age=-8879 known=-8376 longest=2014 gaps=1789/5/0/0/0/0/0 sum=4294963067
+16:23:21 MOUSE 0.00
+16:23:23 [00:06:23.521,820] <inf> link_test: WINDOW n=206 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=2 timeout=2 nak=0 age=-9940 known=-9438 longest=2045 gaps=1791/4/0/0/0/0/0 sum=4294960977
+16:23:23 MOUSE 0.00
+16:23:24 [00:06:25.045,257] <inf> link_test: SIGNAL rssi=-47
+16:23:24 [00:06:25.521,789] <inf> link_test: WINDOW n=207 limit=2 size=28 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=6 nak=0 age=-9955 known=-9451 longest=2014 gaps=1787/6/0/0/0/0/0 sum=4294960923
+16:23:24 MOUSE 0.00
+16:23:24 [00:06:25.522,918] <inf> link_test: CHANNELS 0/858,2/864,2/888,6/869,3/883,9/850,0/876,2/867,4/860,1/844,1/850,5/861,3/879,2/874,2/861,8/889,5/861,0/880,4/869,4/848,4/847,0/870,0/855,2/852,0/849,1/852,1/872,0/873,0/852,0/856,0/868,0/866,1/887,2/855,1/857,0/879,1/879
+16:23:27 [00:06:27.522,827] <inf> link_test: WINDOW n=208 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=2 nak=1 age=-9495 known=-8993 longest=2014 gaps=1794/3/0/0/0/0/0 sum=4294961846
+16:23:27 MOUSE 0.00
+16:23:29 [00:06:29.522,796] <inf> link_test: WINDOW n=209 limit=3 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-9039 known=-8539 longest=2014 gaps=1797/1/0/0/0/0/0 sum=4294962764
+16:23:29 MOUSE 0.00
+16:23:29 [00:06:30.045,776] <inf> link_test: SIGNAL rssi=-45
+16:23:31 [00:06:31.521,820] <inf> link_test: WINDOW n=210 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=2 nak=1 age=-10130 known=-9627 longest=2045 gaps=1791/4/0/0/0/0/0 sum=4294960601
+16:23:31 MOUSE 0.00
+16:23:33 [00:06:33.521,789] <inf> link_test: WINDOW n=211 limit=2 size=28 scans=1799 sent=1792 refused=0 arrived=1792 events=1799 reports=1799 crc=2 timeout=5 nak=0 age=-10148 known=-9644 longest=2014 gaps=1785/7/0/0/0/0/0 sum=4294960539
+16:23:33 MOUSE 0.00
+16:23:34 [00:06:35.046,234] <inf> link_test: SIGNAL rssi=-47
+16:23:34 [00:06:35.521,789] <inf> link_test: WINDOW n=212 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-10191 known=-9688 longest=2044 gaps=1791/4/0/0/0/0/0 sum=4294960489
+16:23:34 MOUSE 0.00
+16:23:37 [00:06:37.521,820] <inf> link_test: WINDOW n=213 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-10272 known=-9770 longest=2045 gaps=1791/4/0/0/0/0/0 sum=4294960320
+16:23:37 MOUSE 0.00
+16:23:39 [00:06:39.522,796] <inf> link_test: WINDOW n=214 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-9283 known=-8781 longest=2014 gaps=1791/4/0/0/0/0/0 sum=4294962277
+16:23:39 MOUSE 0.00
+16:23:39 [00:06:40.046,722] <inf> link_test: SIGNAL rssi=-44
+16:23:41 [00:06:41.522,766] <inf> link_test: WINDOW n=215 limit=3 size=20 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=5 nak=1 age=-9358 known=-8854 longest=2990 gaps=1788/4/1/0/0/0/0 sum=4294963094
+16:23:41 MOUSE 0.00
+16:23:43 [00:06:43.521,789] <inf> link_test: WINDOW n=216 limit=2 size=20 scans=1799 sent=1789 refused=0 arrived=1789 events=1799 reports=1799 crc=1 timeout=7 nak=2 age=-10771 known=-10266 longest=2014 gaps=1779/10/0/0/0/0/0 sum=4294959285
+16:23:43 MOUSE 0.00
+16:23:44 [00:06:45.047,210] <inf> link_test: SIGNAL rssi=-44
+16:23:44 [00:06:45.522,827] <inf> link_test: WINDOW n=217 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=4 nak=0 age=-10181 known=-9678 longest=2015 gaps=1792/4/0/0/0/0/0 sum=4294960483
+16:23:44 MOUSE 0.00
+16:23:47 [00:06:47.521,820] <inf> link_test: WINDOW n=218 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-10771 known=-10269 longest=2014 gaps=1791/4/0/0/0/0/0 sum=4294959304
+16:23:47 MOUSE 0.00
+16:23:49 [00:06:49.522,827] <inf> link_test: WINDOW n=219 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=3 nak=0 age=-10290 known=-9788 longest=2045 gaps=1794/3/0/0/0/0/0 sum=4294960306
+16:23:49 MOUSE 0.00
+16:23:49 [00:06:50.047,698] <inf> link_test: SIGNAL rssi=-45
+16:23:51 [00:06:51.523,803] <inf> link_test: WINDOW n=220 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=2 nak=1 age=-10083 known=-9582 longest=2015 gaps=1794/3/0/0/0/0/0 sum=4294960690
+16:23:51 MOUSE 0.00
+16:23:53 [00:06:53.522,766] <inf> link_test: WINDOW n=221 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=1 timeout=3 nak=0 age=-10619 known=-10117 longest=2105 gaps=1791/4/0/0/0/0/0 sum=4294959702
+16:23:53 MOUSE 0.00
+16:23:54 [00:06:55.047,943] <inf> link_test: SIGNAL rssi=-45
+16:23:54 [00:06:55.523,773] <inf> link_test: WINDOW n=222 limit=3 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1800 reports=1800 crc=0 timeout=5 nak=1 age=-9908 known=-9405 longest=2045 gaps=1788/6/0/0/0/0/0 sum=4294961060
+16:23:54 MOUSE 0.00
+16:23:57 [00:06:57.522,827] <inf> link_test: WINDOW n=223 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-10723 known=-10222 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294959400
+16:23:57 MOUSE 0.00
+16:23:57 [00:06:57.523,925] <inf> link_test: CHANNELS 3/873,3/876,5/851,8/862,3/852,4/888,0/852,2/859,1/869,0/884,0/887,11/872,2/848,1/853,5/864,5/853,6/868,0/856,1/850,3/878,3/873,1/856,2/881,1/878,0/883,1/873,0/859,0/848,0/877,0/872,0/853,1/868,0/840,1/872,0/873,0/847,0/853
+16:23:59 [00:06:59.523,773] <inf> link_test: WINDOW n=224 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-9747 known=-9244 longest=2045 gaps=1791/4/0/0/0/0/0 sum=4294961391
+16:23:59 MOUSE 0.00
+16:23:59 [00:07:00.048,339] <inf> link_test: SIGNAL rssi=-46
+16:24:01 [00:07:01.523,803] <inf> link_test: WINDOW n=225 limit=3 size=20 scans=1799 sent=1791 refused=0 arrived=1791 events=1799 reports=1799 crc=1 timeout=6 nak=0 age=-9805 known=-9301 longest=2044 gaps=1783/8/0/0/0/0/0 sum=4294961259
+16:24:01 MOUSE 0.00
+16:24:03 [00:07:03.522,766] <inf> link_test: WINDOW n=226 limit=2 size=28 scans=1799 sent=1792 refused=0 arrived=1792 events=1799 reports=1799 crc=1 timeout=4 nak=2 age=-10839 known=-10334 longest=2014 gaps=1785/7/0/0/0/0/0 sum=4294959173
+16:24:03 MOUSE 0.00
+16:24:04 [00:07:05.048,828] <inf> link_test: SIGNAL rssi=-45
+16:24:04 [00:07:05.522,796] <inf> link_test: WINDOW n=227 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-10924 known=-10423 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294959002
+16:24:04 MOUSE 0.00
+16:24:07 [00:07:07.523,803] <inf> link_test: WINDOW n=228 limit=2 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1800 reports=1800 crc=0 timeout=1 nak=1 age=-11001 known=-10500 longest=2015 gaps=1796/2/0/0/0/0/0 sum=4294958863
+16:24:07 MOUSE 0.00
+16:24:09 [00:07:09.524,780] <inf> link_test: WINDOW n=229 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1800 reports=1800 crc=0 timeout=3 nak=2 age=-10384 known=-9881 longest=2015 gaps=1790/5/0/0/0/0/0 sum=4294960095
+16:24:09 MOUSE 0.00
+16:24:09 [00:07:10.049,224] <inf> link_test: SIGNAL rssi=-46
+16:24:11 [00:07:11.523,773] <inf> link_test: WINDOW n=230 limit=2 size=20 scans=1799 sent=1792 refused=0 arrived=1792 events=1799 reports=1799 crc=2 timeout=5 nak=0 age=-11058 known=-10554 longest=2045 gaps=1785/7/0/0/0/0/0 sum=4294958761
+16:24:11 MOUSE 0.00
+16:24:13 [00:07:13.524,780] <inf> link_test: WINDOW n=231 limit=3 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1800 reports=1800 crc=0 timeout=2 nak=0 age=-10877 known=-10376 longest=2075 gaps=1796/2/0/0/0/0/0 sum=4294959167
+16:24:13 MOUSE 0.00
+16:24:14 [00:07:15.049,743] <inf> link_test: SIGNAL rssi=-45
+16:24:14 [00:07:15.524,780] <inf> link_test: WINDOW n=232 limit=3 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=5 nak=0 age=-10141 known=-9638 longest=2014 gaps=1789/5/0/0/0/0/0 sum=4294960570
+16:24:14 MOUSE 0.00
+16:24:17 [00:07:17.524,810] <inf> link_test: WINDOW n=233 limit=2 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1800 reports=1800 crc=0 timeout=2 nak=0 age=-11208 known=-10707 longest=2015 gaps=1796/2/0/0/0/0/0 sum=4294958446
+16:24:17 MOUSE 0.00
+16:24:19 [00:07:19.524,810] <inf> link_test: WINDOW n=234 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-10218 known=-9717 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294960430
+16:24:19 MOUSE 0.00
+16:24:19 [00:07:20.050,262] <inf> link_test: SIGNAL rssi=-44
+16:24:21 [00:07:21.523,773] <inf> link_test: WINDOW n=235 limit=2 size=28 scans=1799 sent=1792 refused=0 arrived=1792 events=1799 reports=1799 crc=1 timeout=6 nak=0 age=-11266 known=-10763 longest=2045 gaps=1785/7/0/0/0/0/0 sum=4294958357
+16:24:21 MOUSE 0.00
+16:24:23 [00:07:23.523,803] <inf> link_test: WINDOW n=236 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-11341 known=-10838 longest=2014 gaps=1791/4/0/0/0/0/0 sum=4294958175
+16:24:23 MOUSE 0.00
+16:24:24 [00:07:25.050,750] <inf> link_test: SIGNAL rssi=-45
+16:24:24 [00:07:25.523,803] <inf> link_test: WINDOW n=237 limit=2 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-11362 known=-10860 longest=2015 gaps=1793/3/0/0/0/0/0 sum=4294958144
+16:24:24 MOUSE 0.00
+16:24:27 [00:07:27.524,810] <inf> link_test: WINDOW n=238 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=3 nak=0 age=-10731 known=-10229 longest=2015 gaps=1794/3/0/0/0/0/0 sum=4294959405
+16:24:27 MOUSE 0.00
+16:24:29 [00:07:29.524,780] <inf> link_test: WINDOW n=239 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-10448 known=-9946 longest=2015 gaps=1793/3/0/0/0/0/0 sum=4294959975
+16:24:29 MOUSE 0.00
+16:24:29 [00:07:29.525,909] <inf> link_test: CHANNELS 0/864,3/847,4/890,5/860,2/885,6/837,1/876,5/872,0/872,2/851,0/852,4/856,6/882,2/878,3/870,2/884,2/850,2/875,3/885,4/851,0/854,0/875,1/853,2/853,0/854,3/844,0/878,0/878,0/863,0/854,1/878,3/853,2/894,0/847,0/842,2/868,1/877
+16:24:29 [00:07:30.051,269] <inf> link_test: SIGNAL rssi=-45
+16:24:31 [00:07:31.523,803] <inf> link_test: WINDOW n=240 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-11526 known=-11024 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294957809
+16:24:31 MOUSE 0.00
+16:24:33 [00:07:33.523,803] <inf> link_test: WINDOW n=241 limit=2 size=28 scans=1799 sent=1799 refused=0 arrived=1799 events=1799 reports=1799 crc=0 timeout=0 nak=0 age=-11544 known=-11044 longest=1190 gaps=1799/0/0/0/0/0/0 sum=4294956963
+16:24:33 MOUSE 0.00
+16:24:34 [00:07:35.051,757] <inf> link_test: SIGNAL rssi=-46
+16:24:34 [00:07:35.524,780] <inf> link_test: WINDOW n=242 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=4 nak=0 age=-10767 known=-10265 longest=2044 gaps=1792/4/0/0/0/0/0 sum=4294959372
+16:24:34 MOUSE 0.00
+16:24:37 [00:07:37.524,871] <inf> link_test: WINDOW n=243 limit=3 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=3 nak=1 age=-10652 known=-10150 longest=2014 gaps=1791/4/0/0/0/0/0 sum=4294959560
+16:24:37 MOUSE 0.00
+16:24:39 [00:07:39.523,773] <inf> link_test: WINDOW n=244 limit=2 size=28 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=2 timeout=3 nak=1 age=-11993 known=-11490 longest=2045 gaps=1787/6/0/0/0/0/0 sum=4294956914
+16:24:39 MOUSE 0.00
+16:24:39 [00:07:40.052,276] <inf> link_test: SIGNAL rssi=-44
+16:24:41 [00:07:41.524,780] <inf> link_test: WINDOW n=245 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=1 timeout=0 nak=2 age=-11033 known=-10532 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294958801
+16:24:41 MOUSE 0.00
+16:24:43 [00:07:43.523,803] <inf> link_test: WINDOW n=246 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-11962 known=-11461 longest=2075 gaps=1795/2/0/0/0/0/0 sum=4294957006
+16:24:43 MOUSE 0.00
+16:24:44 [00:07:45.052,764] <inf> link_test: SIGNAL rssi=-44
+16:24:44 [00:07:45.524,780] <inf> link_test: WINDOW n=247 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-10881 known=-10379 longest=2015 gaps=1791/4/0/0/0/0/0 sum=4294959115
+16:24:44 MOUSE 0.00
+16:24:47 [00:07:47.524,810] <inf> link_test: WINDOW n=248 limit=3 size=20 scans=1799 sent=1791 refused=0 arrived=1791 events=1799 reports=1799 crc=0 timeout=7 nak=1 age=-11212 known=-10707 longest=2014 gaps=1783/8/0/0/0/0/0 sum=4294958440
+16:24:47 MOUSE 0.00
+16:24:49 [00:07:49.524,841] <inf> link_test: WINDOW n=249 limit=3 size=28 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=6 nak=0 age=-11139 known=-10636 longest=2045 gaps=1787/6/0/0/0/0/0 sum=4294958628
+16:24:49 MOUSE 0.00
+16:24:49 [00:07:50.053,253] <inf> link_test: SIGNAL rssi=-46
+16:24:51 [00:07:51.523,773] <inf> link_test: WINDOW n=250 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=2 nak=2 age=-12112 known=-11610 longest=2014 gaps=1791/4/0/0/0/0/0 sum=4294956654
+16:24:51 MOUSE 0.00
+16:24:53 [00:07:53.523,803] <inf> link_test: WINDOW n=251 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-12098 known=-11597 longest=2015 gaps=1795/2/0/0/0/0/0 sum=4294956679
+16:24:53 MOUSE 0.00
+16:24:54 [00:07:55.053,833] <inf> link_test: SIGNAL rssi=-46
+16:24:54 [00:07:55.524,780] <inf> link_test: WINDOW n=252 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=4 nak=0 age=-11480 known=-10978 longest=2014 gaps=1792/4/0/0/0/0/0 sum=4294957926
+16:24:54 MOUSE 0.00
+16:24:57 [00:07:57.523,773] <inf> link_test: WINDOW n=253 limit=2 size=20 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=5 nak=1 age=-12400 known=-11896 longest=2015 gaps=1787/6/0/0/0/0/0 sum=4294956072
+16:24:57 MOUSE 0.00
+16:24:59 [00:07:59.524,841] <inf> link_test: WINDOW n=254 limit=3 size=20 scans=1799 sent=1799 refused=0 arrived=1799 events=1800 reports=1800 crc=0 timeout=1 nak=0 age=-11369 known=-10869 longest=2015 gaps=1798/1/0/0/0/0/0 sum=4294958147
+16:24:59 MOUSE 0.00
+16:24:59 [00:08:00.054,199] <inf> link_test: SIGNAL rssi=-44
+16:25:01 [00:08:01.523,803] <inf> link_test: WINDOW n=255 limit=2 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-12246 known=-11743 longest=2075 gaps=1789/5/0/0/0/0/0 sum=4294956450
+16:25:01 MOUSE 0.00
+16:25:01 [00:08:01.524,932] <inf> link_test: CHANNELS 2/867,3/886,1/851,5/874,11/853,6/891,2/851,4/858,0/854,0/876,0/875,4/873,1/848,3/857,4/867,0/856,0/883,1/854,4/828,2/878,2/881,0/861,2/868,1/879,1/866,3/885,0/857,0/856,0/868,0/870,0/844,1/867,0/833,2/886,0/882,0/864,0/852
+16:25:03 [00:08:03.523,803] <inf> link_test: WINDOW n=256 limit=2 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-12264 known=-11763 longest=2015 gaps=1795/2/0/0/0/0/0 sum=4294956360
+16:25:03 MOUSE 0.00
+16:25:04 [00:08:05.054,718] <inf> link_test: SIGNAL rssi=-45
+16:25:04 [00:08:05.524,780] <inf> link_test: WINDOW n=257 limit=3 size=28 scans=1799 sent=1799 refused=0 arrived=1799 events=1800 reports=1800 crc=0 timeout=1 nak=0 age=-11816 known=-11316 longest=2015 gaps=1798/1/0/0/0/0/0 sum=4294957264
+16:25:04 MOUSE 0.00
+16:25:07 [00:08:07.524,780] <inf> link_test: WINDOW n=258 limit=3 size=20 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=6 nak=0 age=-11352 known=-10848 longest=2045 gaps=1787/6/0/0/0/0/0 sum=4294958204
+16:25:07 MOUSE 0.00
+16:25:09 [00:08:09.523,803] <inf> link_test: WINDOW n=259 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-12418 known=-11917 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294956046
+16:25:09 MOUSE 0.00
+16:25:09 [00:08:10.055,236] <inf> link_test: SIGNAL rssi=-44
+16:25:11 [00:08:11.524,780] <inf> link_test: WINDOW n=260 limit=3 size=28 scans=1799 sent=1793 refused=0 arrived=1793 events=1800 reports=1800 crc=0 timeout=6 nak=1 age=-11556 known=-11052 longest=2106 gaps=1786/7/0/0/0/0/0 sum=4294957870
+16:25:11 MOUSE 0.00
+16:25:13 [00:08:13.523,803] <inf> link_test: WINDOW n=261 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=1 nak=2 age=-12508 known=-12007 longest=2045 gaps=1793/3/0/0/0/0/0 sum=4294955897
+16:25:13 MOUSE 0.00
+16:25:14 [00:08:15.055,694] <inf> link_test: SIGNAL rssi=-46
+16:25:14 [00:08:15.523,773] <inf> link_test: WINDOW n=262 limit=2 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-12526 known=-12025 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294955841
+16:25:14 MOUSE 0.00
+16:25:17 [00:08:17.524,780] <inf> link_test: WINDOW n=263 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-11589 known=-11088 longest=1984 gaps=1795/2/0/0/0/0/0 sum=4294957679
+16:25:17 MOUSE 0.00
+16:25:19 [00:08:19.524,780] <inf> link_test: WINDOW n=264 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=2 nak=1 age=-12652 known=-12151 longest=2045 gaps=1793/3/0/0/0/0/0 sum=4294955612
+16:25:19 MOUSE 0.00
+16:25:19 [00:08:20.056,091] <inf> link_test: SIGNAL rssi=-46
+16:25:21 [00:08:21.525,817] <inf> link_test: WINDOW n=265 limit=3 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1800 reports=1800 crc=0 timeout=2 nak=0 age=-11733 known=-11232 longest=2045 gaps=1796/2/0/0/0/0/0 sum=4294957459
+16:25:21 MOUSE 0.00
+16:25:23 [00:08:23.525,817] <inf> link_test: WINDOW n=266 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=1 timeout=1 nak=0 age=-11709 known=-11208 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294957480
+16:25:23 MOUSE 0.00
+16:25:24 [00:08:25.056,365] <inf> link_test: SIGNAL rssi=-45
+16:25:24 [00:08:25.524,780] <inf> link_test: WINDOW n=267 limit=2 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-12770 known=-12269 longest=1984 gaps=1795/2/0/0/0/0/0 sum=4294955328
+16:25:24 MOUSE 0.00
+16:25:27 [00:08:27.525,817] <inf> link_test: WINDOW n=268 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=3 nak=0 age=-11905 known=-11404 longest=2015 gaps=1794/3/0/0/0/0/0 sum=4294957086
+16:25:27 MOUSE 0.00
+16:25:29 [00:08:29.524,810] <inf> link_test: WINDOW n=269 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-12847 known=-12344 longest=2014 gaps=1791/4/0/0/0/0/0 sum=4294955204
+16:25:29 MOUSE 0.00
+16:25:29 [00:08:30.056,823] <inf> link_test: SIGNAL rssi=-45
+16:25:31 [00:08:31.524,810] <inf> link_test: WINDOW n=270 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-12894 known=-12392 longest=2045 gaps=1791/4/0/0/0/0/0 sum=4294955132
+16:25:31 MOUSE 0.00
+16:25:33 [00:08:33.524,810] <inf> link_test: WINDOW n=271 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1798 reports=1798 crc=0 timeout=3 nak=0 age=-12006 known=-11504 longest=2014 gaps=1792/3/0/0/0/0/0 sum=4294956885
+16:25:33 MOUSE 0.00
+16:25:33 [00:08:33.525,939] <inf> link_test: CHANNELS 1/861,0/849,2/884,2/848,6/886,0/838,0/884,0/867,4/882,0/856,0/864,9/858,5/883,3/897,1/863,1/875,0/840,3/874,3/905,3/852,4/854,1/863,1/857,0/847,0/868,0/848,0/881,0/866,0/857,0/854,0/876,0/851,0/893,0/853,2/843,0/857,0/867
+16:25:34 [00:08:35.057,250] <inf> link_test: SIGNAL rssi=-44
+16:25:34 [00:08:35.524,810] <inf> link_test: WINDOW n=272 limit=2 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=0 nak=1 age=-12992 known=-12492 longest=1984 gaps=1797/1/0/0/0/0/0 sum=4294954890
+16:25:34 MOUSE 0.00
+16:25:37 [00:08:37.525,787] <inf> link_test: WINDOW n=273 limit=3 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1800 reports=1800 crc=1 timeout=5 nak=0 age=-12046 known=-11544 longest=2015 gaps=1788/6/0/0/0/0/0 sum=4294956812
+16:25:37 MOUSE 0.00
+16:25:39 [00:08:39.524,780] <inf> link_test: WINDOW n=274 limit=2 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=1 timeout=0 nak=0 age=-13119 known=-12618 longest=2014 gaps=1797/1/0/0/0/0/0 sum=4294954661
+16:25:39 MOUSE 0.00
+16:25:39 [00:08:40.057,708] <inf> link_test: SIGNAL rssi=-46
+16:25:41 [00:08:41.525,817] <inf> link_test: WINDOW n=275 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=4 nak=0 age=-12156 known=-11655 longest=2044 gaps=1792/4/0/0/0/0/0 sum=4294956618
+16:25:41 MOUSE 0.00
+16:25:43 [00:08:43.525,787] <inf> link_test: WINDOW n=276 limit=3 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-12749 known=-12248 longest=2044 gaps=1797/1/0/0/0/0/0 sum=4294955442
+16:25:43 MOUSE 0.00
+16:25:44 [00:08:45.058,105] <inf> link_test: SIGNAL rssi=-44
+16:25:44 [00:08:45.525,817] <inf> link_test: WINDOW n=277 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=2 nak=1 age=-12646 known=-12144 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294955608
+16:25:44 MOUSE 0.00
+16:25:47 [00:08:47.524,780] <inf> link_test: WINDOW n=278 limit=2 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=1 timeout=0 nak=0 age=-13653 known=-13152 longest=1983 gaps=1797/1/0/0/0/0/0 sum=4294953574
+16:25:47 MOUSE 0.00
+16:25:49 [00:08:49.524,780] <inf> link_test: WINDOW n=279 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-13699 known=-13198 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294953504
+16:25:49 MOUSE 0.00
+16:25:49 [00:08:50.058,349] <inf> link_test: SIGNAL rssi=-45
+16:25:51 [00:08:51.524,810] <inf> link_test: WINDOW n=280 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=1 nak=1 age=-13716 known=-13215 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294953471
+16:25:51 MOUSE 0.00
+16:25:53 [00:08:53.524,780] <inf> link_test: WINDOW n=281 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-13667 known=-13165 longest=2075 gaps=1791/4/0/0/0/0/0 sum=4294953636
+16:25:53 MOUSE 0.00
+16:25:54 [00:08:55.058,837] <inf> link_test: SIGNAL rssi=-45
+16:25:54 [00:08:55.525,817] <inf> link_test: WINDOW n=282 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-12648 known=-12147 longest=1984 gaps=1793/3/0/0/0/0/0 sum=4294955578
+16:25:54 MOUSE 0.00
+16:25:57 [00:08:57.525,756] <inf> link_test: WINDOW n=283 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=2 timeout=1 nak=0 age=-12565 known=-12063 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294955784
+16:25:57 MOUSE 0.00
+16:25:59 [00:08:59.525,787] <inf> link_test: WINDOW n=284 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-12941 known=-12440 longest=1984 gaps=1795/2/0/0/0/0/0 sum=4294954996
+16:25:59 MOUSE 0.00
+16:25:59 [00:09:00.059,265] <inf> link_test: SIGNAL rssi=-45
+16:26:01 [00:09:01.524,810] <inf> link_test: WINDOW n=285 limit=2 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=3 nak=1 age=-13953 known=-13450 longest=2045 gaps=1789/5/0/0/0/0/0 sum=4294953028
+16:26:01 MOUSE 0.00
+16:26:03 [00:09:03.525,817] <inf> link_test: WINDOW n=286 limit=3 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-12917 known=-12416 longest=1953 gaps=1797/1/0/0/0/0/0 sum=4294955025
+16:26:03 MOUSE 0.00
+16:26:04 [00:09:05.059,722] <inf> link_test: SIGNAL rssi=-44
+16:26:04 [00:09:05.524,780] <inf> link_test: WINDOW n=287 limit=2 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-13885 known=-13382 longest=2014 gaps=1791/4/0/0/0/0/0 sum=4294953146
+16:26:04 MOUSE 0.00
+16:26:04 [00:09:05.525,878] <inf> link_test: CHANNELS 0/863,0/878,0/849,3/882,3/844,2/889,1/855,1/870,1/847,1/872,0/867,3/874,2/838,3/831,4/863,2/851,3/894,3/840,1/828,3/873,3/884,0/852,0/879,0/883,0/879,2/882,0/853,0/872,0/880,0/881,2/842,0/879,0/831,2/877,2/881,0/872,1/865
+16:26:07 [00:09:07.525,756] <inf> link_test: WINDOW n=288 limit=3 size=20 scans=1799 sent=1798 refused=0 arrived=1798 events=1800 reports=1800 crc=0 timeout=2 nak=0 age=-13261 known=-12760 longest=1984 gaps=1796/2/0/0/0/0/0 sum=4294954365
+16:26:07 MOUSE 0.00
+16:26:09 [00:09:09.524,810] <inf> link_test: WINDOW n=289 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-14043 known=-13542 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294952826
+16:26:09 MOUSE 0.00
+16:26:09 [00:09:10.060,119] <inf> link_test: SIGNAL rssi=-45
+16:26:11 [00:09:11.525,817] <inf> link_test: WINDOW n=290 limit=3 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-12977 known=-12475 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294954967
+16:26:11 MOUSE 0.00
+16:26:13 [00:09:13.524,841] <inf> link_test: WINDOW n=291 limit=2 size=28 scans=1799 sent=1799 refused=0 arrived=1799 events=1799 reports=1799 crc=0 timeout=0 nak=0 age=-13935 known=-13435 longest=1221 gaps=1799/0/0/0/0/0/0 sum=4294952262
+16:26:13 MOUSE 0.00
+16:26:14 [00:09:15.060,668] <inf> link_test: SIGNAL rssi=-46
+16:26:14 [00:09:15.525,848] <inf> link_test: WINDOW n=292 limit=2 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-13927 known=-13426 longest=1984 gaps=1795/2/0/0/0/0/0 sum=4294953039
+16:26:14 MOUSE 0.00
+16:26:17 [00:09:17.526,794] <inf> link_test: WINDOW n=293 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1800 reports=1800 crc=2 timeout=2 nak=1 age=-13072 known=-12569 longest=2044 gaps=1790/5/0/0/0/0/0 sum=4294954812
+16:26:17 MOUSE 0.00
+16:26:19 [00:09:19.525,756] <inf> link_test: WINDOW n=294 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-14061 known=-13560 longest=2014 gaps=1793/3/0/0/0/0/0 sum=4294952793
+16:26:19 MOUSE 0.00
+16:26:19 [00:09:20.061,096] <inf> link_test: SIGNAL rssi=-47
+16:26:21 [00:09:21.526,794] <inf> link_test: WINDOW n=295 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=2 nak=1 age=-13345 known=-12844 longest=2015 gaps=1794/3/0/0/0/0/0 sum=4294954233
+16:26:21 MOUSE 0.00
+16:26:23 [00:09:23.526,763] <inf> link_test: WINDOW n=296 limit=3 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-13099 known=-12598 longest=2045 gaps=1797/1/0/0/0/0/0 sum=4294954763
+16:26:23 MOUSE 0.00
+16:26:24 [00:09:25.061,370] <inf> link_test: SIGNAL rssi=-45
+16:26:24 [00:09:25.526,794] <inf> link_test: WINDOW n=297 limit=3 size=20 scans=1799 sent=1792 refused=0 arrived=1792 events=1799 reports=1799 crc=0 timeout=5 nak=2 age=-13172 known=-12668 longest=2045 gaps=1785/7/0/0/0/0/0 sum=4294954601
+16:26:24 MOUSE 0.00
+16:26:27 [00:09:27.525,787] <inf> link_test: WINDOW n=298 limit=2 size=28 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=1 timeout=2 nak=0 age=-14205 known=-13703 longest=2045 gaps=1793/3/0/0/0/0/0 sum=4294952549
+16:26:27 MOUSE 0.00
+16:26:29 [00:09:29.525,756] <inf> link_test: WINDOW n=299 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=3 nak=1 age=-14291 known=-13789 longest=2015 gaps=1791/4/0/0/0/0/0 sum=4294952338
+16:26:29 MOUSE 0.00
+16:26:29 [00:09:30.061,798] <inf> link_test: SIGNAL rssi=-46
+16:26:31 [00:09:31.525,817] <inf> link_test: WINDOW n=300 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-14468 known=-13966 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294951987
+16:26:31 MOUSE 0.00
+16:26:33 [00:09:33.525,787] <inf> link_test: WINDOW n=301 limit=2 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1799 reports=1799 crc=0 timeout=1 nak=0 age=-14399 known=-13898 longest=2014 gaps=1797/1/0/0/0/0/0 sum=4294952136
+16:26:33 MOUSE 0.00
+16:26:34 [00:09:35.062,255] <inf> link_test: SIGNAL rssi=-44
+16:26:34 [00:09:35.526,794] <inf> link_test: WINDOW n=302 limit=3 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=1 timeout=3 nak=0 age=-13428 known=-12926 longest=2014 gaps=1791/4/0/0/0/0/0 sum=4294954067
+16:26:34 MOUSE 0.00
+16:26:37 [00:09:37.526,763] <inf> link_test: WINDOW n=303 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=1 timeout=1 nak=0 age=-13424 known=-12923 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294954087
+16:26:37 MOUSE 0.00
+16:26:37 [00:09:37.527,893] <inf> link_test: CHANNELS 0/875,0/858,2/888,5/855,1/884,9/838,3/868,4/859,2/883,0/865,2/865,2/847,0/890,1/907,0/862,3/877,1/828,3/892,2/905,3/861,0/843,0/878,1/843,2/855,1/856,2/848,0/870,0/855,0/852,0/840,2/888,0/853,0/890,1/847,0/852,0/860,0/865
+16:26:39 [00:09:39.526,794] <inf> link_test: WINDOW n=304 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=1 timeout=2 nak=1 age=-14513 known=-14010 longest=2075 gaps=1791/4/0/0/0/0/0 sum=4294951960
+16:26:39 MOUSE 0.00
+16:26:39 [00:09:40.062,744] <inf> link_test: SIGNAL rssi=-47
+16:26:41 [00:09:41.526,763] <inf> link_test: WINDOW n=305 limit=2 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-14529 known=-14028 longest=2015 gaps=1795/2/0/0/0/0/0 sum=4294951879
+16:26:41 MOUSE 0.00
+16:26:43 [00:09:43.527,801] <inf> link_test: WINDOW n=306 limit=3 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1800 reports=1800 crc=0 timeout=4 nak=0 age=-13705 known=-13203 longest=2014 gaps=1792/4/0/0/0/0/0 sum=4294953522
+16:26:43 MOUSE 0.00
+16:26:44 [00:09:45.063,262] <inf> link_test: SIGNAL rssi=-46
+16:26:44 [00:09:45.527,770] <inf> link_test: WINDOW n=307 limit=3 size=28 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-13609 known=-13107 longest=2015 gaps=1791/4/0/0/0/0/0 sum=4294953719
+16:26:44 MOUSE 0.00
+16:26:47 [00:09:47.527,770] <inf> link_test: WINDOW n=308 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-13691 known=-13190 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294953550
+16:26:47 MOUSE 0.00
+16:26:49 [00:09:49.526,855] <inf> link_test: WINDOW n=309 limit=2 size=20 scans=1799 sent=1796 refused=0 arrived=1796 events=1799 reports=1799 crc=0 timeout=3 nak=0 age=-14750 known=-14248 longest=1984 gaps=1793/3/0/0/0/0/0 sum=4294951401
+16:26:49 MOUSE 0.00
+16:26:49 [00:09:50.063,842] <inf> link_test: SIGNAL rssi=-45
+16:26:51 [00:09:51.527,801] <inf> link_test: WINDOW n=310 limit=3 size=28 scans=1799 sent=1798 refused=0 arrived=1798 events=1800 reports=1800 crc=0 timeout=2 nak=0 age=-13987 known=-13487 longest=2076 gaps=1796/2/0/0/0/0/0 sum=4294953034
+16:26:51 MOUSE 0.00
+16:26:53 [00:09:53.526,794] <inf> link_test: WINDOW n=311 limit=2 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=0 timeout=5 nak=0 age=-14825 known=-14323 longest=2167 gaps=1789/5/0/0/0/0/0 sum=4294951440
+16:26:53 MOUSE 0.00
+16:26:54 [00:09:55.064,270] <inf> link_test: SIGNAL rssi=-47
+16:26:54 [00:09:55.526,794] <inf> link_test: WINDOW n=312 limit=2 size=28 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=1 timeout=4 nak=0 age=-15240 known=-14737 longest=2015 gaps=1789/5/0/0/0/0/0 sum=4294950460
+16:26:54 MOUSE 0.00
+16:26:57 [00:09:57.527,770] <inf> link_test: WINDOW n=313 limit=3 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=1 timeout=2 nak=0 age=-14418 known=-13917 longest=2014 gaps=1794/3/0/0/0/0/0 sum=4294952112
+16:26:57 MOUSE 0.00
+16:26:59 [00:09:59.526,763] <inf> link_test: WINDOW n=314 limit=2 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-15308 known=-14807 longest=2014 gaps=1795/2/0/0/0/0/0 sum=4294950321
+16:26:59 MOUSE 0.00
+16:26:59 [00:10:00.064,819] <inf> link_test: SIGNAL rssi=-43
+16:27:01 [00:10:01.527,801] <inf> link_test: WINDOW n=315 limit=3 size=20 scans=1799 sent=1797 refused=0 arrived=1797 events=1800 reports=1800 crc=0 timeout=2 nak=0 age=-14580 known=-14079 longest=2045 gaps=1794/3/0/0/0/0/0 sum=4294951812
+16:27:01 MOUSE 0.00
+16:27:03 [00:10:03.527,801] <inf> link_test: WINDOW n=316 limit=3 size=28 scans=1799 sent=1793 refused=0 arrived=1793 events=1799 reports=1799 crc=0 timeout=4 nak=2 age=-14328 known=-13825 longest=2014 gaps=1787/6/0/0/0/0/0 sum=4294952286
+16:27:03 MOUSE 0.00
+16:27:04 [00:10:05.065,277] <inf> link_test: SIGNAL rssi=-44
+16:27:04 [00:10:05.527,801] <inf> link_test: WINDOW n=317 limit=3 size=20 scans=1799 sent=1794 refused=0 arrived=1794 events=1799 reports=1799 crc=2 timeout=3 nak=0 age=-14350 known=-13847 longest=2075 gaps=1789/5/0/0/0/0/0 sum=4294952298
+16:27:04 MOUSE 0.00
+16:27:07 [00:10:07.526,763] <inf> link_test: WINDOW n=318 limit=2 size=28 scans=1799 sent=1797 refused=0 arrived=1797 events=1799 reports=1799 crc=0 timeout=2 nak=0 age=-15245 known=-14744 longest=1983 gaps=1795/2/0/0/0/0/0 sum=4294950428
+16:27:07 MOUSE 0.00
+16:27:09 [00:10:09.526,794] <inf> link_test: WINDOW n=319 limit=2 size=20 scans=1799 sent=1795 refused=0 arrived=1795 events=1799 reports=1799 crc=0 timeout=4 nak=0 age=-15258 known=-14756 longest=2045 gaps=1791/4/0/0/0/0/0 sum=4294950454
+16:27:09 MOUSE 0.00

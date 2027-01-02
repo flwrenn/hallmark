@@ -56,8 +56,6 @@ The clocks of the two boards are not set to each other. The two ages are therefo
 
 The peripheral changes the setting every 2 seconds, in blocks of four windows with every setting once. A room that gets worse from one minute to the next does so for all four alike, and the report compares the settings only within a block. The first 0.2 s of a window is not counted. The order changes from block to block, and so does the distance between the scans and the connection events, because whether a scan catches the next event depends on it. Both are shuffled, so that the drift between the crystals of the two boards cannot keep step with them.
 
-The script also notes in which windows the mouse moved, because a wireless mouse uses the same frequencies. It reads no position.
-
 ## The rule for the limit
 
 Written down before the first run on boards:
@@ -67,6 +65,18 @@ Written down before the first run on boards:
 - The share of scans that arrive is reported with it and does not decide. 3 in flight can deliver more scans and still deliver older ones.
 
 The 0.1 ms are there because the distance between scans and events alone can look like a difference. In 1055 simulated sessions in which both limits sent the same, it came to as much as 0.11 ms, and this rule never took it for one. In 600 with a true difference of 0.25 ms it found 597. That simulation knows only when scans and events happen, and no losses.
+
+## Results
+
+2027-01-02, two bare SuperMinis on the two USB ports of a Mac at +8 dBm. [docs/firmware.md](../../docs/firmware.md#the-radio-link) says what the results mean for the link.
+
+| Log | Placement | Blocks | Scans that arrived | Failed on the air | Newest scan with 3 in flight, against 2 |
+|---|---|---|---|---|---|
+| [161556](results/2027-01-02-161556.md) | About 20 cm apart, antenna ends in free air | 75 | 99.80% | 0.20% | 0.91 ms older (0.86 to 0.96) |
+| [162948](results/2027-01-02-162948.md) | Further apart, as on 2026-12-29 | 22 | 98.91% | 1.09% | 1.04 ms older (1.01 to 1.09) |
+| [163444](results/2027-01-02-163444.md) | As at first | 22 | 99.77% | 0.24% | 0.92 ms older (0.84 to 0.98) |
+
+By the rule the limit stays at 2. The distances are estimates. The `MOUSE` lines in these logs come from a check of the mouse that was never seen to work and is no longer in the script. The report ignores them.
 
 ## What it cannot show
 
