@@ -140,6 +140,9 @@ CONSOLE_OPENED = "CONSOLE opened"
 NEW_CONNECTION = ("Lost the other half", "Link up:", TEST_IMAGE_SAYS, CONSOLE_OPENED)
 
 
+# A board that just started waits 4 s before it says anything.
+BACKLOG_COMES_S = 6
+
 # A line with the channels covers the windows since the last one.
 CHANNELS_COVER = len(SETTINGS) ** 2
 
@@ -153,6 +156,7 @@ class Log:
     damaged: int = 0
     opened: int = 0  # the windows there were when the console was opened
     opened_signal: int = 0
+    opened_s: int = None
     backlog: int = 0
     connection: int = 0
     errors: list = field(default_factory=list)
@@ -170,8 +174,7 @@ class Log:
             window = Window(**counts, gaps=gaps)
             if self.windows and window.n <= self.windows[-1].n:
                 self.connection += 1
-            if m := re.match(r"(\d\d):(\d\d):(\d\d) ", text):
-                window.came_s = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
+            window.came_s = time_in(text)
             self.drop_backlog_before(window)
             window.connection = self.connection
             self.windows.append(window)
@@ -187,6 +190,7 @@ class Log:
             self.connection += 1
             if CONSOLE_OPENED in text:
                 self.opened, self.opened_signal = len(self.windows), len(self.signal)
+                self.opened_s = time_in(text)
         elif "<err>" in text:
             self.errors.append(text)
         return None
@@ -195,12 +199,14 @@ class Log:
         """
         A board keeps its last few lines until a console reads them, and they can be from before the
         boards were moved. Between them and the live ones the numbers jump further than time has
-        passed. A line lost on the way leaves a jump too, and takes its time.
+        passed. A line lost on the way leaves a jump too, and takes its time. Old lines come as soon
+        as the console is opened, so no later jump counts.
         """
         old = self.windows[self.opened:]
-        if old and None not in (old[-1].came_s, window.came_s):
+        if old and None not in (self.opened_s, old[-1].came_s, window.came_s):
+            at_once = (old[-1].came_s - self.opened_s) % 86400 <= BACKLOG_COMES_S
             passed_s = (window.came_s - old[-1].came_s) % 86400
-            if (window.n - old[-1].n) * WINDOW_S > passed_s + 3:
+            if at_once and (window.n - old[-1].n) * WINDOW_S > passed_s + 3:
                 self.backlog += len(old)
                 del self.windows[self.opened:]
         if len(self.windows) == self.opened:
@@ -208,6 +214,12 @@ class Log:
 
     def usable(self):
         return [w for w in self.windows if w.fault() is None]
+
+
+def time_in(text):
+    """The time of day at the start of a line of a saved log, in seconds, or None."""
+    m = re.match(r"(\d\d):(\d\d):(\d\d) ", text)
+    return int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]) if m else None
 
 
 def plain(text):
@@ -276,7 +288,7 @@ def report(log):
     good = log.usable()
     blocks = blocks_of(good)
     faults = [w.fault() for w in log.windows if w.fault()]
-    out = [f"{len(good)} usable windows in {len(blocks)} whole blocks. "
+    out = [f"{len(good)} usable windows, {len(blocks) * len(SETTINGS)} of them in {len(blocks)} whole blocks. "
            f"{len(faults)} left out" + (f": {', '.join(sorted(set(faults)))}." if faults else ".") +
            (f" {log.damaged} more came damaged." if log.damaged else "") +
            (f" {log.backlog} more were from before the console was opened." if log.backlog else ""),
@@ -488,17 +500,24 @@ def clock(seconds):
 
 
 class Progress:
-    """Counts whole blocks, because only those can be compared."""
+    """Counts whole blocks, because only those can be compared. One takes 8 s."""
+
+    WARN_S, WARN_AGAIN_S, GIVE_UP_S = 24, 30, 180
 
     def __init__(self, goal):
         self.goal = goal
         self.done = 0
-        self.idle = 0  # windows since the last whole block, or the time for as many
+        self.start_waiting()
+
+    def start_waiting(self):
+        self.waits_since = time.monotonic()
+        self.warn_at = self.waits_since + self.WARN_S
 
     def note(self, log):
         done = len(blocks_of(log.usable()))
-        self.idle = 0 if done > self.done else self.idle + 1
-        self.done = done
+        if done > self.done:
+            self.done = done
+            self.start_waiting()
 
     @property
     def finished(self):
@@ -506,8 +525,7 @@ class Progress:
 
     @property
     def stuck(self):
-        """Three minutes without a whole block."""
-        return self.idle >= 90
+        return time.monotonic() - self.waits_since > self.GIVE_UP_S
 
     def line(self, log):
         left = max(0, self.goal - self.done) * len(SETTINGS) * WINDOW_S
@@ -518,13 +536,18 @@ class Progress:
                 f"{time.strftime('%H:%M', time.localtime(time.time() + left))}. {loss}")
 
     def warn(self, log):
-        """Says what is wrong after 24 s without a whole block, and again every 30 s."""
-        if self.idle % 15 != 12:
+        """Says what is wrong when windows come and no block gets whole."""
+        if time.monotonic() < self.warn_at:
             return
         fault = next((w.fault() for w in reversed(log.windows) if w.fault()),
                      "its lines come damaged" if log.damaged else "the link keeps breaking")
         needs_you(f"The test cannot use what it measures now, because {fault}. "
                   "Disconnect both boards, and connect them again.")
+        self.warn_at = time.monotonic() + self.WARN_AGAIN_S
+
+
+def time_of_day():
+    return time.strftime("%H:%M:%S")
 
 
 def collect(raw, goal):
@@ -537,15 +560,18 @@ def collect(raw, goal):
     told_half = False
 
     def keep(text):
-        line = f"{time.strftime('%H:%M:%S')} {text}"
+        line = f"{time_of_day()} {text}"
         raw.write(line + "\n")
         log.read(line)
 
     while not progress.finished and not progress.stuck:
-        device = wait(lambda: port_of(CENTRAL), "The second board is not on USB. Connect it.").device
+        port = wait(lambda: progress.stuck or port_of(CENTRAL),
+                    "The second board is not on USB. Connect it.")
+        if progress.stuck:
+            break
         heard = time.monotonic()
         try:
-            with open_port(device) as console:
+            with open_port(port.device) as console:
                 keep(CONSOLE_OPENED)
                 lines = lines_of(console)
                 while not progress.finished and not progress.stuck:
@@ -560,7 +586,6 @@ def collect(raw, goal):
                     if time.monotonic() - heard > 30:
                         needs_you("The two boards do not hear each other. Check that both have power.")
                         heard = time.monotonic()
-                        progress.idle += 30 // WINDOW_S
                     if not told_half and progress.done >= goal / 2:
                         told_half = True
                         speak("The link test is half done.")

@@ -5,7 +5,6 @@
 
 import contextlib
 import io
-import itertools
 import os
 import random
 import sys
@@ -55,6 +54,9 @@ def log_of(lines):
 
 def limit_of(n):
     return link_test.SETTINGS[ORDERS[n // 4 % 4][n % 4]][0]
+
+
+OPENED = f"12:00:00 {link_test.CONSOLE_OPENED}"
 
 
 class ReadsTheLog(unittest.TestCase):
@@ -121,6 +123,11 @@ class LeavesOutTheBacklog(unittest.TestCase):
 
     CHANNELS = "link_test: CHANNELS " + ",".join(["1/40"] * 37)
 
+    def test_a_jump_later_in_the_run_drops_nothing(self):
+        """A warning can hold up the reading, and the lines after it then come at once."""
+        log = log_of([OPENED] + self.came(*self.live(4, 30), (30, 60), (32, 60), (33, 60)))
+        self.assertEqual((len(log.windows), log.backlog), (29, 0))
+
     def came(self, *windows):
         """Lines of a log: each window by its number and the second in which its line came."""
         return [f"12:{s // 60:02d}:{s % 60:02d} {link_test.plain(window_line(n))}" for n, s in windows]
@@ -129,13 +136,13 @@ class LeavesOutTheBacklog(unittest.TestCase):
         return [(n, at + 2 * (n - start)) for n in range(start, stop)]
 
     def test_windows_before_the_jump_do_not_count(self):
-        log = log_of([link_test.CONSOLE_OPENED, "link_test: SIGNAL rssi=-30"] +
+        log = log_of([OPENED, "link_test: SIGNAL rssi=-30"] +
                      self.came((320, 5), (321, 5), (401, 6), (402, 8)) + ["link_test: SIGNAL rssi=-50"])
         self.assertEqual([w.n for w in log.windows], [401, 402])
         self.assertEqual((log.backlog, log.signal), (2, [-50]))
 
     def test_a_signal_kept_without_a_window_does_not_count(self):
-        log = log_of([link_test.CONSOLE_OPENED, "link_test: SIGNAL rssi=-30"] +
+        log = log_of([OPENED, "link_test: SIGNAL rssi=-30"] +
                      self.came((401, 6)) + ["link_test: SIGNAL rssi=-50"])
         self.assertEqual(log.signal, [-50])
 
@@ -143,25 +150,26 @@ class LeavesOutTheBacklog(unittest.TestCase):
         for lost in range(4, 40):
             for lines in (1, 3):
                 gone = range(lost, lost + lines)
-                log = log_of([link_test.CONSOLE_OPENED] +
+                log = log_of([OPENED] +
                              self.came(*(w for w in self.live(4, 44) if w[0] not in gone)))
                 self.assertEqual((len(log.windows), log.backlog), (40 - lines, 0), gone)
 
     def test_a_line_lost_right_after_the_backlog_drops_no_live_one(self):
-        log = log_of([link_test.CONSOLE_OPENED] + self.came((16, 9), (19, 9), (20, 11), (21, 13), (23, 17)))
+        log = log_of([OPENED] + self.came((16, 2), (19, 2), (20, 4), (21, 6), (23, 10)))
         self.assertEqual([w.n for w in log.windows], [19, 20, 21, 23])
 
     def test_only_the_lines_since_the_console_was_opened_again_are_dropped(self):
-        log = log_of([link_test.CONSOLE_OPENED] + self.came(*self.live(4, 16)) +
-                     [link_test.CONSOLE_OPENED] + self.came((16, 50), (17, 50), (30, 52), (31, 54)))
+        log = log_of([OPENED] + self.came(*self.live(4, 16)) +
+                     [OPENED.replace("00:00", "00:49")] + self.came((16, 50), (17, 50), (30, 52), (31, 54)))
         self.assertEqual([w.n for w in log.windows], [*range(4, 16), 30, 31])
 
     def test_midnight_is_no_jump(self):
         lines = ["23:59:58 " + link_test.plain(window_line(4)), "00:00:00 " + link_test.plain(window_line(5))]
-        self.assertEqual(len(log_of([link_test.CONSOLE_OPENED] + lines).windows), 2)
+        opened = OPENED.replace("12:00:00", "23:59:57")
+        self.assertEqual(len(log_of([opened] + lines).windows), 2)
 
     def test_channels_that_cover_windows_from_before_do_not_count(self):
-        log = log_of([link_test.CONSOLE_OPENED] + self.came(*self.live(25, 32)) + [self.CHANNELS] +
+        log = log_of([OPENED] + self.came(*self.live(25, 32)) + [self.CHANNELS] +
                      self.came(*self.live(32, 48, at=14)) + [self.CHANNELS])
         self.assertEqual(len(log.channels), 1)
 
@@ -211,7 +219,7 @@ class Compares(unittest.TestCase):
     def test_the_report_names_what_it_left_out(self):
         text = "\n".join(link_test.report(log_of([window_line(n) for n in range(8)] +
                                                  [window_line(8, scans=3)])))
-        self.assertIn("8 usable windows in 2 whole blocks. 1 left out: packets stopped", text)
+        self.assertIn("8 usable windows, 8 of them in 2 whole blocks. 1 left out: packets stopped", text)
 
     def test_the_rule_wants_a_difference_that_matters(self):
         def rule(extra_us):
@@ -239,20 +247,47 @@ class Compares(unittest.TestCase):
         self.assertIn(link_test.TOO_FEW, link_test.report(link_test.Log()))
 
 
-class Board:
-    """The console of a board that has these lines to say."""
+class Clock:
+    """Time at the desk. It passes while the script waits, listens, and speaks."""
 
-    def __init__(self, test, says):
+    def __init__(self):
+        self.now = 1000.0
+
+    def pass_s(self, seconds):
+        self.now += seconds
+
+    def time_of_day(self):
+        s = int(self.now)
+        return f"{s // 3600 % 24:02d}:{s // 60 % 60:02d}:{s % 60:02d}"
+
+
+class Board:
+    """
+    The console of a board that logs these lines, a window every 2 s. Lines that came while nobody
+    read are there at once. None is a window of which the line never comes.
+    """
+
+    def __init__(self, says, clock=None):
         self.says = list(says)
         self.loose = False
+        self.clock = clock or Clock()
+        self.next_s = self.clock.now
 
     def comes_loose(self):
         """The cable comes out after the last line."""
         self.loose = True
 
     def readline(self):
+        if self.says and self.next_s > self.clock.now + 0.1:
+            self.clock.pass_s(0.1)
+            return b""
         if self.says:
-            return (self.says.pop(0) + "\n").encode()
+            self.clock.now = max(self.clock.now, self.next_s)
+            line = self.says.pop(0)
+            if line is None or "WINDOW" in line:
+                self.next_s += 2
+            return b"" if line is None else (line + "\n").encode()
+        self.clock.pass_s(0.1)
         if self.loose:
             import serial
             raise serial.SerialException("gone")
@@ -266,23 +301,35 @@ class Board:
 
 
 @contextlib.contextmanager
-def at_the_desk(**patches):
-    """No sound, no speech, no waiting, and what the script prints."""
+def at_the_desk(clock=None, **patches):
+    """No sound, and the clock of the desk instead of the real one. Speaking takes 7 s."""
+    clock = clock or Clock()
     printed = io.StringIO()
-    with mock.patch.multiple(link_test, sound=mock.DEFAULT, speak=mock.DEFAULT, **patches) as made, \
-            mock.patch.object(link_test.time, "sleep"), contextlib.redirect_stdout(printed):
+    with mock.patch.multiple(link_test, sound=mock.DEFAULT, speak=mock.DEFAULT,
+                             time_of_day=clock.time_of_day, **patches) as made, \
+            mock.patch.object(link_test.time, "sleep", clock.pass_s), \
+            mock.patch.object(link_test.time, "monotonic", lambda: clock.now), \
+            contextlib.redirect_stdout(printed):
+        made["speak"].side_effect = lambda words: clock.pass_s(7)
         yield printed, made
 
 
 class RunsAtTheDesk(unittest.TestCase):
     def collect(self, goal, *boards):
         """Runs the collection on consoles that give these lines, one console after the other."""
-        boards, raw = [Board(self, lines) for lines in boards], io.StringIO()
+        clock, raw = Clock(), io.StringIO()
+        boards = [Board(lines, clock) for lines in boards]
         for board in boards[:-1]:
             board.comes_loose()
-        with at_the_desk(port_of=lambda role: types.SimpleNamespace(device="x"),
-                         open_port=lambda device: boards.pop(0)) as (printed, made):
+
+        def open_port(device):
+            boards[0].next_s = clock.now
+            return boards.pop(0)
+
+        with at_the_desk(clock, port_of=lambda role: types.SimpleNamespace(device="x") if boards else None,
+                         open_port=open_port) as (printed, made):
             log, finished = link_test.collect(raw, goal)
+        self.took_s = clock.now - 1000
         return log, finished, [c.args[0] for c in made["speak"].call_args_list], raw, printed
 
     def test_it_collects_until_the_goal_through_a_cable_that_comes_loose(self):
@@ -295,11 +342,7 @@ class RunsAtTheDesk(unittest.TestCase):
         self.assertIn("0:00 left", printed.getvalue())
 
     def test_the_saved_log_gives_the_same_report(self):
-        raw = io.StringIO()
-        board = Board(self, [window_line(n, failed=n) for n in range(16)])
-        with at_the_desk(port_of=lambda role: types.SimpleNamespace(device="x"),
-                         open_port=lambda device: board):
-            log, _ = link_test.collect(raw, 3)
+        log, _, _, raw, _ = self.collect(3, [window_line(n, failed=n) for n in range(16)])
         self.assertEqual(link_test.report(log_of(raw.getvalue().splitlines())), link_test.report(log))
 
     def test_windows_that_measure_nothing_are_said_aloud_and_end_the_test(self):
@@ -307,38 +350,64 @@ class RunsAtTheDesk(unittest.TestCase):
             100, [window_line(n, events=180, reports=180, arrived=180, sent=180,
                               gaps="0/0/0/0/180/0/0") for n in range(300)])
         self.assertFalse(finished)
-        self.assertEqual((len(log.windows), log.usable()), (90, []))
-        self.assertEqual(len(said), 6)
+        self.assertEqual(log.usable(), [])
+        self.assert_gave_up_on_time()
+        self.assertEqual(len(said), 5)
         self.assertIn("because the connection interval was not 1 ms", said[0])
+
+    def assert_gave_up_on_time(self, blocks_took_s=0):
+        """Three minutes after the last whole block, and up to one spoken sentence."""
+        self.assertGreater(self.took_s, 180 + blocks_took_s)
+        self.assertLess(self.took_s, 190 + blocks_took_s)
 
     def test_a_controller_that_reports_nothing_ends_the_test(self):
         log, finished, said, *_ = self.collect(
             75, [window_line(n, events=0, reports=0) for n in range(200)])
         self.assertFalse(finished)
-        self.assertEqual(len(log.windows), 90)
+        self.assert_gave_up_on_time()
         self.assertIn("because the controller left out reports", said[0])
 
     def test_lines_that_all_come_damaged_end_the_test(self):
         log, finished, said, *_ = self.collect(75, [window_line(n)[:-6] for n in range(200)])
         self.assertFalse(finished)
-        self.assertEqual((log.windows, log.damaged), ([], 90))
+        self.assert_gave_up_on_time()
+        self.assertEqual(log.windows, [])
         self.assertIn("because its lines come damaged", said[0])
 
     def test_usable_windows_that_never_make_a_block_are_not_progress(self):
         log, finished, said, *_ = self.collect(
             75, [window_line(n, reports=1799 if n % 4 else 1700) for n in range(400)])
         self.assertFalse(finished)
-        self.assertEqual(len(log.windows), 90)
+        self.assert_gave_up_on_time()
         self.assertIn("because the controller left out reports", said[0])
 
     def test_a_board_that_says_nothing_ends_the_test_after_three_minutes(self):
-        seconds = itertools.count()
-        with mock.patch.object(link_test.time, "monotonic", side_effect=lambda: next(seconds)):
-            _, finished, said, *_ = self.collect(75, [])
+        _, finished, said, *_ = self.collect(75, [])
         self.assertFalse(finished)
-        self.assertEqual(len(said), 6)
-        self.assertLess(next(seconds), 3 * 60 + 30)
+        self.assert_gave_up_on_time()
         self.assertIn("do not hear each other", said[0])
+
+    def test_a_window_now_and_then_does_not_hold_up_the_end(self):
+        _, finished, said, *_ = self.collect(
+            75, [window_line(n) if n % 12 == 0 else None for n in range(600)])
+        self.assertFalse(finished)
+        self.assert_gave_up_on_time()
+
+    def test_a_cable_left_out_ends_the_test_with_what_there_is(self):
+        log, finished, said, *_ = self.collect(75, [window_line(n) for n in range(40)], [])
+        self.assertFalse(finished)
+        self.assertEqual(len(link_test.blocks_of(log.usable())), 10)
+        self.assert_gave_up_on_time(blocks_took_s=78)
+
+    def test_speaking_while_windows_come_loses_none_of_them(self):
+        """As in review: four lines cut short, and a warning that holds up the reading for 7 s."""
+        cut = (39, 43, 47, 49)
+        log, finished, said, *_ = self.collect(
+            12, [window_line(n)[:80] if n in cut else window_line(n) for n in range(20, 90)])
+        self.assertTrue(finished)
+        self.assertEqual(len(said), 2)
+        self.assertEqual(log.backlog, 0)
+        self.assertEqual([w.n for w in log.windows], [n for n in range(20, log.windows[-1].n + 1) if n not in cut])
 
     def test_an_early_stop_does_not_sound_like_the_end(self):
         args = types.SimpleNamespace(no_flash=True, minutes=10)
