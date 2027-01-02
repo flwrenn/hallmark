@@ -70,7 +70,7 @@ A row with too few strokes reads `inconclusive`, unless the errors already seen 
 
 - **RT missed actuations.** Strokes with no press. It says how many never reached the actuation point, which the first press from rest needs at any sensitivity.
 - **Time-only 150 ms.** The baseline for [#35](https://github.com/flwrenn/hallmark/issues/35), scored on the same recordings.
-- **HRM shortcuts.** How many came out right, and how late their keys were. In a right one the host received the tapped key once, with that modifier and no other, and the modifier key typed no letter. The time runs from the press of the tapped key, at the actuation point, to the report that carries it. The scan, the link, and USB come on top of it.
+- **HRM shortcuts.** How many came out right, and how late their keys were. In a right one the host received the tapped key once, while the modifier key held its modifier and no other modifier was down, and the modifier key typed no letter. The time runs from the press of the tapped key, at the actuation point, to the report that carries it. The scan, the link, and USB come on top of it.
 - **HRM modifier up before the finger lifts.** The longest time a held modifier was up before the key first came up to half its deepest point. A held modifier goes up at the actuation point, 1.0 mm in the firmware now, once it has also come up by the rapid trigger sensitivity. So a finger that relaxes that far lets go of it. An undecided key short of its hold depth can go up before that point, at a rapid trigger reversal, while no other key waits ahead of it. It then types its letter.
 
 Every graded row reads `inconclusive` when any recording on the command line has a problem, and a `WARNING` line names the file and the reason. The reasons are:
