@@ -17,10 +17,11 @@
 
 /*
  * LLPM carries one packet per connection event, and the link layer learns that
- * a packet arrived only from the central's next event. A healthy stream so
- * has one or two packets unacknowledged at each tick. Three leaves room for
- * one retransmission; beyond that the tick is dropped, so a packet arrives at
- * most about 3 ms old instead of queueing without bound.
+ * a packet arrived only from the central's next event. The stack reports a
+ * packet here once the controller has it, not once it is acknowledged
+ * (CONFIG_BT_ATT_SENT_CB_AFTER_TX is off). So up to three packets wait here
+ * and three more in the controller. Beyond that the tick is dropped, so a
+ * packet arrives at most about 6 ms old instead of queueing without bound.
  */
 #define MAX_UNACKED       3
 #define STREAM_STACK_SIZE 1024
