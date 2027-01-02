@@ -874,17 +874,19 @@ struct keymap_held keymap_get_held(const struct keymap_state *km)
     return held;
 }
 
-bool keymap_ignores_reversal(const struct keymap_state *km, enum keymap_pos pos)
+bool keymap_ignores_reversal(const struct keymap_state *km, enum keymap_pos pos,
+                             uint32_t timestamp_ms)
 {
     const struct keymap_hold *hold = &km->holds[hold_slot(km, pos)];
     struct hrm_config cfg = tap_hold_config(pos);
+    bool combo_late = timestamp_ms - km->queue[0].hrm.press_start_ms > KEYMAP_COMBO_TIMEOUT_MS;
 
     switch (waiting_press(km, pos)) {
     case NOT_WAITING:
         return hold->mods != 0 || hold->layers != 0;
     case 0:
         return !oldest_is_undecided(km) || hrm_may_hold(&km->queue[0].hrm, &cfg) ||
-               combo_for_oldest(km, false) == COMBO_WAIT;
+               combo_for_oldest(km, combo_late) == COMBO_WAIT;
     default:
         return true;
     }

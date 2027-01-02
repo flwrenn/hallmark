@@ -486,7 +486,8 @@ struct keymap_held keymap_get_held(const struct keymap_state *km);
 
 /**
  * Whether the key down at pos must stay down while a finger eases on it,
- * so that a rapid trigger reversal does not release it.  True for:
+ * so that a rapid trigger reversal seen at timestamp_ms does not release
+ * it.  Asked before that scan's keymap_tick.  True for:
  *
  *   - a key that holds a modifier or a layer
  *   - a key whose press waits, because it may turn out to hold one, or
@@ -499,6 +500,7 @@ struct keymap_held keymap_get_held(const struct keymap_state *km);
  *
  * What it returns for a position that is up has no meaning.
  */
-bool keymap_ignores_reversal(const struct keymap_state *km, enum keymap_pos pos);
+bool keymap_ignores_reversal(const struct keymap_state *km, enum keymap_pos pos,
+                             uint32_t timestamp_ms);
 
 #endif /* KEYMAP_H */
