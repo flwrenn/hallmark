@@ -2449,6 +2449,37 @@ void test_home_row_mod_holds_at_its_own_thresholds(void)
     assert_received(expected, LEN(expected));
 }
 
+/* A table passed in decides e's hold by its own depth and its own time. */
+void test_home_row_mod_holds_at_the_thresholds_of_a_table_passed_in(void)
+{
+    static const struct keymap_hrm table[] = {{POS_R03, 300, 30}};
+    static const struct report_spec expected[] = {
+            {0, {KC_E}},
+            {0, {KC_E, KC_A}},
+            {0, {KC_E}},
+            {0, {NO_KEY}},
+            {HID_MOD_LALT, {NO_KEY}},
+            {HID_MOD_LALT, {KC_A}},
+            {HID_MOD_LALT, {NO_KEY}},
+            {0, {NO_KEY}},
+            {HID_MOD_LALT, {NO_KEY}},
+    };
+
+    keymap_set_hrm(&km, table, LEN(table));
+    key_down(POS_R03, 299);
+    key_tap(POS_L01);
+    key_up(POS_R03);
+    key_down(POS_R03, 300);
+    key_tap(POS_L01);
+    key_up(POS_R03);
+
+    key_down(POS_R03, LIGHT);
+    elapse_ms(29);
+    TEST_ASSERT_EQUAL_size_t(8, sent_count);
+    elapse_ms(1);
+    assert_received(expected, LEN(expected));
+}
+
 /*
  * "rest" rolled fast and light across both hands: each key goes down
  * before the one ahead of it comes up.  The host gets the letters in
@@ -2985,6 +3016,7 @@ int main(void)
     RUN_TEST(test_release_of_a_key_pressed_before_a_home_row_mod_does_not_decide_it);
     RUN_TEST(test_home_row_mod_down_for_its_time_holds_its_modifier);
     RUN_TEST(test_home_row_mod_holds_at_its_own_thresholds);
+    RUN_TEST(test_home_row_mod_holds_at_the_thresholds_of_a_table_passed_in);
     RUN_TEST(test_fast_roll_over_home_row_mods_types_letters);
     RUN_TEST(test_home_row_mods_pushed_down_together_modify_a_key);
     RUN_TEST(test_real_layout_num_mods_of_one_hand_stack_when_pressed_together);

@@ -328,6 +328,7 @@ struct keymap_typing {
  * use.  Fields are private to keymap.c.
  *
  * @layers   Layer arrays, indexed [layer][position].
+ * @hrm      Tap-hold thresholds of hrm_count positions.
  * @combos   combo_count chords, KEYMAP_COMBO_SLOTS at most.
  * @socd_pairs  socd_count pairs, KEYMAP_SOCD_SLOTS at most.
  * @holds    What each position holds, then what each combo's output
@@ -349,6 +350,8 @@ struct keymap_typing {
  */
 struct keymap_state {
     const uint16_t (*layers)[KEYMAP_KEYS];
+    const struct keymap_hrm *hrm;
+    uint8_t hrm_count;
     const struct keymap_combo *combos;
     uint8_t combo_count;
     const struct keymap_socd_pair *socd_pairs;
@@ -373,13 +376,26 @@ struct keymap_state {
 /**
  * Initialise (or reset) the keymap: every position up, no layer
  * toggled, so only L_BASE is active, no event waiting, nothing being
- * typed, KM_UC keys typing for KEYMAP_UC_DEFAULT_HOST, the combos of
- * keymap_combos, and the SOCD pairs of keymap_socd_pairs.
+ * typed, KM_UC keys typing for KEYMAP_UC_DEFAULT_HOST, the tap-hold
+ * thresholds of keymap_hrm_table, the combos of keymap_combos, and the
+ * SOCD pairs of keymap_socd_pairs.
  *
  * @layers  KEYMAP_LAYERS layer arrays of KEYMAP_KEYS actions each.
  *          The firmware passes keymap_layers.  Must outlive the state.
  */
 void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS]);
+
+/**
+ * Replace the tap-hold thresholds keymap_init set.  Call it right after
+ * keymap_init, before any key event.  The firmware does not call it: it
+ * is for a replay that tries other thresholds
+ * (prototyping/stage4-replay/).
+ *
+ * @table  count entries, each position at most once.  Must outlive the
+ *         state.  A position with no entry takes the KEYMAP_TAP_HOLD_
+ *         defaults.
+ */
+void keymap_set_hrm(struct keymap_state *km, const struct keymap_hrm *table, uint8_t count);
 
 /**
  * Replace the combos keymap_init set.  Call it right after
