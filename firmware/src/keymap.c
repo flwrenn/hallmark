@@ -105,21 +105,21 @@ static bool can_be_tap_hold(const struct keymap_state *km, enum keymap_pos pos)
 }
 
 /*
- * A position's tap-hold thresholds: its keymap_hrm_table entry, else
+ * A position's tap-hold thresholds: its entry in the keymap's table, else
  * the KEYMAP_TAP_HOLD_ defaults.  Depth arrives above rest, so
  * rest_adc is 0.
  */
-static struct hrm_config tap_hold_config(enum keymap_pos pos)
+static struct hrm_config tap_hold_config(const struct keymap_state *km, enum keymap_pos pos)
 {
     struct hrm_config cfg = {
             .depth_threshold_adc = KEYMAP_TAP_HOLD_DEPTH_ADC,
             .time_threshold_ms = KEYMAP_TAP_HOLD_TIME_MS,
     };
 
-    for (int i = 0; i < KEYMAP_HRM_COUNT; i++) {
-        if (keymap_hrm_table[i].position == pos) {
-            cfg.depth_threshold_adc = keymap_hrm_table[i].depth_threshold_adc;
-            cfg.time_threshold_ms = keymap_hrm_table[i].time_threshold_ms;
+    for (int i = 0; i < km->hrm_count; i++) {
+        if (km->hrm[i].position == pos) {
+            cfg.depth_threshold_adc = km->hrm[i].depth_threshold_adc;
+            cfg.time_threshold_ms = km->hrm[i].time_threshold_ms;
         }
     }
     return cfg;
@@ -754,7 +754,7 @@ static void decide_by_tap(struct keymap_state *km, int tapped)
         struct keymap_event *event = &km->queue[i];
 
         if (event->down && !same_hand(event->pos, km->queue[tapped].pos)) {
-            struct hrm_config cfg = tap_hold_config(event->pos);
+            struct hrm_config cfg = tap_hold_config(km, event->pos);
 
             hrm_other_tapped(&event->hrm, &cfg);
         }
@@ -767,6 +767,8 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
 {
     *km = (struct keymap_state){
             .layers = layers,
+            .hrm = keymap_hrm_table,
+            .hrm_count = KEYMAP_HRM_COUNT,
             .combos = keymap_combos,
             .combo_count = KEYMAP_COMBOS,
             .socd_pairs = keymap_socd_pairs,
@@ -776,6 +778,12 @@ void keymap_init(struct keymap_state *km, const uint16_t (*layers)[KEYMAP_KEYS])
     for (int i = 0; i < KEYMAP_SOCD_SLOTS; i++) {
         socd_init(&km->socd[i]);
     }
+}
+
+void keymap_set_hrm(struct keymap_state *km, const struct keymap_hrm *table, uint8_t count)
+{
+    km->hrm = table;
+    km->hrm_count = count;
 }
 
 void keymap_set_combos(struct keymap_state *km, const struct keymap_combo *combos, uint8_t count)
@@ -797,7 +805,7 @@ struct keymap_reports keymap_press(struct keymap_state *km, enum keymap_pos pos,
 
     if ((unsigned int)pos < KEYMAP_KEYS) {
         struct keymap_event press = {.pos = pos, .down = true};
-        struct hrm_config cfg = tap_hold_config(pos);
+        struct hrm_config cfg = tap_hold_config(km, pos);
 
         km->now_ms = timestamp_ms;
         hrm_press(&press.hrm, timestamp_ms);
@@ -831,7 +839,7 @@ struct keymap_reports keymap_update(struct keymap_state *km, enum keymap_pos pos
     int press = waiting_press(km, pos);
 
     if (press != NOT_WAITING) {
-        struct hrm_config cfg = tap_hold_config(pos);
+        struct hrm_config cfg = tap_hold_config(km, pos);
 
         km->now_ms = timestamp_ms;
         hrm_update(&km->queue[press].hrm, depth, timestamp_ms, &cfg);
@@ -878,7 +886,7 @@ bool keymap_ignores_reversal(const struct keymap_state *km, enum keymap_pos pos,
                              uint32_t timestamp_ms)
 {
     const struct keymap_hold *hold = &km->holds[hold_slot(km, pos)];
-    struct hrm_config cfg = tap_hold_config(pos);
+    struct hrm_config cfg = tap_hold_config(km, pos);
     bool combo_late = timestamp_ms - km->queue[0].hrm.press_start_ms > KEYMAP_COMBO_TIMEOUT_MS;
 
     switch (waiting_press(km, pos)) {
