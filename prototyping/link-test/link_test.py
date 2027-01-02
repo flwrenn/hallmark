@@ -71,7 +71,7 @@ class Window:
     known: int
     longest: int
     gaps: tuple
-    connection: int = 0  # the connections before this one in the log
+    connection: int = 0  # tells the connections in the log apart
     mouse: float = 0.0  # share of the window in which the mouse moved
 
     @property
@@ -101,7 +101,15 @@ class Window:
 
     @property
     def empty(self):
-        return self.reports - self.failed - self.arrived
+        """At most this many. Events without a report are in it, unless their packet arrived."""
+        return self.events - self.failed - self.arrived
+
+    def adds_up(self):
+        """Whether the counts can all be true. A damaged line says something else."""
+        return (self.setting in SETTINGS and sum(self.gaps) == self.arrived and
+                0 <= self.arrived + self.refused <= self.sent <= self.scans and
+                self.failed <= self.reports <= self.events + 1 and
+                self.arrived + self.failed <= self.events + 2)
 
     def percent(self, name):
         """A count as a share of the scans, or of the events."""
@@ -131,6 +139,11 @@ CHANNELS = re.compile(r"link_test: CHANNELS (\d+/\d+(?:,\d+/\d+){36})$")
 SIGNAL = re.compile(r"link_test: SIGNAL rssi=(-?\d+)$")
 
 
+# The ages of two connections have different zeros, so each of these ends a block.
+CONSOLE_OPENED = "CONSOLE opened"
+NEW_CONNECTION = ("Lost the other half", "Link up:", TEST_IMAGE_SAYS, CONSOLE_OPENED)
+
+
 @dataclass
 class Log:
     windows: list = field(default_factory=list)
@@ -144,18 +157,21 @@ class Log:
         """Takes one line of a log. Returns the Window it holds, if it does."""
         text = plain(text)
         if m := WINDOW.search(text):
-            counts = dict(zip(COUNTS, map(int, m.groups())))
-            if self.windows and counts["n"] <= self.windows[-1].n:
+            window = Window(**dict(zip(COUNTS, map(int, m.groups()))),
+                            gaps=tuple(map(int, m["gaps"].split("/"))))
+            if not window.adds_up():
+                return None
+            if self.windows and window.n <= self.windows[-1].n:
                 self.connection += 1
-            self.windows.append(Window(**counts, gaps=tuple(map(int, m["gaps"].split("/"))),
-                                       connection=self.connection))
-            return self.windows[-1]
+            window.connection = self.connection
+            self.windows.append(window)
+            return window
         if m := CHANNELS.search(text):
             self.channels.append([tuple(map(int, p.split("/"))) for p in m[1].split(",")])
         elif m := SIGNAL.search(text):
             self.signal.append(int(m[1]))
-        elif "Lost the other half" in text:
-            self.link_lost += 1
+        elif any(words in text for words in NEW_CONNECTION):
+            self.link_lost += "Lost the other half" in text
             self.connection += 1
         elif (m := re.search(r"MOUSE ([\d.]+)", text)) and self.windows:
             self.windows[-1].mouse = float(m[1])
@@ -201,7 +217,7 @@ COMPARISONS = (
 SHARES = (("arrived", "scans that arrived"), ("skipped", "scans never sent"),
           ("refused", "packets the stack refused"), ("lost", "packets lost after sending"),
           ("failed", "events that failed on the air"),
-          ("empty", "events with nothing new in them"), ("unreported", "events without a report"))
+          ("empty", "events with nothing new in them, at most"), ("unreported", "events without a report"))
 
 
 # The interval of a few blocks comes out too narrow, and then chance passes for an effect.
@@ -209,16 +225,16 @@ MIN_BLOCKS = 10
 TOO_FEW = f"The settings are not compared, because that takes {MIN_BLOCKS} whole blocks."
 
 
-# A smaller difference can come from how the scans happen to fall between the events (README.md).
+# The whole interval has to be beyond this. How the scans fall between the events makes as much.
 MATTERS_MS = 0.1
 
 
 def verdict(blocks):
     """The rule for the limit, as README.md has it."""
     mean, least, most = difference(blocks, lambda w: w.known / 1000, *COMPARISONS[0][1:])
-    if most < 0 and mean <= -MATTERS_MS:
+    if most <= -MATTERS_MS:
         return f"By the rule: 3 in flight, because the newest scan is {-mean:.2f} ms younger."
-    if least > 0 and mean >= MATTERS_MS:
+    if least >= MATTERS_MS:
         return f"By the rule: 2 in flight, because with 3 the newest scan is {mean:.2f} ms older."
     return "By the rule: 2 in flight, because the two do not differ enough to matter."
 
@@ -348,9 +364,11 @@ def wait(ready, words, every_s=45):
 # The boards
 # ---------------------------------------------------------------------------
 
-def port_of(role):
+def port_of(role, number=None):
+    """The port of a board with the role's USB ids, and with that serial number if one is given."""
     from serial.tools import list_ports
-    return next((p for p in list_ports.comports() if (p.vid, p.pid) == role.usb), None)
+    return next((p for p in list_ports.comports() if (p.vid, p.pid) == role.usb and
+                 number in (None, p.serial_number)), None)
 
 
 def open_port(device):
@@ -388,26 +406,27 @@ def until(ready, seconds):
 
 
 def runs_the_test(role, seconds=15):
-    """Whether the board starts the image of this test, by what its console says."""
+    """The USB serial number of the board if its console says that it starts this test, or None."""
     port = until(lambda: port_of(role), seconds)
     if port is None:
-        return False
+        return None
     time.sleep(0.3)
     try:
         with open_port(port.device) as console:
             end = time.monotonic() + seconds
             for text in lines_of(console):
                 if TEST_IMAGE_SAYS in (text or ""):
-                    return True
+                    return port.serial_number
                 if time.monotonic() > end:
-                    return False
+                    return None
     except OSError:
         pass
-    return False
+    return None
 
 
-def flash(role):
-    ask = f"Connect the {role.board} board, and double tap its reset pad."
+def flash(role, ask=None):
+    """Writes the image of role to the next board in the bootloader. Returns its serial number."""
+    ask = ask or f"Connect the {role.board} board, and double tap its reset pad."
     while True:
         where = wait(drive, ask)
         with open(os.path.join(where, "INFO_UF2.TXT"), encoding="utf8", errors="replace") as info:
@@ -420,19 +439,25 @@ def flash(role):
         with contextlib.suppress(OSError):
             shutil.copyfile(role.image, os.path.join(where, "zephyr.uf2"))
         until(lambda: not glob.glob(VOLUMES), 30)
-        if runs_the_test(role):
+        if number := runs_the_test(role):
             went_well(f"The {role.board} board is the {role.name} now. Leave it connected.")
-            return
+            return number
         ask = f"The {role.board} board did not start the test. Double tap its reset pad again."
 
 
 def flash_both():
-    """Both images, until both boards are there at once. One board can have been given both."""
-    for role in (PERIPHERAL, CENTRAL):
-        flash(role)
-    while gone := [role for role in (PERIPHERAL, CENTRAL) if port_of(role) is None]:
-        needs_you(f"The {gone[0].board} board is gone, or one board was given both images.")
-        flash(gone[0])
+    """Flashes until two different boards run the test and are both connected."""
+    boards = {role: flash(role) for role in (PERIPHERAL, CENTRAL)}
+    while True:
+        if boards[PERIPHERAL] == boards[CENTRAL]:
+            boards[PERIPHERAL] = flash(PERIPHERAL, "Both images went to the same board. Connect the "
+                                       "other board too, and double tap the reset pad of that one.")
+            continue
+        gone = next((role for role, number in boards.items() if not port_of(role, number)), None)
+        if gone is None:
+            return
+        boards[gone] = flash(gone, f"The {gone.board} board is gone. Connect it again, and double tap "
+                             "its reset pad.")
 
 
 class Mouse:
@@ -462,68 +487,84 @@ def clock(seconds):
     return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
 
 
-def progress(log, goal):
-    done = len(log.usable())
-    left = max(0, goal - done) * WINDOW_S
-    bar = "#" * (30 * min(done, goal) // goal)
-    recent = log.usable()[-8:]
-    loss = f"{100 - 100 * total(recent, 'arrived'):.1f}% of the last scans missing" if recent else ""
-    return (f"[{bar:<30}] {clock(left)} left, ends at "
-            f"{time.strftime('%H:%M', time.localtime(time.time() + left))}. {loss}")
+class Progress:
+    """Counts whole blocks, because only those can be compared."""
 
+    def __init__(self, goal):
+        self.goal = goal
+        self.done = 0
+        self.idle = 0  # windows since the last whole block
 
-def unusable_in_a_row(log):
-    return next((i for i, w in enumerate(reversed(log.windows)) if not w.fault()), len(log.windows))
+    def note(self, log):
+        done = len(blocks_of(log.usable()))
+        self.idle = 0 if done > self.done else self.idle + 1
+        self.done = done
 
+    @property
+    def finished(self):
+        return self.done >= self.goal
 
-def warn_of_unusable(log):
-    """Says so after 10 s of windows that cannot be used, and again every 30 s."""
-    row = unusable_in_a_row(log)
-    if row % 15 == 5:
-        needs_you(f"The test measures nothing now, because {log.windows[-1].fault()}. "
+    @property
+    def stuck(self):
+        """Three minutes without a whole block."""
+        return self.idle >= 90
+
+    def line(self, log):
+        left = max(0, self.goal - self.done) * len(SETTINGS) * WINDOW_S
+        bar = "#" * (30 * min(self.done, self.goal) // self.goal)
+        recent = log.usable()[-8:]
+        loss = f"{100 - 100 * total(recent, 'arrived'):.1f}% of the last scans missing" if recent else ""
+        return (f"[{bar:<30}] {clock(left)} left, ends at "
+                f"{time.strftime('%H:%M', time.localtime(time.time() + left))}. {loss}")
+
+    def warn(self, log):
+        """Says what is wrong after 24 s without a whole block, and again every 30 s."""
+        if self.idle % 15 != 12:
+            return
+        fault = next((w.fault() for w in reversed(log.windows) if w.fault()), "the link keeps breaking")
+        needs_you(f"The test cannot use what it measures now, because {fault}. "
                   "Disconnect both boards, and connect them again.")
 
 
 def collect(raw, goal):
     """
-    Reads the central until goal usable windows are in, through an unplugged cable or a lost link.
-    Gives up after two minutes of windows that cannot be used.
+    Reads the central until goal whole blocks are in, through an unplugged cable or a lost link.
+    Returns the log, and whether it got there.
     """
     import serial
-    log, mouse = Log(), Mouse()
+    log, mouse, progress = Log(), Mouse(), Progress(goal)
     told_half = False
 
-    def wanted():
-        return len(log.usable()) < goal and unusable_in_a_row(log) < 60
+    def keep(text):
+        raw.write(f"{time.strftime('%H:%M:%S')} {text}\n")
+        return log.read(text)
 
-    while wanted():
+    while not progress.finished and not progress.stuck:
         device = wait(lambda: port_of(CENTRAL), "The second board is not on USB. Connect it.").device
         heard = time.monotonic()
         try:
             with open_port(device) as console:
+                keep(CONSOLE_OPENED)
                 lines = lines_of(console)
-                while wanted():
+                while not progress.finished and not progress.stuck:
                     text = next(lines) or ""
                     mouse.sample()
-                    if text and "udc" not in text:
-                        raw.write(f"{time.strftime('%H:%M:%S')} {text}\n")
-                    if log.read(text):
+                    if text and "udc" not in text and keep(text):
                         heard = time.monotonic()
-                        moved = f"MOUSE {mouse.take():.2f}"
-                        log.read(moved)
-                        raw.write(f"{time.strftime('%H:%M:%S')} {moved}\n")
-                        print(f"\r\033[K{progress(log, goal)}", end="", flush=True)
-                        warn_of_unusable(log)
+                        keep(f"MOUSE {mouse.take():.2f}")
+                        progress.note(log)
+                        print(f"\r\033[K{progress.line(log)}", end="", flush=True)
+                        progress.warn(log)
                     if time.monotonic() - heard > 30:
                         needs_you("The two boards do not hear each other. Check that both have power.")
                         heard = time.monotonic()
-                    if not told_half and len(log.usable()) >= goal / 2:
+                    if not told_half and progress.done >= goal / 2:
                         told_half = True
                         speak("The link test is half done.")
         except (serial.SerialException, OSError):
             time.sleep(1)
     print()
-    return log
+    return log, progress.finished
 
 
 # ---------------------------------------------------------------------------
@@ -540,12 +581,16 @@ def cmd_run(args):
         flash_both()
     went_well(f"The test runs now, for about {args.minutes:g} minutes. Leave both boards alone.")
     with open(name + ".log", "w", encoding="utf8", buffering=1) as raw:
-        log = collect(raw, round(args.minutes * 60 / WINDOW_S))
+        log, finished = collect(raw, max(1, round(args.minutes * 60 / WINDOW_S / len(SETTINGS))))
     lines = report(log)
     with open(name + ".md", "w", encoding="utf8") as out:
         out.write("\n".join(lines) + "\n")
     print("\n".join(lines))
     show(f"Saved {name}.log and {name}.md")
+    if not finished:
+        needs_you("The link test stopped early, because it could not measure. "
+                  "Leave both boards connected, and read the report.")
+        sys.exit(1)
     sound("Glass", 3)
     speak("The link test is finished. You can disconnect both boards.")
 

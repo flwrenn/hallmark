@@ -26,7 +26,7 @@ The script does the rest and says aloud what it needs:
 
 1. It asks for the first board and a double-tap on its RST pad, and makes it the peripheral. Leave it connected.
 2. It asks for the second board the same way, and makes it the central.
-3. It runs until it has 10 minutes of usable windows, and shows the time left. `--minutes` changes that. It says so when the windows cannot be used, and gives up after two minutes of those.
+3. It runs until it has 10 minutes of whole blocks, and shows the time left. `--minutes` changes that. When it cannot use what it measures, it says why, and after three minutes without a whole block it stops and says that it failed.
 4. It saves the log and the report in [results/](results/).
 
 Two low sounds and a sentence mean that it needs you. One clear sound means that a step worked. Three clear sounds mean that the test is over.
@@ -47,8 +47,8 @@ The peripheral numbers every scan, and every packet that it hands to the radio. 
 | Packets the stack refused | Packets that Bluetooth did not take from the peripheral | The stack had no room, or the connection was going down. This should be 0 |
 | Packets lost after sending | Packets that the radio took and that never arrived | The radio gave up on a packet. It repeats one until it is acknowledged, so this should be 0 |
 | Events that failed on the air | Connection events in which the packet of one board did not reach the other intact. Either direction costs the event | Interference, distance, or the way the boards lie |
-| Events with nothing new in them | Connection events that worked both ways and brought no new packet | The peripheral had nothing new in the radio. If 2 in flight has these and 3 has none, the limit is the reason |
-| Events without a report | Connection events of which the controller told nothing | The two columns before this one miss that many. A window with more than 0.5% of them is left out |
+| Events with nothing new in them, at most | Connection events that worked both ways and brought no new packet | The peripheral had nothing new in the radio. If 2 in flight has these and 3 has none, the limit is the reason |
+| Events without a report | Connection events of which the controller told nothing | Up to this many of the events in the column before were failures on the air. At 0, that column is exact. A window with more than 0.5% of them is left out |
 | Age of a scan at arrival | How long a scan took to reach the central | Packets wait behind others |
 | Age of the newest scan at the central | How old the newest scan that the central has is, averaged over all the time | Missing scans and late ones both raise it |
 
@@ -63,10 +63,10 @@ The script also notes in which windows the mouse moved, because a wireless mouse
 Written down before the first run on boards:
 
 - The better limit is the one that gives the central a younger newest scan at 28 bytes, the payload of the keyboard. That is the last column in the first row of the second table.
-- The difference counts when its interval leaves out 0 and it is at least 0.1 ms. Otherwise the limit stays at 2.
+- The difference counts when its whole interval is beyond 0.1 ms. Otherwise the limit stays at 2.
 - The share of scans that arrive is reported with it and does not decide. 3 in flight can deliver more scans and still deliver older ones.
 
-The 0.1 ms are there because the distance between scans and events alone makes a difference of up to 0.09 ms. In 200 simulated sessions in which both limits sent the same, this rule never preferred 3. In 200 with a true difference of 0.2 ms it found it every time. That simulation knows only when scans and events happen, and no losses.
+The 0.1 ms are there because the distance between scans and events alone can look like a difference. In 1055 simulated sessions in which both limits sent the same, it came to as much as 0.11 ms, and this rule never took it for one. In 600 with a true difference of 0.25 ms it found 597. That simulation knows only when scans and events happen, and no losses.
 
 ## What it cannot show
 

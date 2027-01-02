@@ -29,10 +29,9 @@ import link_test  # noqa: E402
 ORDERS = ((0, 1, 3, 2), (1, 2, 0, 3), (2, 3, 1, 0), (3, 0, 2, 1))
 
 
-def window_line(n, failed=0, empty=0, lost=0, **over):
+def window_line(n, scans=1799, failed=0, empty=0, lost=0, **over):
     """What the central logs for window n, with the faults given in events and packets."""
     limit, size = link_test.SETTINGS[ORDERS[n // 4 % 4][n % 4]]
-    scans = 1799
     sent = scans - failed - empty
     arrived = sent - lost
     say = {"n": n, "limit": limit, "size": size, "scans": scans, "sent": sent, "refused": 0,
@@ -80,12 +79,12 @@ class ReadsTheLog(unittest.TestCase):
 
     def test_an_event_without_a_report_is_not_called_empty(self):
         w = log_of([window_line(4, failed=3, reports=1792)]).windows[0]
-        self.assertEqual((w.unreported, w.failed), (7, 3))
-        self.assertEqual(w.failed + w.empty + w.unreported + w.arrived, w.events)
+        self.assertEqual((w.unreported, w.failed, w.empty), (7, 3, 0))
         self.assertIsNotNone(log_of([window_line(4, reports=1780)]).windows[0].fault())
 
     def test_every_scan_is_in_one_column(self):
-        w = log_of([window_line(4, failed=9, empty=20, lost=2, refused=4, arrived=1764)]).windows[0]
+        w = log_of([window_line(4, failed=9, empty=20, lost=2, refused=4, arrived=1764,
+                                gaps="1755/9/0/0/0/0/0")]).windows[0]
         self.assertEqual(w.arrived + w.skipped + w.refused + w.lost, w.scans)
         self.assertEqual((w.skipped, w.refused, w.lost), (29, 4, 2))
 
@@ -97,6 +96,15 @@ class ReadsTheLog(unittest.TestCase):
     def test_the_mouse_belongs_to_the_window_before_it(self):
         log = log_of(["12:00:00 MOUSE 0.50", window_line(1), "12:00:02 MOUSE 0.75", window_line(2)])
         self.assertEqual([w.mouse for w in log.windows], [0.75, 0.0])
+
+    def test_a_line_with_a_digit_missing_is_ignored(self):
+        line = link_test.plain(window_line(4, failed=30))
+        for name, whole in (("size", "28"), ("size", "20"), ("scans", "1799"), ("sent", "1769"),
+                            ("arrived", "1769"), ("events", "1799"), ("reports", "1799")):
+            if f" {name}={whole} " in line:
+                for i in range(len(whole)):
+                    cut = line.replace(f" {name}={whole} ", f" {name}={whole[:i] + whole[i + 1:] or 0} ")
+                    self.assertEqual(log_of([cut]).usable(), [], cut)
 
     def test_a_lost_link_and_the_signal_are_kept(self):
         log = log_of(["<inf> link_radio: Link up: interval 1000 us, PHY 2M, 35 bytes per packet",
@@ -134,6 +142,10 @@ class Compares(unittest.TestCase):
         apart = log_of([window_line(4), window_line(5), "link_radio: Lost the other half: reason 0x08",
                         window_line(6), window_line(7)])
         self.assertEqual(link_test.blocks_of(apart.usable()), [])
+        for words in ("link_radio: Link up: interval 1000 us", "link_radio: Test of the link: the packets",
+                      link_test.CONSOLE_OPENED):
+            apart = log_of([window_line(4), window_line(5), window_line(6), words, window_line(7)])
+            self.assertEqual(link_test.blocks_of(apart.usable()), [], words)
 
     def test_the_first_comparison_is_the_one_of_the_keyboard(self):
         _, high, low = link_test.COMPARISONS[0]
@@ -154,9 +166,14 @@ class Compares(unittest.TestCase):
                          for n in range(80))
             return link_test.verdict(link_test.blocks_of(log.usable()))
         self.assertIn("2 in flight, because with 3 the newest scan is 1.0", rule(1000))
-        self.assertIn("3 in flight, because the newest scan is 0.2", rule(-200))
+        self.assertIn("3 in flight, because the newest scan is 0.2", rule(-250))
         self.assertIn("do not differ enough", rule(-60))
         self.assertIn("do not differ enough", rule(60))
+
+    def test_a_difference_that_may_be_smaller_than_it_looks_does_not_decide(self):
+        """As two limits that sent every scan alike came out in review: -0.11 ms, -0.19 to -0.04."""
+        with mock.patch.object(link_test, "difference", return_value=(-0.11, -0.19, -0.04)):
+            self.assertIn("do not differ enough", link_test.verdict([]))
 
     def test_a_few_blocks_are_shown_and_not_compared(self):
         few, enough = (link_test.report(log_of(window_line(n) for n in range(4 * blocks)))
@@ -170,15 +187,23 @@ class Compares(unittest.TestCase):
 
 
 class Board:
-    """A board on USB, or a bootloader drive, as the script sees them."""
+    """The console of a board that has these lines to say."""
 
     def __init__(self, test, says):
-        self.folder = tempfile.mkdtemp()
-        self.addCleanup = test.addCleanup
         self.says = list(says)
+        self.loose = False
+
+    def comes_loose(self):
+        """The cable comes out after the last line."""
+        self.loose = True
 
     def readline(self):
-        return (self.says.pop(0) + "\n").encode() if self.says else b""
+        if self.says:
+            return (self.says.pop(0) + "\n").encode()
+        if self.loose:
+            import serial
+            raise serial.SerialException("gone")
+        return b""
 
     def __enter__(self):
         return self
@@ -197,27 +222,24 @@ def at_the_desk(**patches):
 
 
 class RunsAtTheDesk(unittest.TestCase):
-    def test_it_collects_until_the_goal_through_a_cable_that_comes_loose(self):
-        import serial
-        first = Board(self, [window_line(n) for n in range(3)])
-        second = Board(self, [window_line(n) for n in range(4, 12)])
-
-        def loose():
-            if first.says:
-                return Board.readline(first)
-            raise serial.SerialException("gone")
-
-        first.readline = loose
-        boards = [first, second]
-        raw = io.StringIO()
+    def collect(self, goal, *boards):
+        """Runs the collection on consoles that give these lines, one console after the other."""
+        boards, raw = [Board(self, lines) for lines in boards], io.StringIO()
+        for board in boards[:-1]:
+            board.comes_loose()
         with at_the_desk(port_of=lambda role: types.SimpleNamespace(device="x"),
                          open_port=lambda device: boards.pop(0)) as (printed, made):
-            log = link_test.collect(raw, 10)
-        self.assertEqual(len(log.windows), 10)
-        self.assertEqual(raw.getvalue().count("WINDOW"), 10)
-        self.assertEqual(raw.getvalue().count("MOUSE"), 10)
-        self.assertEqual([c.args[0] for c in made["speak"].call_args_list],
-                         ["The link test is half done."])
+            log, finished = link_test.collect(raw, goal)
+        return log, finished, [c.args[0] for c in made["speak"].call_args_list], raw, printed
+
+    def test_it_collects_until_the_goal_through_a_cable_that_comes_loose(self):
+        log, finished, said, raw, printed = self.collect(
+            4, [window_line(n) for n in range(6)], [window_line(n) for n in range(7, 30)])
+        self.assertTrue(finished)
+        self.assertEqual(len(link_test.blocks_of(log.usable())), 4)
+        self.assertEqual(raw.getvalue().count("WINDOW"), len(log.windows))
+        self.assertEqual(raw.getvalue().count("MOUSE"), len(log.windows))
+        self.assertEqual(said, ["The link test is half done."])
         self.assertIn("0:00 left", printed.getvalue())
 
     def test_the_saved_log_gives_the_same_report(self):
@@ -225,37 +247,68 @@ class RunsAtTheDesk(unittest.TestCase):
         board = Board(self, [window_line(n, failed=n) for n in range(16)])
         with at_the_desk(port_of=lambda role: types.SimpleNamespace(device="x"),
                          open_port=lambda device: board):
-            log = link_test.collect(raw, 16)
+            log, _ = link_test.collect(raw, 3)
         self.assertEqual(link_test.report(log_of(raw.getvalue().splitlines())), link_test.report(log))
 
     def test_windows_that_measure_nothing_are_said_aloud_and_end_the_test(self):
-        board = Board(self, [window_line(n, events=180, reports=180) for n in range(300)])
-        with at_the_desk(port_of=lambda role: types.SimpleNamespace(device="x"),
-                         open_port=lambda device: board) as (_, made):
-            log = link_test.collect(io.StringIO(), 100)
-        self.assertEqual((len(log.windows), log.usable()), (60, []))
-        said = [c.args[0] for c in made["speak"].call_args_list]
-        self.assertEqual(len(said), 4)
-        self.assertIn("measures nothing now, because the connection interval was not 1 ms", said[0])
+        log, finished, said, *_ = self.collect(
+            100, [window_line(n, events=180, reports=180, arrived=180, sent=180,
+                              gaps="0/0/0/0/180/0/0") for n in range(300)])
+        self.assertFalse(finished)
+        self.assertEqual((len(log.windows), log.usable()), (90, []))
+        self.assertEqual(len(said), 6)
+        self.assertIn("because the connection interval was not 1 ms", said[0])
+
+    def test_usable_windows_that_never_make_a_block_are_not_progress(self):
+        log, finished, said, *_ = self.collect(
+            75, [window_line(n, reports=1799 if n % 4 else 1700) for n in range(400)])
+        self.assertFalse(finished)
+        self.assertEqual(len(log.windows), 90)
+        self.assertIn("because the controller left out reports", said[0])
+
+    def test_an_early_stop_does_not_sound_like_the_end(self):
+        args = types.SimpleNamespace(no_flash=True, minutes=10)
+        for finished, last in ((True, ("Glass", 3)), (False, ("Sosumi", 2))):
+            with tempfile.TemporaryDirectory() as args.out, \
+                    at_the_desk(collect=lambda raw, goal, f=finished: (link_test.Log(), f)) as (_, made):
+                with contextlib.nullcontext() if finished else self.assertRaises(SystemExit):
+                    link_test.cmd_run(args)
+            self.assertEqual(made["sound"].call_args_list[-1].args, last)
+            self.assertEqual("finished" in made["speak"].call_args_list[-1].args[0], finished)
 
     def test_a_line_that_comes_in_pieces_is_read_whole(self):
         console = types.SimpleNamespace(readline=iter([b"link_test: SIG", b"", b"NAL rssi=-41\r\n"]).__next__)
         lines = link_test.lines_of(console)
         self.assertEqual([next(lines) for _ in range(3)], [None, None, "link_test: SIGNAL rssi=-41"])
 
-    def test_one_board_given_both_images_is_noticed_each_time(self):
-        there = {"peripheral"}
-        given = []
+    def flashes(self, *boards, others=()):
+        """Runs flash_both() while the person takes these boards in turn. others are on USB anyway."""
+        on_usb, given, asked, boards = dict(others), [], [], list(boards)
 
-        def flash(role):
-            given.append(role.name)
-            there.clear() if len(given) < 4 else None
-            there.add(role.name)
+        def flash(role, ask=None):
+            asked.append(ask)
+            number = boards.pop(0)
+            on_usb[number] = role.name
+            given.append((role.name, number))
+            return number
 
-        with at_the_desk(flash=flash, port_of=lambda role: role.name in there or None):
+        with at_the_desk(flash=flash, port_of=lambda role, number=None: any(
+                name == role.name and number in (None, n) for n, name in on_usb.items())):
             link_test.flash_both()
-        self.assertEqual(given, ["peripheral", "central", "peripheral", "central"])
-        self.assertEqual(there, {"peripheral", "central"})
+        return given, asked
+
+    def test_two_boards_are_flashed_once_each(self):
+        self.assertEqual(self.flashes("A", "B"), ([("peripheral", "A"), ("central", "B")], [None, None]))
+
+    def test_both_images_on_one_board_are_noticed_while_the_other_holds_an_old_one(self):
+        old = [("B", "peripheral")]
+        given, said = self.flashes("A", "A", "B", others=old)
+        self.assertEqual(given[2:], [("peripheral", "B")])
+        self.assertIn("same board", said[2])
+        given, said = self.flashes("A", "A", "A", "B", "A", others=old)
+        self.assertEqual(given[3:], [("peripheral", "B"), ("central", "A")])
+        self.assertIn("same board", said[3])
+        self.assertIn("The second board is gone", said[4])
 
     def flash(self, info, starts):
         """Flashes one board whose drive says info and which starts the test as starts says."""
