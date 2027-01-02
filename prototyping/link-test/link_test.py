@@ -290,8 +290,8 @@ def report(log):
     faults = [w.fault() for w in log.windows if w.fault()]
     out = [f"{len(good)} usable windows, {len(blocks) * len(SETTINGS)} of them in {len(blocks)} whole blocks. "
            f"{len(faults)} left out" + (f": {', '.join(sorted(set(faults)))}." if faults else ".") +
-           (f" {log.damaged} more came damaged." if log.damaged else "") +
-           (f" {log.backlog} more were from before the console was opened." if log.backlog else ""),
+           (f" Damaged on the way: {log.damaged}." if log.damaged else "") +
+           (f" From before the console was opened: {log.backlog}." if log.backlog else ""),
            f"The link was lost {log.link_lost} times."]
     if log.signal:
         out.append(f"Signal at the central: {min(log.signal)} to {max(log.signal)} dBm, "
