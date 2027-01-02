@@ -20,8 +20,8 @@
  * a packet arrived only from the central's next event. The stack reports a
  * packet here once the controller has it, not once it is acknowledged
  * (CONFIG_BT_ATT_SENT_CB_AFTER_TX is off). So up to three packets wait here
- * and three more in the controller. Beyond that the tick is dropped, so a
- * packet arrives at most about 6 ms old instead of queueing without bound.
+ * and three more in the controller. Beyond that the tick is dropped, so the
+ * queue has a bound. A packet that fails on the air waits longer still.
  */
 #define MAX_UNACKED       3
 #define STREAM_STACK_SIZE 1024
