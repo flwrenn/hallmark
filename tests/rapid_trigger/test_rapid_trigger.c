@@ -412,13 +412,19 @@ void test_held_key_that_jumps_to_rest_is_released(void)
     TEST_ASSERT_EQUAL_INT(RT_IDLE, key.state);
 }
 
-/* Released at actuation, the key is a rapid trigger key again. */
+/*
+ * Released at actuation, the key is a rapid trigger key again: a reversal
+ * presses it short of actuation, where a key that starts from rest stays up.
+ */
 void test_held_key_presses_again_after_its_release(void)
 {
+    const uint16_t risen = ACTUATION_ADC - 2 * SENS_01MM;
+
     init_key(SENS_01MM);
     rt_update(&key, BOTTOM_ADC);
-    rt_update_held(&key, ACTUATION_ADC);
-    TEST_ASSERT_EQUAL_INT(RT_EVENT_PRESS, rt_update(&key, ACTUATION_ADC + SENS_01MM));
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_RELEASE, rt_update_held(&key, ACTUATION_ADC));
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_NONE, rt_update(&key, risen));
+    TEST_ASSERT_EQUAL_INT(RT_EVENT_PRESS, rt_update(&key, risen + SENS_01MM));
 }
 
 /* Once nothing holds the key any more, the easing of a finger still down is not a reversal. */
