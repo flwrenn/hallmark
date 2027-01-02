@@ -38,7 +38,7 @@ With one key, `stage1.py repeat` records 20 holds. Grade them with `holds --keys
 | `--keys` | The letter on each channel, from channel 0. A `.` leaves a channel out. The letter picks the key's thresholds from `keymap_hrm_table`. A letter off the home row, such as H or C, has none and is not graded |
 | `--channel` | `taps` on a Stage 2 recording: the channel you tapped. Default 0 |
 | `--text` | `typing`: what you typed each time. Default "the cat sat" |
-| `--try t=1.4/180` | `typing` and `holds`: score T with a hold depth of 1.4 mm and a hold time of 180 ms instead of the firmware's values. Repeat it for each key. With one key, the depth decides only how far the finger may ease before the hold is decided: past it, up to the actuation point. Use it for [#32](https://github.com/flwrenn/hallmark/issues/32) and [#33](https://github.com/flwrenn/hallmark/issues/33) |
+| `--try t=1.4/180` | `typing` and `holds`: score T with a hold depth of 1.4 mm and a hold time of 180 ms instead of the firmware's values. Repeat it for each key. With one key, the depth decides only how far the finger may ease before the hold is decided: up to the actuation point once the key is past the depth, and less than the rapid trigger sensitivity before that. Use it for [#32](https://github.com/flwrenn/hallmark/issues/32) and [#33](https://github.com/flwrenn/hallmark/issues/33) |
 
 `typing` and `holds` also print each key's shallowest and deepest stroke. A finger's hold depth has to be shallower than its shallowest hold. If it is also deeper than the finger's deepest letter, no letter becomes a modifier when another key is tapped inside it.
 
@@ -57,11 +57,11 @@ Each firmware event then belongs to the stroke it falls in, so a false trigger a
 | HRM false activations | Times a modifier went down in a `typing` recording because a key was down for its hold time. One keystroke can do it twice. The row is never graded, because a second key can add and remove modifiers and the replay does not see it | Never |
 | HRM key held alone | Whether every hold became a modifier without typing its letter first. A letter typed after the modifier is not counted. It also prints the slowest one, from the first press, which is the key's hold time | 20 holds |
 
-A row with too few strokes reads `inconclusive`, unless the errors already seen would cross the fail line over 100 taps. Rows that the plan sets no limit for show `-`:
+A row with too few strokes reads `inconclusive`, unless the errors already seen would cross the fail line over 100 taps. In the held alone row, one missed hold is a `FAIL` at any count. Rows that the plan sets no limit for show `-`:
 
 - **RT missed actuations.** Strokes with no press. It says how many never reached the actuation point, which the first press from rest needs at any sensitivity.
 - **Time-only 150 ms.** The baseline for [#35](https://github.com/flwrenn/hallmark/issues/35), scored on the same recordings.
-- **HRM modifier up before the finger lifts.** The longest time a held modifier was up before the key first came up to half its deepest point. A home row key goes up at the actuation point, 1.0 mm in the firmware now, unless it was decided as a letter. So a finger that relaxes that far on a held modifier lets go of it.
+- **HRM modifier up before the finger lifts.** The longest time a held modifier was up before the key first came up to half its deepest point. A held modifier goes up at the actuation point, 1.0 mm in the firmware now, once it has also come up by the rapid trigger sensitivity. So a finger that relaxes that far lets go of it. An undecided key short of its hold depth can go up before that point, at a rapid trigger reversal. It then types its letter.
 
 Every graded row reads `inconclusive` when any recording on the command line has a problem, and a `WARNING` line names the file and the reason. The reasons are:
 
