@@ -136,7 +136,7 @@ static void send_newest(void)
     }
     params.len = pack(&frame, payload);
     if (bt_gatt_notify_cb(NULL, &params) != 0) {
-        test_refused++;
+        test_refused += IS_ENABLED(CONFIG_LINK_TEST);
         frame_left_the_radio();
     }
 }

@@ -15,12 +15,14 @@
  *   sent      the peripheral numbers every packet it hands to the radio
  *   arrived   the central counts the packets
  *
- *   scans - sent      skipped: flow.h replaced the scan
- *   sent - arrived    lost: the radio took the packet and it never came
+ *   scans - sent                skipped: flow.h replaced the scan
+ *   sent - refused - arrived    lost: the radio took the packet and it never
+ *                               came.  The stack refuses a packet when it
+ *                               has no room, and the peripheral counts those.
  *
  * The radio sends a packet again until it is acknowledged, so a lost packet
- * should not exist, and a packet that fails on the air costs the connection
- * event that carried it.  Why a scan was skipped is therefore a question
+ * should not exist.  Each repeat takes the connection event of a later scan,
+ * and that scan is skipped.  Why a scan was skipped is therefore a question
  * about connection events, which the central's controller reports one by one:
  *
  *   failed    the packet of one half did not reach the other intact
