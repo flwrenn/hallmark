@@ -37,12 +37,17 @@ HANDS_OFF = [(0, 1000)]
 TAP = [(3.4, 10), (3.4, 10), (0, 10), (0, 20)]
 LETTER = [(1.1, 10), (1.1, 20), (0, 10), (0, 10)]
 
+PROGRAMS = {}
+
 
 def setUpModule():
-    """Compiles the replay program once. CommandLine runs the script with its own compile."""
+    """Compiles each program once. CommandLine runs the script with its own compile."""
     scratch = tempfile.TemporaryDirectory()
     unittest.addModuleCleanup(scratch.cleanup)
-    once = mock.patch("stage4.compile_replay", return_value=stage4.compile_replay(scratch.name))
+    PROGRAMS["replay"] = stage4.compile_program(scratch.name)
+    PROGRAMS["reference"] = stage4.compile_program(
+        scratch.name, "reference", (*stage4.FIRMWARE_MODULES, "merge", "packet"))
+    once = mock.patch("stage4.compile_program", return_value=PROGRAMS["replay"])
     once.start()
     unittest.addModuleCleanup(once.stop)
 
@@ -54,6 +59,12 @@ def finger(*moves):
         trace += [depth + (mm - depth) * (i + 1) / ms for i in range(ms)]
         depth = mm
     return trace
+
+
+def stroke(ms, mm=3.4):
+    """One press of ms from rest to rest. At 3.4 mm it is down from its 3rd ms, and up 3 ms
+    before its end once the actuation point is what lets it go."""
+    return [(mm, 10), (mm, ms - 20), (0, 10)]
 
 
 def ripple(mm, ms, swing):
@@ -98,6 +109,19 @@ class Stage4(unittest.TestCase):
             for typed, press in zip(SENTENCE * times, presses):
                 moves += press if typed == key else [(0, sum(ms for _, ms in press))]
             columns.append(counts(finger(*moves), **reading))
+        return self.six_keys(columns)
+
+    def together(self, strokes, times=1, every=500, keys=SIX_KEYS, **reading):
+        """Keys that overlap. strokes are (letter, ms it starts at, moves), made times times."""
+        columns = []
+        for key in keys:
+            moves, now = list(HANDS_OFF), 0
+            for begin in range(0, times * every, every):
+                for letter, at, press in strokes:
+                    if letter == key:
+                        moves += [(0, begin + at - now), *press]
+                        now = begin + at + sum(ms for _, ms in press)
+            columns.append(counts(finger(*moves, (0, times * every - now)), **reading))
         return self.six_keys(columns)
 
     def score(self, command, *argv, cpm=CPM):
@@ -283,45 +307,141 @@ class Timeline(Stage4):
         self.assertEqual(rows["RT false triggers at 0.2 mm"].result, "inconclusive")
 
 
+class SameReports(Stage4):
+    """What replay.c prints is what the firmware's own path, reference.c, sends the host."""
+
+    def random_strokes(self, rng, ms):
+        """Presses of any depth and length, some with a finger that eases or wobbles. Every time
+        is a multiple of 10 ms, so many keys go down or up in one scan."""
+        moves, now = list(HANDS_OFF), 0
+        while now < ms:
+            deep = rng.uniform(1.05, 3.4)
+            press = [(0, rng.randrange(0, 400, 10)), (deep, rng.choice((10, 20, 30)))]
+            press += [(max(0.5, deep - rng.uniform(0, 1.2)), rng.randrange(10, 130, 10))
+                      for _ in range(rng.randrange(1, 4))]
+            press += [(0, rng.choice((10, 20)))]
+            moves += press
+            now += sum(t for _, t in press)
+        return finger(*moves, (0, 100))
+
+    def test_six_keys_pressed_at_random_give_the_same_reports(self):
+        args = argparse.Namespace(counts_per_mm=CPM, problems=[])
+        modifiers, letters = set(), set()
+        for seed in range(4):
+            rng = random.Random(seed)
+            traces = [self.random_strokes(rng, 12_000) for _ in SIX_KEYS]
+            length = max(map(len, traces))
+            args.recordings = [stage4.load(self.six_keys(
+                [counts(t + [0] * (length - len(t)), sigma=2) for t in traces]))]
+            (take,) = stage4.read_takes(args, dict.fromkeys(range(6), 0))
+            replay = stage4.Replay(PROGRAMS["replay"], CPM)
+            mine = [f for kind, f in replay.run(take.samples, SIX_KEYS) if kind == "report"]
+            reference = subprocess.run([PROGRAMS["reference"], *SIX_KEYS], input=take.samples,
+                                       capture_output=True, text=True, check=True)
+            self.assertEqual(mine, [line.split()[1:] for line in reference.stdout.splitlines()])
+            _, _, presses = replay(take.samples, SIX_KEYS)
+            self.assertEqual(2 * len(presses), len(mine))
+            modifiers |= {SIX_KEYS[p.key] for p in presses if p.modifier}
+            letters |= {SIX_KEYS[p.key] for p in presses if not p.modifier}
+        self.assertEqual(modifiers, set("teas"))
+        self.assertEqual(letters, set(SIX_KEYS))
+
+
 class Typing(Stage4):
     FIRMWARE = "HRM false activations, firmware rule"
     TIME = "HRM false activations, time-only 150 ms"
 
     def typed(self, times, letter, *argv, **reading):
-        return self.score("typing", "--keys", SIX_KEYS, "--times", times, *argv,
+        return self.score("typing", "--times", times, *argv,
                           self.sentences(times, letter, **reading))
 
-    def test_quick_letters_are_no_modifier_at_any_depth_and_still_no_pass(self):
-        """The replay cannot see a modifier that a second key decides."""
+    def overlapped(self, text, strokes, *argv, keys=SIX_KEYS, cpm=CPM):
+        return self.score("typing", "--keys", keys, "--text", text, "--times", 10, *argv,
+                          self.together(strokes, times=10, keys=keys, cpm=cpm), cpm=cpm)
+
+    def test_quick_letters_pass_at_any_depth(self):
         for letter in (LETTER, TAP):
             rows = self.typed(100, letter, sigma=2)
-            self.assertRow(rows[self.FIRMWARE], "inconclusive",
-                           '^0 in 700 home row keystrokes of "the cat sat" by time alone')
+            self.assertRow(rows[self.FIRMWARE], "PASS",
+                           '^0 in 700 home row keystrokes of "the cat sat"$')
             self.assertRow(rows[self.TIME], "-", "^0 in 700 ")
+
+    def test_too_few_letters_are_not_graded(self):
+        self.assertRow(self.typed(10, TAP)[self.FIRMWARE], "inconclusive",
+                       "^0 in 70 .*needs 500$")
+
+    def test_a_key_tapped_inside_a_deep_letter_of_the_other_hand_makes_it_a_modifier(self):
+        rows = self.overlapped("th", [("t", 0, stroke(140)), ("h", 40, stroke(60))])
+        self.assertRow(rows[self.FIRMWARE], "FAIL", "^10 in 10 ")
+        self.assertRow(rows[self.TIME], "-", "^0 in 10 ")
+
+    def test_a_key_tapped_inside_a_light_letter_changes_nothing(self):
+        rows = self.overlapped("th", [("t", 0, stroke(140, mm=1.1)), ("h", 40, stroke(60))])
+        self.assertRow(rows[self.FIRMWARE], "inconclusive", "^0 in 10 ")
+
+    def test_a_deep_letter_that_comes_up_before_the_next_one_is_a_letter(self):
+        rows = self.overlapped("th", [("t", 0, stroke(100)), ("h", 60, stroke(100))])
+        self.assertRow(rows[self.FIRMWARE], "inconclusive", "^0 in 10 ")
+
+    def test_space_tapped_inside_a_deep_letter_makes_it_a_modifier(self):
+        rows = self.overlapped("t ", [("t", 0, stroke(140)), ("_", 40, stroke(60))], keys="the_as")
+        self.assertRow(rows[self.FIRMWARE], "FAIL", "^10 in 10 ")
+
+    def test_a_letter_of_the_same_hand_settles_a_long_letter_and_not_under_time_alone(self):
+        rows = self.overlapped("tc", [("t", 0, stroke(240)), ("c", 60, stroke(60))])
+        self.assertRow(rows[self.FIRMWARE], "inconclusive", "^0 in 10 ")
+        self.assertRow(rows[self.TIME], "-", "^10 in 10 ")
+
+    def test_two_keys_that_hold_the_same_modifier_at_once_count_twice(self):
+        """S and E are both Left Alt, so the host sees it go down once."""
+        rows = self.overlapped("se", [("s", 0, stroke(300)), ("e", 20, stroke(300))])
+        self.assertRow(rows[self.FIRMWARE], "FAIL", "^20 in 20 ")
+
+    def test_another_hold_depth_settles_a_tap_of_the_other_hand(self):
+        strokes = [("t", 0, stroke(140, mm=1.5)), ("h", 40, stroke(60))]
+        self.assertRow(self.overlapped("th", strokes)[self.FIRMWARE], "FAIL", "^10 in 10 ")
+        rows = self.overlapped("th", strokes, "--try", "t=1.6/180")
+        self.assertRow(rows[self.FIRMWARE], "inconclusive", "^0 in 10 ")
+
+    def test_the_measured_counts_per_mm_scales_the_hold_depths(self):
+        """T holds past 1.2 mm, or past the depth --try gives it."""
+        for cpm in (100, 250):
+            for mm, argv, false in ((1.1, (), 0), (1.3, (), 10), (1.5, ("--try", "t=1.6/180"), 0),
+                                    (1.7, ("--try", "t=1.6/180"), 10)):
+                strokes = [("t", 0, stroke(140, mm=mm)), ("h", 40, stroke(60))]
+                rows = self.overlapped("th", strokes, *argv, cpm=cpm)
+                self.assertRegex(rows[self.FIRMWARE].measured, f"^{false} in 10 ")
 
     def test_a_letter_that_turns_the_modifier_on_twice_counts_twice(self):
         twice = [(1.4, 10), (1.4, 200), (0.97, 10), (1.4, 10), (1.4, 200), (0, 10), (0, 10)]
         rows = self.typed(100, LETTER, first=twice)
-        self.assertRow(rows[self.FIRMWARE], "inconclusive", "^2 in 700 ")
+        self.assertRow(rows[self.FIRMWARE], "between", "^2 in 700 ")
 
-    def test_lingering_letters_count_but_do_not_fail(self):
-        """In the firmware, a letter of the same hand would have made them letters."""
+    def test_letters_held_past_their_time_fail(self):
         def lingering(ms):
             return [(1.1, 5), (1.1, ms), (0, 5), (0, 5)]
 
         rows = self.typed(10, lingering(155))
         self.assertRow(rows[self.FIRMWARE], "inconclusive", "^0 in 70 ")
         self.assertRow(rows[self.TIME], "-", "^70 in 70 ")
-        self.assertRow(self.typed(10, lingering(260))[self.FIRMWARE], "inconclusive", "^70 in 70 ")
+        self.assertRow(self.typed(10, lingering(260))[self.FIRMWARE], "FAIL", "^70 in 70 ")
 
     def test_one_finger_past_its_own_time_counts_alone(self):
         letter = [(1.1, 5), (1.1, 185), (0, 5), (0, 5)]
-        self.assertRow(self.typed(10, letter)[self.FIRMWARE], "inconclusive", "^30 in 70 ")
+        self.assertRow(self.typed(10, letter)[self.FIRMWARE], "FAIL", "^30 in 70 ")
         rows = self.typed(10, letter, "--try", "t=1.2/220")
         self.assertRow(rows[self.FIRMWARE], "inconclusive", "^0 in 70 ")
 
+    def test_a_press_still_undecided_at_the_end_is_reported(self):
+        """The key rests a little high after its stroke, and its rest level had dropped before. So
+        the plain switch of the baseline never sees it come up."""
+        raw = counts(finger(*HANDS_OFF, (0, 50), *stroke(70)[:2], (0.29, 10), (0.29, 20)))
+        raw[1010:1030] = [x - 30 for x in raw[1010:1030]]
+        self.score("typing", "--keys", "t", "--text", "t", "--times", 1, self.one_key(raw))
+        self.assertIn("t had not reached the host at the end, time-only", self.printed.getvalue())
+
     def test_a_typo_is_not_graded(self):
-        rows = self.score("typing", "--keys", SIX_KEYS, "--times", 10, "--text", "the cat sat at",
+        rows = self.score("typing", "--times", 10, "--text", "the cat sat at",
                           self.sentences(10, [(1.1, 5), (1.1, 260), (0, 5), (0, 5)]))
         self.assertEqual(rows[self.FIRMWARE].result, "inconclusive")
         self.assertIn("strokes were declared", self.printed.getvalue())
@@ -374,6 +494,108 @@ class Holds(Stage4):
         rows = self.held("t", [(3.4, 34), (3.4, 300), (0, 20), (0, 200)], count=19)
         self.assertRow(rows[self.FIRMWARE], "inconclusive", "needs 20$")
 
+    def test_a_press_of_a_key_that_was_not_declared_is_not_graded(self):
+        declared = [("t", 0, stroke(300)), ("e", 500, stroke(300))]
+        for strokes, result in ((declared, "PASS"),
+                                ([*declared, ("c", 400, stroke(60))], "inconclusive")):
+            rows = self.score("holds", "--keys", "t.ec..", "--count", 20,
+                              self.together(strokes, times=20, every=1000))
+            self.assertRow(rows[self.FIRMWARE], result, "^40 of 40 ")
+        self.assertIn("ch3: c went down 20 times", self.printed.getvalue())
+
+    def test_holds_that_overlap_are_not_graded(self):
+        """A is let go before its 250 ms. Only E, tapped inside it, makes it a modifier."""
+        rows = self.score("holds", "--keys", "..e.a.", "--count", 20,
+                          self.together([("a", 0, stroke(240)), ("e", 20, stroke(215))], times=20))
+        self.assertRow(rows[self.FIRMWARE], "inconclusive", "^40 of 40 ")
+        self.assertIn("a and e were down at once", self.printed.getvalue())
+
+
+class Shortcuts(Stage4):
+    """Each key is down for its stroke less 5 ms, and the modifier is down from its 3rd ms."""
+    FIRMWARE = "HRM shortcuts, firmware rule"
+    TIME = "HRM shortcuts, time-only 150 ms"
+
+    def made(self, *pairs, lag=60, after=30, modifier=None, tap=None, **options):
+        """Each pair 5 times: a key tapped for 85 ms, lag after the modifier's key goes down.
+        That one comes up after the tap."""
+        strokes = []
+        for i, (held, tapped) in enumerate(pairs):
+            strokes += [(held, 500 * i, modifier or stroke(lag + 85 + after, **options)),
+                        (tapped, 500 * i + lag, tap or stroke(85))]
+        return self.score("shortcuts", "--pairs", " ".join(pairs), "--times", 5,
+                          self.together(strokes, times=5, every=500 * len(pairs)))
+
+    def test_a_shortcut_across_the_hands_reaches_the_host_when_its_key_comes_up(self):
+        rows = self.made("th", "sh", "ah", "ec")
+        self.assertRow(rows[self.FIRMWARE], "-", "^20 of 20 .* slowest 80 ms, median 80 ms$")
+        self.assertRow(rows[self.TIME], "-", "^20 of 20 .* slowest 90 ms, median 90 ms$")
+        self.assertIn("a+h: 5 of 5 came out right", self.printed.getvalue())
+
+    def test_a_shortcut_waits_no_longer_than_the_hold_time(self):
+        self.assertRow(self.made("th", lag=150)[self.FIRMWARE], "-", "^5 of 5 .* slowest 30 ms")
+        self.assertRow(self.made("th", lag=250)[self.FIRMWARE], "-", "^5 of 5 .* slowest 0 ms")
+
+    def test_a_shortcut_on_one_hand_needs_the_hold_time_first(self):
+        self.assertRow(self.made("tc")[self.FIRMWARE], "-", "^0 of 5 came out right$")
+        self.assertRow(self.made("tc", lag=200)[self.FIRMWARE], "-", "^5 of 5 .* slowest 0 ms")
+
+    def test_a_shortcut_that_types_letters_is_wrong(self):
+        for wrong in ({"mm": 1.1}, {"after": -30}):
+            self.assertRow(self.made("th", **wrong)[self.FIRMWARE], "-", "^0 of 5 came out right$")
+
+    def test_a_shortcut_that_types_its_modifier_key_first_is_wrong(self):
+        bounce = [(1.15, 10), (0.95, 10), (3.4, 10), (3.4, 150), (0, 10)]
+        self.assertRow(self.made("th", modifier=bounce)[self.FIRMWARE], "-",
+                       "^0 of 5 came out right$")
+
+    def test_a_shortcut_that_fires_twice_is_wrong(self):
+        dip = [(3.4, 10), (3.4, 20), (3.1, 10), (3.4, 10), (3.4, 25), (0, 10)]
+        self.assertRow(self.made("th", lag=200, tap=dip)[self.FIRMWARE], "-",
+                       "^0 of 5 came out right$")
+
+    def test_a_finger_that_eases_on_the_modifier_still_holds_it(self):
+        eased = [(3.4, 10), (3.4, 50), (1.4, 20), (1.4, 150), (0, 10)]
+        self.assertRow(self.made("th", lag=100, modifier=eased)[self.FIRMWARE], "-",
+                       "^5 of 5 .* slowest 80 ms")
+
+    def test_a_slow_key_may_leave_rest_before_the_modifier_does(self):
+        """H starts 14 ms ahead of T, and goes down 7 ms after it."""
+        strokes = [("t", 20, stroke(200)), ("h", 6, [(3.4, 80), (3.4, 20), (0, 10)])]
+        rows = self.score("shortcuts", "--pairs", "th", "--times", 5,
+                          self.together(strokes, times=5))
+        self.assertRow(rows[self.FIRMWARE], "-", "^5 of 5 .* slowest 84 ms")
+
+    def test_two_keys_pressed_in_one_scan_go_in_layout_order_under_both_rules(self):
+        """A is ahead of H on the layout, and behind it on the channels."""
+        rows = self.made("ah", lag=0, after=90)
+        self.assertRow(rows[self.FIRMWARE], "-", "^5 of 5 .* slowest 80 ms")
+        self.assertRow(rows[self.TIME], "-", "^5 of 5 .* slowest 150 ms")
+
+    def test_another_modifier_held_as_well_is_wrong(self):
+        """A stays down after its own shortcut, so the H meant for T gets Shift as well."""
+        strokes = [("a", 0, stroke(450)), ("h", 20, stroke(60)), ("t", 200, stroke(175)),
+                   ("h", 260, stroke(85))]
+        rows = self.score("shortcuts", "--pairs", "ah th", "--times", 5,
+                          self.together(strokes, times=5))
+        self.assertRow(rows[self.FIRMWARE], "-", "^5 of 10 came out right")
+
+    def test_another_key_that_holds_the_same_modifier_changes_nothing(self):
+        """S is still down when E and C make their shortcut, and both are Left Alt."""
+        strokes = [("s", 0, stroke(390)), ("h", 50, stroke(85)), ("e", 175, stroke(175)),
+                   ("c", 225, stroke(85))]
+        rows = self.score("shortcuts", "--pairs", "sh ec", "--times", 5,
+                          self.together(strokes, times=5))
+        self.assertRow(rows[self.FIRMWARE], "-", "^10 of 10 .* slowest 80 ms")
+
+    def test_a_shortcut_made_in_another_order_is_reported(self):
+        strokes = [("t", 0, stroke(175)), ("h", 60, stroke(85)), ("s", 500, stroke(175)),
+                   ("h", 560, stroke(85))]
+        recording = self.together(strokes, times=5, every=1000)
+        rows = self.score("shortcuts", "--pairs", "sh th", "--times", 5, recording)
+        self.assertRow(rows[self.FIRMWARE], "-", "^0 of 0 ")
+        self.assertIn("s and h were never down together in shortcut 1", self.printed.getvalue())
+
 
 class CommandLine(Stage4):
     def test_the_script_prints_the_table(self):
@@ -405,6 +627,13 @@ class CommandLine(Stage4):
     def test_text_with_a_letter_on_no_key_is_refused(self):
         self.assertIn("i", self.refused("typing", "--keys", SIX_KEYS, "--times", 1, "--text",
                                         "the cat sits", self.sentences(1, LETTER)))
+
+    def test_pairs_that_are_no_shortcuts_are_refused(self):
+        recording = self.sentences(1, LETTER)
+        for pairs, reason in (("tn", "no channel .* n"), ("tt", "two keys"), ("the", "two keys"),
+                              ("ct", "c has no home row mod")):
+            self.assertRegex(self.refused("shortcuts", "--times", 1, "--pairs", pairs, recording),
+                             reason)
 
 
 if __name__ == "__main__":
