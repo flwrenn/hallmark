@@ -39,6 +39,8 @@ def window_line(n, scans=1799, failed=0, empty=0, lost=0, **over):
            "timeout": 0, "nak": 0, "age": -37 * n, "known": 500 - 37 * n, "longest": 2014,
            "gaps": f"{arrived - failed}/{failed}/0/0/0/0/0"}
     say.update(over)
+    numbers = [int(v) for text in say.values() for v in str(text).split("/")]
+    say["sum"] = sum(numbers) % 2**32
     return ("[00:01:02.003,004] \x1b[0m<inf> link_test: WINDOW " +
             " ".join(f"{k}={v}" for k, v in say.items()) + "\x1b[0m")
 
@@ -82,6 +84,11 @@ class ReadsTheLog(unittest.TestCase):
         self.assertEqual((w.unreported, w.failed, w.empty), (7, 3, 0))
         self.assertIsNotNone(log_of([window_line(4, reports=1780)]).windows[0].fault())
 
+    def test_a_report_on_the_other_side_of_its_packet_loses_no_window(self):
+        log = log_of([window_line(n, events=1799 - n % 3, reports=1799 - n % 3) for n in range(4, 24)])
+        self.assertEqual(len(log.usable()), 20)
+        self.assertNotIn("-0.", "\n".join(link_test.report(log)))
+
     def test_every_scan_is_in_one_column(self):
         w = log_of([window_line(4, failed=9, empty=20, lost=2, refused=4, arrived=1764,
                                 gaps="1755/9/0/0/0/0/0")]).windows[0]
@@ -99,12 +106,11 @@ class ReadsTheLog(unittest.TestCase):
 
     def test_a_line_with_a_digit_missing_is_ignored(self):
         line = link_test.plain(window_line(4, failed=30))
-        for name, whole in (("size", "28"), ("size", "20"), ("scans", "1799"), ("sent", "1769"),
-                            ("arrived", "1769"), ("events", "1799"), ("reports", "1799")):
-            if f" {name}={whole} " in line:
-                for i in range(len(whole)):
-                    cut = line.replace(f" {name}={whole} ", f" {name}={whole[:i] + whole[i + 1:] or 0} ")
-                    self.assertEqual(log_of([cut]).usable(), [], cut)
+        start = line.index("n=")
+        for i in range(start, len(line)):
+            if line[i].isdigit() and line[i] != "0":
+                self.assertEqual(log_of([line[:i] + line[i + 1:]]).windows, [], i)
+                self.assertEqual(log_of([line[:i] + "0" + line[i + 1:]]).windows, [], i)
 
     def test_a_lost_link_and_the_signal_are_kept(self):
         log = log_of(["<inf> link_radio: Link up: interval 1000 us, PHY 2M, 35 bytes per packet",
@@ -258,6 +264,19 @@ class RunsAtTheDesk(unittest.TestCase):
         self.assertEqual((len(log.windows), log.usable()), (90, []))
         self.assertEqual(len(said), 6)
         self.assertIn("because the connection interval was not 1 ms", said[0])
+
+    def test_a_controller_that_reports_nothing_ends_the_test(self):
+        log, finished, said, *_ = self.collect(
+            75, [window_line(n, events=0, reports=0) for n in range(200)])
+        self.assertFalse(finished)
+        self.assertEqual(len(log.windows), 90)
+        self.assertIn("because the controller left out reports", said[0])
+
+    def test_lines_that_all_come_damaged_end_the_test(self):
+        log, finished, said, *_ = self.collect(75, [window_line(n)[:-6] for n in range(200)])
+        self.assertFalse(finished)
+        self.assertEqual((log.windows, log.damaged), ([], 90))
+        self.assertIn("because its lines come damaged", said[0])
 
     def test_usable_windows_that_never_make_a_block_are_not_progress(self):
         log, finished, said, *_ = self.collect(

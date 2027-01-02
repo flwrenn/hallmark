@@ -101,15 +101,11 @@ class Window:
 
     @property
     def empty(self):
-        """At most this many. Events without a report are in it, unless their packet arrived."""
+        """
+        At most this many. Events without a report are in it, unless their packet arrived. Below 0
+        when the report of the first or the last packet came on the other side of the packet.
+        """
         return self.events - self.failed - self.arrived
-
-    def adds_up(self):
-        """Whether the counts can all be true. A damaged line says something else."""
-        return (self.setting in SETTINGS and sum(self.gaps) == self.arrived and
-                0 <= self.arrived + self.refused <= self.sent <= self.scans and
-                self.failed <= self.reports <= self.events + 1 and
-                self.arrived + self.failed <= self.events + 2)
 
     def percent(self, name):
         """A count as a share of the scans, or of the events."""
@@ -119,10 +115,10 @@ class Window:
         """Why the window cannot be used, or None."""
         if self.scans < 1000:
             return "packets stopped for part of it"
+        if self.reports == 0 or self.unreported > 0.005 * self.events:
+            return "the controller left out reports"
         if abs(self.events - self.scans) > 0.02 * self.scans:
             return "the connection interval was not 1 ms"
-        if self.unreported > 0.005 * self.events:
-            return "the controller left out reports"
         return None
 
 
@@ -130,11 +126,12 @@ def whole_of(name):
     return "events" if name in ("failed", "empty", "unreported") else "scans"
 
 
-# A line that the console cut short matches none of these.
+# A line that the console cut short matches none of these. The sum tells of any other damage.
 COUNTS = ("n", "limit", "size", "scans", "sent", "refused", "arrived", "events", "reports", "crc",
           "timeout", "nak", "age", "known", "longest")
-WINDOW = re.compile("link_test: WINDOW " + " ".join(rf"{c}=(-?\d+)" for c in COUNTS) +
-                    r" gaps=(?P<gaps>\d+(?:/\d+){6})$")
+IS_WINDOW = "link_test: WINDOW "
+WINDOW = re.compile(IS_WINDOW + " ".join(rf"{c}=(-?\d+)" for c in COUNTS) +
+                    r" gaps=(?P<gaps>\d+(?:/\d+){6}) sum=(?P<sum>\d+)$")
 CHANNELS = re.compile(r"link_test: CHANNELS (\d+/\d+(?:,\d+/\d+){36})$")
 SIGNAL = re.compile(r"link_test: SIGNAL rssi=(-?\d+)$")
 
@@ -150,17 +147,21 @@ class Log:
     channels: list = field(default_factory=list)
     signal: list = field(default_factory=list)
     link_lost: int = 0
+    damaged: int = 0
     connection: int = 0
     errors: list = field(default_factory=list)
 
     def read(self, text):
         """Takes one line of a log. Returns the Window it holds, if it does."""
         text = plain(text)
-        if m := WINDOW.search(text):
-            window = Window(**dict(zip(COUNTS, map(int, m.groups()))),
-                            gaps=tuple(map(int, m["gaps"].split("/"))))
-            if not window.adds_up():
+        if IS_WINDOW in text:
+            m = WINDOW.search(text)
+            counts = dict(zip(COUNTS, map(int, m.groups()[:len(COUNTS)]))) if m else {}
+            gaps = tuple(map(int, m["gaps"].split("/"))) if m else ()
+            if not m or (sum(counts.values()) + sum(gaps)) % 2**32 != int(m["sum"]):
+                self.damaged += 1
                 return None
+            window = Window(**counts, gaps=gaps)
             if self.windows and window.n <= self.windows[-1].n:
                 self.connection += 1
             window.connection = self.connection
@@ -250,7 +251,8 @@ def report(log):
     blocks = blocks_of(good)
     faults = [w.fault() for w in log.windows if w.fault()]
     out = [f"{len(good)} usable windows in {len(blocks)} whole blocks. "
-           f"{len(faults)} left out" + (f": {', '.join(sorted(set(faults)))}." if faults else "."),
+           f"{len(faults)} left out" + (f": {', '.join(sorted(set(faults)))}." if faults else ".") +
+           (f" {log.damaged} more came damaged." if log.damaged else ""),
            f"The link was lost {log.link_lost} times."]
     if log.signal:
         out.append(f"Signal at the central: {min(log.signal)} to {max(log.signal)} dBm, "
@@ -290,7 +292,7 @@ def report(log):
 
 def total(windows, name):
     """The share over all windows together, as percent() has it for one."""
-    return (sum(getattr(w, name) for w in windows) /
+    return (max(0, sum(getattr(w, name) for w in windows)) /
             sum(getattr(w, whole_of(name)) for w in windows))
 
 
@@ -521,7 +523,8 @@ class Progress:
         """Says what is wrong after 24 s without a whole block, and again every 30 s."""
         if self.idle % 15 != 12:
             return
-        fault = next((w.fault() for w in reversed(log.windows) if w.fault()), "the link keeps breaking")
+        fault = next((w.fault() for w in reversed(log.windows) if w.fault()),
+                     "its lines come damaged" if log.damaged else "the link keeps breaking")
         needs_you(f"The test cannot use what it measures now, because {fault}. "
                   "Disconnect both boards, and connect them again.")
 
@@ -550,8 +553,9 @@ def collect(raw, goal):
                     text = next(lines) or ""
                     mouse.sample()
                     if text and "udc" not in text and keep(text):
-                        heard = time.monotonic()
                         keep(f"MOUSE {mouse.take():.2f}")
+                    if IS_WINDOW in text:
+                        heard = time.monotonic()
                         progress.note(log)
                         print(f"\r\033[K{progress.line(log)}", end="", flush=True)
                         progress.warn(log)

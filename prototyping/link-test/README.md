@@ -72,5 +72,6 @@ The 0.1 ms are there because the distance between scans and events alone can loo
 
 - **The latency of a key.** The ages have no zero.
 - **The link of a keyboard in a case, or at a distance.** It shows the place where the boards lie.
-- **Why Stage 6 measured more on another day.** The setting with 3 in flight and 20 bytes is close to the Stage 6 app in what it sends. If that setting falls short too, the reason is not in the limit or the packet size. That app also let more than 3 packets wait, because it counted a packet only until the controller had it.
+- **Why Stage 6 measured more on another day.** The setting with 3 in flight and 20 bytes is close to the Stage 6 app in what it sends. If that setting falls short too, the limit and the packet size do not explain the whole difference. That app also let more than 3 packets wait, because it counted a packet only until the controller had it.
 - **Gaps that end in the first 0.2 s of a window.** They are not counted.
+- **Less than one event per window.** The report of an event can come before its packet or after it, so a count of events can be off by one in a window of 1800. That is 0.06 points.
