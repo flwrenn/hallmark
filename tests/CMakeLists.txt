@@ -94,3 +94,6 @@ endforeach()
 find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
 add_test(NAME stage4_replay COMMAND ${Python3_EXECUTABLE} -m unittest discover
     -s ${CMAKE_CURRENT_SOURCE_DIR}/../prototyping/stage4-replay)
+
+add_test(NAME link_test_script COMMAND ${Python3_EXECUTABLE} -m unittest discover
+    -s ${CMAKE_CURRENT_SOURCE_DIR}/../prototyping/link-test)

@@ -40,6 +40,7 @@ hallmark/
 │   ├── pcb/             # PCB design (KiCad)
 │   └── case/            # Case design files
 ├── prototyping/         # 6-stage breadboard validation plan
+│   ├── link-test/       # Test of the radio link on two bare boards, and its host script
 │   ├── stage1-adc/      # Stage 1 SAADC measurement app and host script
 │   ├── stage2-mux/      # Stage 2 MUX scan measurement app and host script
 │   ├── stage3-uart/     # Stage 3 UART link measurement app and host script
