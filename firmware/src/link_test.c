@@ -293,6 +293,22 @@ bool link_test_receive(struct link_test_rx *rx, const struct link_test_packet *p
     return ended;
 }
 
+uint32_t link_test_sum(const struct link_test_window *window)
+{
+    const struct link_test_setting *setting = &link_test_settings[window->setting];
+    const struct link_test_counts *count = &window->count;
+    uint32_t sum = window->number + setting->in_flight + setting->size + window->scans +
+                   window->sent + window->refused + count->arrived + count->events +
+                   count->reports + count->crc + count->timeout + count->nak +
+                   (uint32_t)window->age_mean_us + (uint32_t)window->known_mean_us +
+                   window->longest_us;
+
+    for (int i = 0; i < LINK_TEST_GAP_BINS; i++) {
+        sum += window->gap[i];
+    }
+    return sum;
+}
+
 struct link_test_channels link_test_take_channels(struct link_test_rx *rx)
 {
     struct link_test_channels taken = rx->channels;

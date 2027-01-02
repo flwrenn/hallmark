@@ -42,11 +42,11 @@ static void log_window(const struct link_test_window *w)
 
     LOG_INF("WINDOW n=%u limit=%u size=%u scans=%u sent=%u refused=%u arrived=%u events=%u "
             "reports=%u crc=%u timeout=%u nak=%u age=%d known=%d longest=%u "
-            "gaps=%u/%u/%u/%u/%u/%u/%u",
+            "gaps=%u/%u/%u/%u/%u/%u/%u sum=%u",
             w->number, setting->in_flight, setting->size, w->scans, w->sent, w->refused,
             w->count.arrived, w->count.events, w->count.reports, w->count.crc, w->count.timeout,
             w->count.nak, w->age_mean_us, w->known_mean_us, w->longest_us, w->gap[0], w->gap[1],
-            w->gap[2], w->gap[3], w->gap[4], w->gap[5], w->gap[6]);
+            w->gap[2], w->gap[3], w->gap[4], w->gap[5], w->gap[6], link_test_sum(w));
 }
 
 /* One failed/events pair for each channel. */

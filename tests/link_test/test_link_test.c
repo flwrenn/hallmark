@@ -443,6 +443,31 @@ void test_a_failed_event_is_counted_once(void)
     TEST_ASSERT_EQUAL_UINT32(1, finished.count.nak);
 }
 
+void test_the_sum_has_every_number_of_a_window_in_it(void)
+{
+    const struct link_test_window window = {
+            .number = 1,
+            .setting = 1,
+            .scans = 2,
+            .sent = 4,
+            .refused = 8,
+            .count = {.arrived = 16,
+                      .events = 32,
+                      .reports = 64,
+                      .crc = 128,
+                      .timeout = 256,
+                      .nak = 512},
+            .gap = {1 << 10, 1 << 11, 1 << 12, 1 << 13, 1 << 14, 1 << 15, 1 << 16},
+            .longest_us = 1 << 17,
+            .age_mean_us = 1 << 18,
+            .known_mean_us = -1,
+    };
+    const struct link_test_setting *setting = &link_test_settings[1];
+
+    TEST_ASSERT_EQUAL_UINT32((1U << 19) - 2 + setting->in_flight + setting->size,
+                             link_test_sum(&window));
+}
+
 void test_a_new_connection_starts_over(void)
 {
     window_1_starts();
@@ -541,6 +566,7 @@ int main(void)
     RUN_TEST(test_an_age_is_counted_across_the_wrap_of_the_clock);
     RUN_TEST(test_reports_the_controller_dropped_show_as_events_without_one);
     RUN_TEST(test_a_failed_event_is_counted_once);
+    RUN_TEST(test_the_sum_has_every_number_of_a_window_in_it);
     RUN_TEST(test_a_new_connection_starts_over);
     RUN_TEST(test_the_channels_start_again_once_taken);
 

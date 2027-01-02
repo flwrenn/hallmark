@@ -296,6 +296,13 @@ bool link_test_receive(struct link_test_rx *rx, const struct link_test_packet *p
                        uint32_t now_us, struct link_test_window *finished);
 
 /**
+ * The sum of everything the log says about a window: its numbers, and the
+ * limit and the size of its setting.  A reader of the log adds them up
+ * again, to notice a line that the console damaged.
+ */
+uint32_t link_test_sum(const struct link_test_window *window);
+
+/**
  * Return the channel counts and start them again from 0.
  */
 struct link_test_channels link_test_take_channels(struct link_test_rx *rx);
